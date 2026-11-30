@@ -1,0 +1,28 @@
+name: DCO
+
+# Every commit in a pull request must be signed off (`git commit -s`), certifying the Developer Certificate of
+# Origin (https://developercertificate.org). The check is .github/scripts/check-dco.sh; its tests are in
+# plugins/nxtg-forge/servers/governance-mcp/tests/check-dco.test.mjs. Bot authors and merge commits are skipped.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  dco:
+    name: DCO sign-off
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Check every commit is signed off
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: bash .github/scripts/check-dco.sh "$BASE" "$HEAD"
