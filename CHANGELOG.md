@@ -10,6 +10,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Changed
+
+- **The marketplace serves v3.14.7.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.7` at its release commit, so `claude plugin update` delivers the forge-ui v3.5.9 install pin and the 3.14.7 docs.
+
 ## [3.14.7] — 2026-11-30
 
 ### Changed
