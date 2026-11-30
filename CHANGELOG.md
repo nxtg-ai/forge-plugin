@@ -12,6 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Changed
 
+- **The optional dashboard install now pins forge-ui v3.5.10**, a security fix release (GHSA-c6cm-5wpm-gx44: forge-ui reads and writes its project files only inside the project folder, even through symlinks or hard links). Every `git clone --branch` line, version note and forge-ui README link in the docs moves from v3.5.9.
 - **The marketplace serves v3.14.7.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.7` at its release commit, so `claude plugin update` delivers the forge-ui v3.5.9 install pin and the 3.14.7 docs.
 
 ## [3.14.7] — 2026-11-30
