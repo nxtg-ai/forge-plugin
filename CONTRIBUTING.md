@@ -2,6 +2,38 @@
 
 Contributions welcome in three areas: plugin content (agents, skills, commands), MCP server fixes, and documentation. No build toolchain required for plugin content — all files are markdown loaded by Claude Code at runtime.
 
+## Your First PR
+
+1. **Set up.** Fork the repo and clone your fork, then install the test tooling:
+   ```bash
+   cd forge-plugin/plugins/nxtg-forge/servers/governance-mcp
+   npm install
+   ```
+2. **Pick an issue.** Start with a [good first issue](https://github.com/nxtg-ai/forge-plugin/labels/good%20first%20issue). Each one names the file to change, what done looks like, and the test that proves it. Comment on the issue to say you are taking it.
+3. **Make the change** on a branch, with the test the issue asks for.
+4. **Run the tests** from `plugins/nxtg-forge/servers/governance-mcp`: `npm run test:ci`.
+5. **Commit with a sign-off:** `git commit -s -m "fix(governance-mcp): ..."` (see [Developer Certificate of Origin](#developer-certificate-of-origin-dco)).
+6. **Open the pull request** and fill in the template.
+
+Stuck or unsure? Ask on the issue, or in [Discussions](https://github.com/nxtg-ai/forge-plugin/discussions).
+
+## Developer Certificate of Origin (DCO)
+
+Every commit must be signed off. `git commit -s` adds a line such as `Signed-off-by: Your Name <you@example.com>`, from your git name and email. By signing off you certify the [Developer Certificate of Origin](https://developercertificate.org): you wrote the change, or you have the right to submit it under the project's license. The human contributor certifies the DCO for the whole change, including any code an AI agent wrote.
+
+The DCO check fails a pull request when a commit has no sign-off that matches its author email. To fix a branch, run `git commit --amend -s` for the last commit, or `git rebase --signoff main` for all of them, then `git push --force-with-lease`.
+
+Contributions are submitted under the project's [MIT License](./LICENSE).
+
+## AI-Assisted Contributions
+
+**AI-assisted contributions are welcome.** Forge is built with AI agents, and you can use them too.
+- A human opens the PR, signs off the commits, and answers the review. You own every line, whoever typed it.
+- Say which tools or agents you used in the PR template. Maintainers add the `ai-assisted` label.
+- The same tests, CI and review apply. Run the tests yourself before you open the PR.
+- One focused change per PR. No bulk or unreviewed PRs: maintainers close PRs that look unread.
+- Never paste secrets, tokens or private code into an agent.
+
 ## Project Structure
 
 ```
@@ -135,17 +167,14 @@ These version fields must agree on every release (`tests/version-surface.test.mj
 - both plugin entries in `.claude-plugin/marketplace.json`
 - `plugins/nxtg-forge/servers/governance-mcp/package.json` and its `package-lock.json`
 
-### Contribution License
-
-Contributions are submitted under the project’s [MIT License](./LICENSE).
-
 ### Before Submitting
 
-1. `npm run test:ci` passes
-2. YAML frontmatter is present on any new agent/skill/command
-3. No absolute paths in plugin content — use `${CLAUDE_PLUGIN_ROOT}` instead
-4. No new blocking hook without review. The security guards, the enforced-task guard and gate, the required-output gate and the CEO-loop Stop hook block by design; every other hook is advisory
-5. Version bumped in every version field above if the change is user-facing
+1. Every commit is signed off (`git commit -s`)
+2. `npm run test:ci` passes
+3. YAML frontmatter is present on any new agent/skill/command
+4. No absolute paths in plugin content — use `${CLAUDE_PLUGIN_ROOT}` instead
+5. No new blocking hook without review. The security guards, the enforced-task guard and gate, the required-output gate and the CEO-loop Stop hook block by design; every other hook is advisory
+6. Version bumped in every version field above if the change is user-facing
 
 ## Code Style
 
