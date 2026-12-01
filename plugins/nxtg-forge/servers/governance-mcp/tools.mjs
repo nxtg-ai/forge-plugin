@@ -113,11 +113,11 @@ const GREP_EXCLUDE_DIRS = EXCLUDED_DIRS.map((d) => `--exclude-dir=${d}`).join(" 
 /**
  * Find the directory that contains the project manifest (package.json, Cargo.toml, etc.).
  * Checks startDir first (preserves existing behavior), then walks one level deep.
- * Skips node_modules, .git, .claude, .forge.
+ * Skips node_modules, .git, .nxtg-forge, .claude, .forge.
  */
 export function findApplicationRoot(startDir) {
   const manifests = ["package.json", "Cargo.toml", "pyproject.toml", "go.mod"];
-  const excluded = ["node_modules", ".git", ".claude", ".forge"];
+  const excluded = ["node_modules", ".git", ".nxtg-forge", ".claude", ".forge"];
 
   // 1. Check startDir itself first
   for (const m of manifests) {

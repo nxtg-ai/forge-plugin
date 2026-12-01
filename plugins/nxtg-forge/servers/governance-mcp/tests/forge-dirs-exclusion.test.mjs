@@ -20,7 +20,7 @@ beforeAll(() => {
     mkdirSync(join(fixture, dir));
   }
   writeFileSync(join(fixture, ".nxtg-forge", "vendored.js"), lines(50));
-  writeFileSync(join(fixture, ".nxtg-forge", "vendored.test.js"), lines(5));
+  writeFileSync(join(fixture, ".nxtg-forge", "vendored.test.js"), `it("vendored", () => {});\n`);
   writeFileSync(join(fixture, ".claude", "hook.js"), lines(50));
   writeFileSync(join(fixture, ".forge", "state.js"), lines(50));
 });
@@ -41,5 +41,25 @@ describe("getCodeMetrics ignores Forge's own folders", () => {
     expect(m.sourceFiles).toBe(1);
     expect(m.testFiles).toBe(0);
     expect(m.totalLines).toBe(10);
+  });
+
+  it("testCaseCount does not count test declarations under those folders", () => {
+    expect(getCodeMetrics(fixture).testCaseCount).toBe(0);
+  });
+
+  it("a manifest inside .nxtg-forge does not become the measured project root", () => {
+    const bare = mkdtempSync(join(tmpdir(), "forge-dirs-bare-"));
+    try {
+      mkdirSync(join(bare, ".nxtg-forge"));
+      writeFileSync(join(bare, ".nxtg-forge", "package.json"), JSON.stringify({ name: "forge-copy" }));
+      writeFileSync(join(bare, ".nxtg-forge", "index.ts"), lines(50));
+      writeFileSync(join(bare, "main.ts"), lines(10));
+      const m = getCodeMetrics(bare);
+      expect(m.sourceFiles).toBe(1);
+      expect(m.totalLines).toBe(10);
+      expect(m.largeFiles.some((l) => l.includes(".nxtg-forge"))).toBe(false);
+    } finally {
+      rmSync(bare, { recursive: true, force: true });
+    }
   });
 });
