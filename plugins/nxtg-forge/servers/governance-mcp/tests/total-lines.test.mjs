@@ -2,7 +2,7 @@
 // It is never wc's raw text ("1801 total", "5 ./a.js") and never the string "unknown".
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, realpathSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -43,6 +43,37 @@ describe('getCodeMetrics totalLines', () => {
     const m = getCodeMetrics(project('none', {}));
     expect(m.totalLines).toBe(0);
     expect(typeof m.totalLines).toBe('number');
+    expect(m.notMeasured.totalLines).toBeUndefined();
+  });
+
+  it('is a number for more than 500 source files, where head closes the pipe early', () => {
+    const files = Object.fromEntries(Array.from({ length: 501 }, (_, i) => [`f${i}.js`, 1]));
+    const m = getCodeMetrics(project('many', files));
+    expect(typeof m.totalLines).toBe('number');
+    expect(m.notMeasured.totalLines).toBeUndefined();
+  });
+
+  it('is null, not 0, with the reason in notMeasured, when a file name makes xargs fail', () => {
+    const m = getCodeMetrics(project('apostrophe', { "it's.mjs": 3, 'b.js': 4 }));
+    expect(m.totalLines).toBe(null);
+    expect(m.notMeasured.totalLines).toMatch(/wc failed/);
+  });
+
+  it('is null, not 0, with the reason in notMeasured, when find fails and prints nothing', () => {
+    const root = project('find-fails', { 'a.js': 3 });
+    const bin = mkdtempSync(join(tmp, 'bin-'));
+    for (const t of ['head', 'sed', 'xargs', 'wc', 'tail', 'grep', 'sort']) { const p = which(t); if (p) symlinkSync(p, join(bin, t)); }
+    writeFileSync(join(bin, 'find'), '#!/bin/sh\nexit 1\n');
+    chmodSync(join(bin, 'find'), 0o755);
+    const script = `const t = await import(${JSON.stringify(pathToFileURL(TOOLS).href)});
+      console.log(JSON.stringify(t.getCodeMetrics(${JSON.stringify(root)})));`;
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      encoding: 'utf8', env: { PATH: bin, HOME: tmp, FORGE_TEST_MODE: '1' }, timeout: 60000,
+    });
+    expect(r.status, r.stderr).toBe(0);
+    const m = JSON.parse(r.stdout.trim().split('\n').pop());
+    expect(m.totalLines).toBe(null);
+    expect(m.notMeasured.totalLines).toMatch(/wc failed/);
   });
 
   it('is null, not a string, with the reason in notMeasured, for an empty project directory', () => {
