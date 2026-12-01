@@ -10,15 +10,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
-### Fixed
-
-- **`forge_get_code_metrics` returns `totalLines` as a number.** It was wc's raw last line (`"1801 total"`, `"5 ./a.js"`) or the string `"unknown"`. It is now the line count, or `null` with the reason in `notMeasured` when it could not be measured (#153).
-
 ### Changed
 
+- **Text files are stored with LF line endings.** `.gitattributes` sets `* text=auto eol=lf`, and the 22 files that had CRLF or mixed endings are converted (CONTRIBUTING, UAT-GUIDE, 11 docs pages, the CEO-loop agent, command and skill files, and others); only line endings change. A contributor whose editor saves the other ending no longer rewrites a whole file in the diff (#157).
+- **The PR Summary check no longer fails on pull requests from forks.** A fork gets a read-only token, so the summary goes to the run summary instead of a PR comment.
 - **Contributors sign off their commits (DCO); there is no CLA.** `CLA.md` and the signatures file are removed, and a DCO check fails a pull request that has a commit without `Signed-off-by:`. CONTRIBUTING adds "Your First PR", the Developer Certificate of Origin and an AI-assisted contributions section. The PR template asks for the sign-off, the AI tools used and a local test run.
 - **The optional dashboard install now pins forge-ui v3.5.10**, a security fix release (GHSA-c6cm-5wpm-gx44: forge-ui reads and writes its project files only inside the project folder, even through symlinks or hard links). Every `git clone --branch` line, version note and forge-ui README link in the docs moves from v3.5.9.
 - **The marketplace serves v3.14.7.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.7` at its release commit, so `claude plugin update` delivers the forge-ui v3.5.9 install pin and the 3.14.7 docs.
+
+### Fixed
+
+- **`forge_get_code_metrics` returns `totalLines` as a number.** It was wc's raw last line (`"1801 total"`, `"5 ./a.js"`) or the string `"unknown"`. It is now the line count, or `null` with the reason in `notMeasured` when it could not be measured (#153).
 
 ## [3.14.7] — 2026-11-30
 

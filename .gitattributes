@@ -1,2 +1,6 @@
+# Text files are stored with LF line endings, whatever the contributor's editor or OS uses.
+# Without this, a file saved with the other ending rewrites every line in a diff (#157).
+* text=auto eol=lf
+
 # Force LF line endings for shell scripts (prevents CRLF on Windows/WSL2)
 *.sh text eol=lf
