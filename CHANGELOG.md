@@ -10,6 +10,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Changed
+
+- **The marketplace serves v3.14.8.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.8` at its release commit, so `claude plugin update` delivers the forge-ui v3.5.10 install pin (GHSA-c6cm-5wpm-gx44).
+- Dev only: `cross-spawn` in the governance-mcp test lockfile moves from 7.0.6 to 7.1.2 (GHSA-ghv9-86vm-4v8m, Windows only); nothing a user installs changes.
+
 ## [3.14.8] — 2026-12-01
 
 ### Changed
