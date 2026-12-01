@@ -10,8 +10,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [3.14.9] — 2026-12-01
+
 ### Changed
 
+- **The optional dashboard install now pins forge-ui v3.5.11**, a security fix release for two High advisories: GHSA-jmcp-cmq9-5h5m (forge-ui 3.4.0 to before 3.5.11 ran the command in a project's `.mcp.json` while computing dashboard status) and GHSA-mf79-4w78-hr8j (forge-ui before 3.5.11 could append to log files through a symlinked `logs` folder in the project). Every `git clone --branch` line, version note and forge-ui README link in the docs moves from v3.5.10.
 - **The marketplace serves v3.14.8.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.8` at its release commit, so `claude plugin update` delivers the forge-ui v3.5.10 install pin (GHSA-c6cm-5wpm-gx44).
 - Dev only: `cross-spawn` in the governance-mcp test lockfile moves from 7.0.6 to 7.1.2 (GHSA-ghv9-86vm-4v8m, Windows only); nothing a user installs changes.
 
