@@ -263,7 +263,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   const empty = isEmptyDir(root) ? "the project directory is empty" : null;
   // Each count is a shell pipeline; it is taken only when its tools are present.
   const countBlocked = empty || toolsMissing(["find", "wc"], "/bin/bash");
-  const linesBlocked = empty || toolsMissing(["find", "head", "xargs", "wc", "tail"], "/bin/bash");
+  const linesBlocked = empty || toolsMissing(["find", "sed", "xargs", "wc", "tail"], "/bin/bash");
   const largeBlocked = empty || toolsMissing(["find", "xargs", "wc", "sort", "head", "grep"], "/bin/bash");
   const casesBlocked = empty || toolsMissing(["find", "xargs", "grep", "wc"], "/bin/bash");
   // A pipeline that fails gives null from run(); a count that does not parse is not a measurement either.
@@ -271,6 +271,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   // The last line of `wc -l` is the count, then "total" for many files or the file name for a single one.
   const lineCount = (raw) => {
     if (raw === null) return null;
+    // The pipeline runs under pipefail, so empty output from a command that succeeded means no source files.
     // BSD xargs runs nothing on empty input, so the pipeline prints nothing; GNU xargs prints "0".
     if (raw.trim() === "") return 0;
     const m = /^\s*(\d+)(?:\s|$)/.exec(raw.trim().split("\n").pop());
@@ -321,7 +322,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
 
   // Count total lines
   const totalLinesRaw = linesBlocked ? null : run(
-    `find . ${findNameExpr(sourceExt)} ${BUILD_ARTIFACT_EXCLUDES} 2>/dev/null | head -500 | xargs wc -l 2>/dev/null | tail -1`,
+    `set -o pipefail; find . ${findNameExpr(sourceExt)} ${BUILD_ARTIFACT_EXCLUDES} 2>/dev/null | sed -n 1,500p | xargs wc -l 2>/dev/null | tail -1`,
     { cwd: appRoot, shell: "/bin/bash" }
   );
 
