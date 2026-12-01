@@ -87,7 +87,7 @@ describe('getCodeMetrics totalLines', () => {
   it('is null, not "unknown", with the reason in notMeasured, when wc is missing', () => {
     const root = project('no-wc', { 'a.js': 3 });
     const bin = mkdtempSync(join(tmp, 'bin-'));
-    for (const t of ['find', 'head', 'xargs', 'tail', 'grep', 'sort']) { const p = which(t); if (p) symlinkSync(p, join(bin, t)); }
+    for (const t of ['find', 'head', 'sed', 'xargs', 'tail', 'grep', 'sort']) { const p = which(t); if (p) symlinkSync(p, join(bin, t)); }
     const script = `const t = await import(${JSON.stringify(pathToFileURL(TOOLS).href)});
       console.log(JSON.stringify(t.getCodeMetrics(${JSON.stringify(root)})));`;
     const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
@@ -96,6 +96,6 @@ describe('getCodeMetrics totalLines', () => {
     expect(r.status, r.stderr).toBe(0);
     const m = JSON.parse(r.stdout.trim().split('\n').pop());
     expect(m.totalLines).toBe(null);
-    expect(m.notMeasured.totalLines).toMatch(/wc/);
+    expect(m.notMeasured.totalLines).toBe('wc not available');
   });
 });
