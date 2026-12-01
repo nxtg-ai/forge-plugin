@@ -255,7 +255,7 @@ export function getGitStatus(root = process.env.FORGE_PROJECT_ROOT || process.cw
  * @param {string} [root] - Project root directory (defaults to FORGE_PROJECT_ROOT or cwd)
  * A count that could not be taken (find, wc, xargs or grep missing, or an empty project directory) is null,
  * never 0, and `notMeasured` names the field and the reason.
- * @returns {{ projectType: string, sourceFiles: number|null, testFiles: number|null, testCaseCount: number|null, testFileRatio: number|null, testCoverage: number|null, totalLines: string|null, largeFiles: string[]|null, dependencies: number, devDependencies: number, notMeasured: Object<string, string> }}
+ * @returns {{ projectType: string, sourceFiles: number|null, testFiles: number|null, testCaseCount: number|null, testFileRatio: number|null, testCoverage: number|null, totalLines: number|null, largeFiles: string[]|null, dependencies: number, devDependencies: number, notMeasured: Object<string, string> }}
  */
 export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.cwd()) {
   const appRoot = findApplicationRoot(root);
@@ -268,6 +268,11 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   const casesBlocked = empty || toolsMissing(["find", "xargs", "grep", "wc"], "/bin/bash");
   // A pipeline that fails gives null from run(); a count that does not parse is not a measurement either.
   const count = (raw) => (raw === null || !/^\s*\d+\s*$/.test(raw) ? null : parseInt(raw, 10));
+  // The last line of `wc -l` is the count, then "total" for many files or the file name for a single one.
+  const lineCount = (raw) => {
+    const m = raw === null ? null : /^\s*(\d+)(?:\s|$)/.exec(raw.trim().split("\n").pop());
+    return m ? parseInt(m[1], 10) : null;
+  };
 
   // Detect project type from appRoot (supports subdirectory manifests)
   const hasPackageJson = existsSync(join(appRoot, "package.json"));
@@ -312,7 +317,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   );
 
   // Count total lines
-  const totalLines = linesBlocked ? null : run(
+  const totalLinesRaw = linesBlocked ? null : run(
     `find . ${findNameExpr(sourceExt)} ${BUILD_ARTIFACT_EXCLUDES} 2>/dev/null | head -500 | xargs wc -l 2>/dev/null | tail -1`,
     { cwd: appRoot, shell: "/bin/bash" }
   );
@@ -378,6 +383,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
     if (n === null) notMeasured.testCaseCount = "grep failed or took over 15 s";
     return n;
   })();
+  const totalLines = lineCount(totalLinesRaw);
   if (totalLines === null) notMeasured.totalLines = linesBlocked || "wc failed or took over 15 s";
   // `grep -v total` exits 1 when nothing is left (no source files), so run() gives null for a real empty list.
   if (largeFiles === null && largeBlocked) notMeasured.largeFiles = largeBlocked;
@@ -391,7 +397,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
     testFileRatio: tstCount === null || srcCount === null ? null : tstCount && srcCount ? Math.round((tstCount / srcCount) * 100) : 0,
     // testCoverage: actual line coverage % from Istanbul/c8 report, null if unavailable
     testCoverage,
-    totalLines: totalLines ? totalLines.trim() : notMeasured.totalLines ? null : "unknown",
+    totalLines,
     largeFiles: notMeasured.largeFiles ? null : largeFiles ? largeFiles.split("\n").map((l) => l.trim()).filter(Boolean) : [],
     dependencies: deps,
     devDependencies: devDeps,

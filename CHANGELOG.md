@@ -10,6 +10,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Fixed
+
+- **`forge_get_code_metrics` returns `totalLines` as a number.** It was wc's raw last line (`"1801 total"`, `"5 ./a.js"`) or the string `"unknown"`. It is now the line count, or `null` with the reason in `notMeasured` when it could not be measured (#153).
+
 ### Changed
 
 - **Contributors sign off their commits (DCO); there is no CLA.** `CLA.md` and the signatures file are removed, and a DCO check fails a pull request that has a commit without `Signed-off-by:`. CONTRIBUTING adds "Your First PR", the Developer Certificate of Origin and an AI-assisted contributions section. The PR template asks for the sign-off, the AI tools used and a local test run.
