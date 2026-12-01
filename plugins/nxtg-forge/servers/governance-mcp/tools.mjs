@@ -105,6 +105,7 @@ const EXCLUDED_DIRS = [
   ".next", "build", "out", "target",
   "coverage", ".nyc_output", "__pycache__", ".pytest_cache",
   "vendor", ".venv", ".turbo", ".vite", ".stryker-tmp", "dist-ui",
+  ".nxtg-forge", ".claude", ".forge",
 ];
 export const BUILD_ARTIFACT_EXCLUDES = EXCLUDED_DIRS.map((d) => `-not -path "*/${d}/*"`).join(" ");
 const GREP_EXCLUDE_DIRS = EXCLUDED_DIRS.map((d) => `--exclude-dir=${d}`).join(" ");
