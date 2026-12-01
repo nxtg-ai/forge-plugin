@@ -270,7 +270,10 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   const count = (raw) => (raw === null || !/^\s*\d+\s*$/.test(raw) ? null : parseInt(raw, 10));
   // The last line of `wc -l` is the count, then "total" for many files or the file name for a single one.
   const lineCount = (raw) => {
-    const m = raw === null ? null : /^\s*(\d+)(?:\s|$)/.exec(raw.trim().split("\n").pop());
+    if (raw === null) return null;
+    // BSD xargs runs nothing on empty input, so the pipeline prints nothing; GNU xargs prints "0".
+    if (raw.trim() === "") return 0;
+    const m = /^\s*(\d+)(?:\s|$)/.exec(raw.trim().split("\n").pop());
     return m ? parseInt(m[1], 10) : null;
   };
 
