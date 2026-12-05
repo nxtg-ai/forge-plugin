@@ -327,9 +327,9 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
     { cwd: appRoot, shell: "/bin/bash" }
   );
 
-  // Large files (>300 lines)
+  // Large files (>300 lines). -exec ... + runs nothing on empty input (xargs would run wc on stdin and print 0; xargs -r is not on macOS).
   const largeFiles = largeBlocked ? null : run(
-    `find . \\( -name "*.ts" -o -name "*.tsx" -o -name "*.js" -o -name "*.jsx" -o -name "*.py" -o -name "*.rs" -o -name "*.go" \\) ${BUILD_ARTIFACT_EXCLUDES} 2>/dev/null | xargs wc -l 2>/dev/null | sort -rn | head -6 | grep -v total`,
+    `find . \\( -name "*.ts" -o -name "*.tsx" -o -name "*.js" -o -name "*.jsx" -o -name "*.py" -o -name "*.rs" -o -name "*.go" \\) ${BUILD_ARTIFACT_EXCLUDES} -exec wc -l {} + 2>/dev/null | sort -rn | head -6 | grep -v total`,
     { cwd: appRoot, shell: "/bin/bash" }
   );
 

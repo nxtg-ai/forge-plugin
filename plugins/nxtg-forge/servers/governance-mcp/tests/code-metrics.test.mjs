@@ -1,4 +1,7 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { getCodeMetrics } from '../tools.mjs';
 import { setupFixture, teardownFixture, getFixturePath } from './setup.mjs';
 
@@ -30,5 +33,27 @@ describe('getCodeMetrics', () => {
 
     // devDependencies = { vitest, typescript } → 2
     expect(result.devDependencies).toBe(2);
+  });
+});
+
+describe('getCodeMetrics largeFiles', () => {
+  let dir;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'forge-large-files-'));
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is empty when the project has no source files', () => {
+    writeFileSync(join(dir, 'README.md'), '# readme\n');
+    expect(getCodeMetrics(dir).largeFiles).toEqual([]);
+  });
+
+  it('lists a source file when one exists', () => {
+    writeFileSync(join(dir, 'main.js'), 'const a = 1;\n'.repeat(5));
+    const result = getCodeMetrics(dir).largeFiles;
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatch(/^5 \.\/main\.js$/);
   });
 });
