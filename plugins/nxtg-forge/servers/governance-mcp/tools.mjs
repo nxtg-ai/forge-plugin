@@ -265,7 +265,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   // Each count is a shell pipeline; it is taken only when its tools are present.
   const countBlocked = empty || toolsMissing(["find", "wc"], "/bin/bash");
   const linesBlocked = empty || toolsMissing(["find", "sed", "xargs", "wc", "tail"], "/bin/bash");
-  const largeBlocked = empty || toolsMissing(["find", "xargs", "wc", "sort", "head", "grep"], "/bin/bash");
+  const largeBlocked = empty || toolsMissing(["find", "wc", "sort", "head", "awk"], "/bin/bash");
   const casesBlocked = empty || toolsMissing(["find", "xargs", "grep", "wc"], "/bin/bash");
   // A pipeline that fails gives null from run(); a count that does not parse is not a measurement either.
   const count = (raw) => (raw === null || !/^\s*\d+\s*$/.test(raw) ? null : parseInt(raw, 10));
@@ -328,8 +328,9 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   );
 
   // Large files (>300 lines). -exec ... + runs nothing on empty input (xargs would run wc on stdin and print 0; xargs -r is not on macOS).
+  // awk, not `grep -v total`: grep exits 1 on empty input, so a project with no source files logged a run() failure.
   const largeFiles = largeBlocked ? null : run(
-    `find . \\( -name "*.ts" -o -name "*.tsx" -o -name "*.js" -o -name "*.jsx" -o -name "*.py" -o -name "*.rs" -o -name "*.go" \\) ${BUILD_ARTIFACT_EXCLUDES} -exec wc -l {} + 2>/dev/null | sort -rn | head -6 | grep -v total`,
+    `find . \\( -name "*.ts" -o -name "*.tsx" -o -name "*.js" -o -name "*.jsx" -o -name "*.py" -o -name "*.rs" -o -name "*.go" \\) ${BUILD_ARTIFACT_EXCLUDES} -exec wc -l {} + 2>/dev/null | sort -rn | head -6 | awk '$2 != "total"'`,
     { cwd: appRoot, shell: "/bin/bash" }
   );
 
@@ -390,7 +391,6 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   })();
   const totalLines = lineCount(totalLinesRaw);
   if (totalLines === null) notMeasured.totalLines = linesBlocked || "wc failed or took over 15 s";
-  // `grep -v total` exits 1 when nothing is left (no source files), so run() gives null for a real empty list.
   if (largeFiles === null && largeBlocked) notMeasured.largeFiles = largeBlocked;
 
   return {

@@ -125,7 +125,7 @@ describe('not measured: an EMPTY project directory (no files, no .git)', () => {
 });
 
 describe('not measured: missing tools', () => {
-  const ALL = ['bash', 'sh', 'git', 'find', 'wc', 'xargs', 'head', 'tail', 'sort', 'grep', 'npm'];
+  const ALL = ['bash', 'sh', 'git', 'find', 'wc', 'xargs', 'head', 'tail', 'sort', 'grep', 'awk', 'npm'];
 
   it('with every tool present, every check is measured and the score is the plain sum (unchanged)', () => {
     const { health } = runWith(project('full'), ALL);
