@@ -90,6 +90,26 @@ describe('not measured: an EMPTY project directory (no files, no .git)', () => {
     } finally { delete process.env.FORGE_STATUS_STATE_DIR; }
   });
 
+  it.each([
+    ['throws', () => { throw new Error('boom'); }],
+    ['returns null', () => null],
+  ])('getCodeMetrics that %s: test counts are null and the report says "not measured", never 0', async (_n, getCodeMetrics) => {
+    const dir = join(tmp, 'metrics-fail');
+    mkdirSync(dir, { recursive: true });
+    const tools = { getHealthScore: () => { throw new Error('x'); }, getCodeMetrics, getGovernanceState: () => null };
+    process.env.FORGE_STATUS_STATE_DIR = join(tmp, 'status-state-metrics-fail');
+    try {
+      const d = await status.gather(dir, { tools, orchestrator: { state: 'connected', line: 'x' } });
+      expect(d.tests.testFiles).toBe(null);
+      expect(d.tests.testCases).toBe(null);
+      const out = status.render(d);
+      expect(out).toContain('## Tests: files not measured, cases not measured');
+      expect(out).toMatch(/\| Test files +\| not measured /);
+      expect(out).toMatch(/\| Test cases +\| not measured /);
+      expect(out).not.toMatch(/\| Test (files|cases) +\| 0 /);
+    } finally { delete process.env.FORGE_STATUS_STATE_DIR; }
+  });
+
   it('a partly measured result leaves the unmeasured checks out of findings and dimension maxima', () => {
     const checks = [
       { name: 'Governance', status: 'pass', points: 15 }, { name: 'Git Clean', status: NOT_MEASURED, points: null, note: 'git not available' },

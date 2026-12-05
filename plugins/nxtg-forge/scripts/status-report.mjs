@@ -423,8 +423,8 @@ export async function gather(root, { tools, orchestrator, now = () => new Date()
     healthNotMeasured,
     tests: {
       // A count governance-mcp could not take is null, shown as "not measured", never as 0.
-      testFiles: metrics ? metrics.testFiles : 0,
-      testCases: metrics ? metrics.testCaseCount : 0,
+      testFiles: metrics ? metrics.testFiles : null,
+      testCases: metrics ? metrics.testCaseCount : null,
       runner: runner(root, metrics?.projectType),
       coverage: cov ? `${cov.points}/20${cov.note ? ` (${cov.note})` : ''}` : null,
     },
