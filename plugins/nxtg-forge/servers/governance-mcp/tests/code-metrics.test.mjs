@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -48,6 +48,18 @@ describe('getCodeMetrics largeFiles', () => {
   it('is empty when the project has no source files', () => {
     writeFileSync(join(dir, 'README.md'), '# readme\n');
     expect(getCodeMetrics(dir).largeFiles).toEqual([]);
+  });
+
+  it('logs no run() failure when the project has no source files', () => {
+    writeFileSync(join(dir, 'README.md'), '# readme\n');
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      getCodeMetrics(dir);
+      const largeFilesFailures = errors.mock.calls.filter((c) => String(c[1] ?? '').includes('-exec wc -l'));
+      expect(largeFilesFailures).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
   });
 
   it('lists a source file when one exists', () => {
