@@ -10,9 +10,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [3.14.10] — 2026-12-07
+
 ### Changed
 
 - **The marketplace serves v3.14.9.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.9` at its release commit, so `claude plugin update` delivers the forge-ui v3.5.11 install pin (GHSA-jmcp-cmq9-5h5m, GHSA-mf79-4w78-hr8j).
+- **The README no longer names a forge version for the install script.** It said v1.8.0 while the script installs v1.8.3; it now says the script installs the release it pins and that `forge --version` prints which one (#166).
+
+### Fixed
+
+- **`forge_get_governance_health` answers on large projects.** On a Rust project with a `target/` folder or a Node project with `node_modules/`, the health tool gave no answer within 25 seconds. Code metrics skipped those folders only in what `find` printed, so every `find` still walked them and timed out. The excluded folders are now pruned and never entered. On a large Rust project, code metrics went from 61 seconds with four counts not measured to under a tenth of a second with all of them measured (#170).
+- **A failed line count is "not measured", not 0.** When any step of the line-count pipeline fails, for example on a file name with an apostrophe, `totalLines` is `null` with the reason, instead of a quiet 0. The count still covers at most 500 source files, as before (#162, thanks @Beehtrix).
+- **Code metrics ignore Forge's own folders.** Files under `.nxtg-forge/`, `.claude/` and `.forge/` no longer count as project source, tests, lines or large files, and a manifest inside `.nxtg-forge/` can no longer become the measured project root (#165, thanks @Beehtrix).
+- **`largeFiles` is `[]` for a project with no source files.** It was `["0"]` on Linux (#167, thanks @Beehtrix). Such a project also no longer logs a "run() failed" line (#169).
+- **`/nxtg-forge:status` says "not measured" for test counts when code metrics fail.** It showed 0 test files and 0 test cases (#168, thanks @Beehtrix).
 
 ## [3.14.9] — 2026-12-01
 
