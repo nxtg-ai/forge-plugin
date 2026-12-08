@@ -10,6 +10,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [3.14.11] — 2026-12-08
+
 ### Changed
 
 - **The optional dashboard install now pins forge-ui v3.5.12**, a security fix release: it updates `ws`, which serves the dashboard's WebSocket and terminal connections, for GHSA-37g9-w4hg-h9qr (a memory-exhaustion denial of service through automatic pong replies). Every `git clone --branch` line, version note and forge-ui README link in the docs moves from v3.5.11.
