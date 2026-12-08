@@ -12,6 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Changed
 
+- **The optional dashboard install now pins forge-ui v3.5.12**, a security fix release: it updates `ws`, which serves the dashboard's WebSocket and terminal connections, for GHSA-37g9-w4hg-h9qr (a memory-exhaustion denial of service through automatic pong replies). Every `git clone --branch` line, version note and forge-ui README link in the docs moves from v3.5.11.
 - **The marketplace serves v3.14.10.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.10` at its release commit, so `claude plugin update` delivers the health-tool and code-metrics fixes.
 
 ## [3.14.10] — 2026-12-07
