@@ -10,13 +10,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [3.14.12] — 2026-12-08
+
 ### Changed
 
 - **The marketplace serves v3.14.11.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.11` at its release commit, so `claude plugin update` delivers the forge-ui v3.5.12 install pin (GHSA-37g9-w4hg-h9qr).
 
 ### Fixed
 
-- **Rust, Go and Python test files count as tests.** Code metrics counted only `*.test.*`, `*.spec.*`, `test_*` and `__tests__/`, so a Rust project (tests in `tests/*.rs`) or a Go project (`*_test.go`) had 0 test files, and health said "Test Coverage: No tests found" even with hundreds of test cases. Rust `tests/*.rs`, Go `*_test.go` and Python `*_test.py` now count as test files and no longer as source, and Test Coverage scores test cases even when no file is a separate test file (Rust inline tests). On forge-orchestrator: 9 test files instead of 0, Test Coverage 20 of 20 instead of 0, health 70 (C) instead of 50 (F).
+- **Rust, Go and Python test files count as tests, so health scores for those projects go up.** Code metrics counted only `*.test.*`, `*.spec.*`, `test_*` and `__tests__/`, so a Rust project (tests in `tests/*.rs`) or a Go project (`*_test.go`) had 0 test files, and health said "Test Coverage: No tests found" even with hundreds of test cases. Rust `tests/*.rs`, Go `*_test.go` and Python `*_test.py` now count as test files and no longer as source, and Test Coverage scores test cases even when no file is a separate test file (Rust inline tests). On forge-orchestrator: 9 test files instead of 0, Test Coverage 20 of 20 instead of 0, health 70 (C) instead of 50 (F).
 
 ## [3.14.11] — 2026-12-08
 
