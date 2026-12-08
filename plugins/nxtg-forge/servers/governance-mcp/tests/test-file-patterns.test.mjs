@@ -1,0 +1,70 @@
+// Rust and Go test files count as test files, and are not counted as source. Before, a Rust project with
+// 593 test cases had 0 test files, so health said "Test Coverage: No tests found" and scored 0 of 20.
+
+import { describe, it, expect, afterEach } from "vitest";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { getCodeMetrics, getHealthScore } from "../tools.mjs";
+
+let dir;
+afterEach(() => { if (dir) rmSync(dir, { recursive: true, force: true }); dir = undefined; });
+
+function project(files) {
+  dir = mkdtempSync(join(tmpdir(), "forge-test-files-"));
+  for (const [path, body] of Object.entries(files)) {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), body);
+  }
+  return dir;
+}
+
+describe("test files by language", () => {
+  it("Rust: *.rs under tests/ are test files, not source", () => {
+    const m = getCodeMetrics(project({
+      "Cargo.toml": '[package]\nname = "r"\nversion = "0.1.0"\n',
+      "src/lib.rs": "pub fn a() -> u8 { 1 }\n",
+      "src/main.rs": "fn main() {}\n",
+      "tests/cli.rs": "#[test]\nfn t1() {}\n#[test]\nfn t2() {}\n",
+      "tests/common/mod.rs": "pub fn helper() {}\n",
+    }));
+    expect(m.projectType).toBe("rust");
+    expect(m.sourceFiles).toBe(2);
+    expect(m.testFiles).toBe(2);
+    expect(m.testCaseCount).toBe(2);
+  });
+
+  it("Go: *_test.go are test files, not source", () => {
+    const m = getCodeMetrics(project({
+      "go.mod": "module example.com/g\n\ngo 1.22\n",
+      "main.go": "package main\nfunc main() {}\n",
+      "main_test.go": "package main\nimport \"testing\"\nfunc TestA(t *testing.T) {}\n",
+    }));
+    expect(m.sourceFiles).toBe(1);
+    expect(m.testFiles).toBe(1);
+  });
+
+  it("Python: test_*.py and *_test.py are test files, not source", () => {
+    const m = getCodeMetrics(project({
+      "pyproject.toml": '[project]\nname = "p"\n',
+      "app.py": "def f():\n    return 1\n",
+      "test_app.py": "def test_f():\n    assert True\n",
+      "app_test.py": "def test_g():\n    assert True\n",
+    }));
+    expect(m.sourceFiles).toBe(1);
+    expect(m.testFiles).toBe(2);
+  });
+
+  it("health scores test cases even when no file is a separate test file (Rust inline tests)", () => {
+    const root = project({
+      "Cargo.toml": '[package]\nname = "r"\nversion = "0.1.0"\n',
+      "src/lib.rs": "pub fn a() -> u8 { 1 }\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn a() {}\n}\n",
+    });
+    const m = getCodeMetrics(root);
+    expect(m.testFiles).toBe(0);
+    expect(m.testCaseCount).toBe(1);
+    const check = getHealthScore(root).checks.find((c) => c.name === "Test Coverage");
+    expect(check.note).not.toBe("No tests found");
+    expect(check.points).toBeGreaterThan(0);
+  });
+});
