@@ -112,6 +112,10 @@ export const BUILD_ARTIFACT_EXCLUDES = EXCLUDED_DIRS.map((d) => `-not -path "*/$
 // took over 15 s per command on a large Rust or Node project, so the health tool never answered (DIRECTIVE-NXTG-20261201-05).
 // Every find starts with this: an excluded directory is pruned, never entered. GNU and BSD find both support it.
 export const PRUNE_EXCLUDED = `\\( -type d \\( ${EXCLUDED_DIRS.map((d) => `-name "${d}"`).join(" -o ")} \\) -prune \\) -o`;
+// A test file: JS/TS *.test.* / *.spec.* / __tests__/, Python test_* and *_test.py, Go *_test.go, and Rust
+// integration tests (*.rs under a tests/ folder). Rust and Go were missed, so a Rust project with hundreds of
+// tests had 0 test files and health said "No tests found".
+const TEST_FILE_EXPR = `\\( -name "*.test.*" -o -name "*.spec.*" -o -name "test_*" -o -name "*_test.py" -o -name "*_test.go" -o -path "*/__tests__/*" -o -path "*/tests/*.rs" \\)`;
 const GREP_EXCLUDE_DIRS = EXCLUDED_DIRS.map((d) => `--exclude-dir=${d}`).join(" ");
 
 /**
@@ -315,13 +319,13 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
 
   // Count source files (BUG-03: exclude *.config.*, BUG-05: exclude build artifacts)
   const sourceFiles = countBlocked ? null : run(
-    `find . ${PRUNE_EXCLUDED} \\( ${findNameExpr(sourceExt)} ${BUILD_ARTIFACT_EXCLUDES} -not -name "*.test.*" -not -name "*.spec.*" -not -path "*/__tests__/*" -not -name "*.config.*" \\) -print 2>/dev/null | wc -l`,
+    `find . ${PRUNE_EXCLUDED} \\( ${findNameExpr(sourceExt)} ${BUILD_ARTIFACT_EXCLUDES} -not ${TEST_FILE_EXPR} -not -name "*.config.*" \\) -print 2>/dev/null | wc -l`,
     { cwd: appRoot, shell: "/bin/bash" }
   );
 
   // Count test files
   const testFiles = countBlocked ? null : run(
-    `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.test.*" -o -name "*.spec.*" -o -name "test_*" -o -path "*/__tests__/*" \\) ${BUILD_ARTIFACT_EXCLUDES} \\) -print 2>/dev/null | wc -l`,
+    `find . ${PRUNE_EXCLUDED} \\( ${TEST_FILE_EXPR} ${BUILD_ARTIFACT_EXCLUDES} \\) -print 2>/dev/null | wc -l`,
     { cwd: appRoot, shell: "/bin/bash" }
   );
 
@@ -455,7 +459,7 @@ export function getHealthScore(root = process.env.FORGE_PROJECT_ROOT || process.
   // Has tests (20 pts) — tiered: real coverage → test density → file ratio
   if (metrics.testFiles === null) {
     unmeasured("Test Coverage", metrics.notMeasured.testFiles);
-  } else if (metrics.testFiles > 0) {
+  } else if (metrics.testFiles > 0 || metrics.testCaseCount > 0) {
     let testScore = null;
     let coverageNote;
     if (metrics.testCoverage !== null) {
@@ -1424,7 +1428,7 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
   // ── 2. Test Coverage density (20 pts) — committed-tree file counts ────────────
   const allTracked = gitQ("ls-files").split("\n").filter(Boolean);
   const srcRe    = /\.(js|ts|mjs|cjs|py|rs|go)$/;
-  const testRe   = /(\.(test|spec)\.(js|ts|mjs|cjs|py|rs|go)$|_test\.go$|\/__tests__\/)/;
+  const testRe   = /(\.(test|spec)\.(js|ts|mjs|cjs|py|rs|go)$|_test\.(go|py)$|(^|\/)test_[^/]*\.py$|(^|\/)tests\/(.*\/)?[^/]*\.rs$|\/__tests__\/)/;
   const buildRe  = /\/(node_modules|dist|build|dist-ui|coverage|\.nyc_output|__pycache__|\.pytest_cache|target)\//;
   const configRe = /\.config\.(js|ts|mjs|cjs)$/;
   const srcFiles  = allTracked.filter(f => srcRe.test(f) && !testRe.test(f) && !buildRe.test(`/${f}/`) && !configRe.test(f));
