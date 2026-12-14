@@ -338,7 +338,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   // Large files (>300 lines). -exec ... + runs nothing on empty input (xargs would run wc on stdin and print 0; xargs -r is not on macOS).
   // awk, not `grep -v total`: grep exits 1 on empty input, so a project with no source files logged a run() failure.
   const largeFiles = largeBlocked ? null : run(
-    `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.ts" -o -name "*.tsx" -o -name "*.js" -o -name "*.jsx" -o -name "*.py" -o -name "*.rs" -o -name "*.go" \\) ${BUILD_ARTIFACT_EXCLUDES} \\) -exec wc -l {} + 2>/dev/null | sort -rn | head -6 | awk '$2 != "total"'`,
+    `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.ts" -o -name "*.tsx" -o -name "*.js" -o -name "*.jsx" -o -name "*.mjs" -o -name "*.cjs" -o -name "*.mts" -o -name "*.cts" -o -name "*.py" -o -name "*.rs" -o -name "*.go" \\) ${BUILD_ARTIFACT_EXCLUDES} \\) -exec wc -l {} + 2>/dev/null | sort -rn | head -6 | awk '$2 != "total"'`,
     { cwd: appRoot, shell: "/bin/bash" }
   );
 
