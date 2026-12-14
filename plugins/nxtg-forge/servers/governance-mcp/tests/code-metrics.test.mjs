@@ -68,4 +68,16 @@ describe('getCodeMetrics largeFiles', () => {
     expect(result).toHaveLength(1);
     expect(result[0]).toMatch(/^5 \.\/main\.js$/);
   });
+
+  it('includes .mjs, .cjs, .mts, and .cts files in largeFiles', () => {
+    writeFileSync(join(dir, 'big.mjs'), 'const a = 1;\n'.repeat(600));
+    writeFileSync(join(dir, 'mod.cjs'), 'const b = 1;\n'.repeat(550));
+    writeFileSync(join(dir, 'mod.mts'), 'const c = 1;\n'.repeat(520));
+    writeFileSync(join(dir, 'mod.cts'), 'const d = 1;\n'.repeat(510));
+    const result = getCodeMetrics(dir).largeFiles;
+    expect(result.some((line) => line.endsWith('./big.mjs'))).toBe(true);
+    expect(result.some((line) => line.endsWith('./mod.cjs'))).toBe(true);
+    expect(result.some((line) => line.endsWith('./mod.mts'))).toBe(true);
+    expect(result.some((line) => line.endsWith('./mod.cts'))).toBe(true);
+  });
 });
