@@ -116,7 +116,6 @@ export const PRUNE_EXCLUDED = `\\( -type d \\( ${EXCLUDED_DIRS.map((d) => `-name
 // integration tests (*.rs under a tests/ folder). Rust and Go were missed, so a Rust project with hundreds of
 // tests had 0 test files and health said "No tests found".
 const TEST_FILE_EXPR = `\\( -name "*.test.*" -o -name "*.spec.*" -o -name "test_*" -o -name "*_test.py" -o -name "*_test.go" -o -path "*/__tests__/*" -o -path "*/tests/*.rs" \\)`;
-const GREP_EXCLUDE_DIRS = EXCLUDED_DIRS.map((d) => `--exclude-dir=${d}`).join(" ");
 
 /**
  * Find the directory that contains the project manifest (package.json, Cargo.toml, etc.).
