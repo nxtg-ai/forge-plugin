@@ -81,3 +81,33 @@ describe('getCodeMetrics largeFiles', () => {
     expect(result.some((line) => line.endsWith('./mod.cts'))).toBe(true);
   });
 });
+
+describe('getCodeMetrics testCaseCount', () => {
+  let dir;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'forge-test-cases-'));
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('counts it.each and test.each tagged-template declarations', () => {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'tagged-each', version: '1.0.0' }));
+    writeFileSync(
+      join(dir, 'a.test.js'),
+      [
+        'it.each`',
+        '  a    | b',
+        '  ${1} | ${2}',
+        '`("adds $a", ({ a }) => {});',
+        '',
+        'test.each`',
+        '  a    | b',
+        '  ${1} | ${2}',
+        '`("adds $a", ({ a }) => {});',
+        '',
+      ].join('\n'),
+    );
+    expect(getCodeMetrics(dir).testCaseCount).toBe(2);
+  });
+});
