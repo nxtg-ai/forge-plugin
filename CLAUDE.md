@@ -125,7 +125,7 @@ PreToolUse security hooks are **BLOCKING** (exit 2 = deny tool call). All other 
 
 ## MCP Server (Plugin-Side)
 
-The plugin includes its own Node.js MCP server (8 tools) separate from forge-orchestrator's Rust MCP server (9 tools):
+The plugin includes its own Node.js MCP server (8 tools) separate from forge-orchestrator's Rust MCP server (12 tools):
 
 | Tool | Purpose |
 |------|---------|
@@ -143,11 +143,11 @@ The plugin includes its own Node.js MCP server (8 tools) separate from forge-orc
 ## Cross-Repo Integration
 
 ```
-forge-plugin (this repo)    ──stdio MCP──►  forge-orchestrator (9 tools)
+forge-plugin (this repo)    ──stdio MCP──►  forge-orchestrator (12 tools)
 forge-ui (http://localhost:5050) runs separately; the plugin does not spawn it
 ```
 
-- **forge-orchestrator** (`../forge-orchestrator/`): Rust CLI + MCP server. This plugin calls its 9 MCP tools via stdio for task management, knowledge capture, drift detection. The orchestrator runs independently as a binary.
+- **forge-orchestrator** (`../forge-orchestrator/`): Rust CLI + MCP server. This plugin calls its 12 MCP tools via stdio for task management, knowledge capture, drift detection. The orchestrator runs independently as a binary.
 - **forge-ui** (`../forge-ui/`): React dashboard + Infinity Terminal. It runs from its own repo and requires sign-in since v3.4.1. `/nxtg-forge:dashboard` does NOT open it: that command writes a static HTML snapshot and needs no server.
 - **MCP is the only integration layer.** No direct imports or shared code between repos.
 
@@ -155,7 +155,7 @@ forge-ui (http://localhost:5050) runs separately; the plugin does not spawn it
 
 | Server | Location | Runtime | Tools | Use Case |
 |--------|----------|---------|-------|----------|
-| **Orchestrator MCP** | forge-orchestrator | Rust (stdio) | 9 task/knowledge tools | Multi-agent task orchestration |
+| **Orchestrator MCP** | forge-orchestrator | Rust (stdio) | 12 task/knowledge tools | Multi-agent task orchestration |
 | **Plugin MCP** | forge-plugin | Node.js (stdio) | 8 governance tools | Project health, metrics, dashboard |
 | **Semgrep MCP** | pip/uvx | Python (stdio) | SAST scanning tools | Static analysis via Semgrep |
 
