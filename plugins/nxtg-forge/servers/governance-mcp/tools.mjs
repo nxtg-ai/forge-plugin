@@ -383,7 +383,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
     const patterns = {
       // find all test files (*.test.*, *.spec.*, *.cy.*, plus files inside __tests__/ dirs)
       // then grep for it(, test(, it.each(, test.skip(, etc.
-      node: `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.test.*" -o -name "*.spec.*" -o -name "*.cy.*" -o -path "*/__tests__/*" \\) ${excl} \\) -print 2>/dev/null | xargs grep -E "^\\s*(it|test)(\\.(each|skip|only|todo|concurrent))?\\s*\\(" 2>/dev/null | wc -l`,
+      node: `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.test.*" -o -name "*.spec.*" -o -name "*.cy.*" -o -path "*/__tests__/*" \\) ${excl} \\) -print 2>/dev/null | xargs grep -E "^\\s*(it|test)(\\.(each|skip|only|todo|concurrent))?\\s*[(\\\`]" 2>/dev/null | wc -l`,
       // #[test], #[tokio::test], #[actix_web::test], #[rstest], #[test_case]
       rust: `find . ${PRUNE_EXCLUDED} \\( -name "*.rs" ${excl} \\) -print 2>/dev/null | xargs grep -E "#\\[(tokio::)?test\\]|#\\[rstest\\]|#\\[test_case\\]|#\\[actix_web::test\\]" 2>/dev/null | wc -l`,
       python: `find . ${PRUNE_EXCLUDED} \\( -name "*.py" ${excl} \\) -print 2>/dev/null | xargs grep -E "^\\s*def test_" 2>/dev/null | wc -l`,
