@@ -53,16 +53,22 @@ describe('getCodeMetrics totalLines', () => {
     expect(m.notMeasured.totalLines).toBeUndefined();
   });
 
-  it('is null, not 0, with the reason in notMeasured, when a file name makes xargs fail', () => {
+  it('counts a source file with a space in its name', () => {
+    const m = getCodeMetrics(project('space', { 'a.js': 2, 'my source.js': 3 }));
+    expect(m.totalLines).toBe(5);
+    expect(m.notMeasured.totalLines).toBeUndefined();
+  });
+
+  it('counts a source file with an apostrophe in its name', () => {
     const m = getCodeMetrics(project('apostrophe', { "it's.mjs": 3, 'b.js': 4 }));
-    expect(m.totalLines).toBe(null);
-    expect(m.notMeasured.totalLines).toMatch(/wc failed/);
+    expect(m.totalLines).toBe(7);
+    expect(m.notMeasured.totalLines).toBeUndefined();
   });
 
   it('is null, not 0, with the reason in notMeasured, when find fails and prints nothing', () => {
     const root = project('find-fails', { 'a.js': 3 });
     const bin = mkdtempSync(join(tmp, 'bin-'));
-    for (const t of ['head', 'sed', 'xargs', 'wc', 'tail', 'grep', 'sort']) { const p = which(t); if (p) symlinkSync(p, join(bin, t)); }
+    for (const t of ['head', 'sed', 'tr', 'xargs', 'wc', 'tail', 'grep', 'sort']) { const p = which(t); if (p) symlinkSync(p, join(bin, t)); }
     writeFileSync(join(bin, 'find'), '#!/bin/sh\nexit 1\n');
     chmodSync(join(bin, 'find'), 0o755);
     const script = `const t = await import(${JSON.stringify(pathToFileURL(TOOLS).href)});
@@ -87,7 +93,7 @@ describe('getCodeMetrics totalLines', () => {
   it('is null, not "unknown", with the reason in notMeasured, when wc is missing', () => {
     const root = project('no-wc', { 'a.js': 3 });
     const bin = mkdtempSync(join(tmp, 'bin-'));
-    for (const t of ['find', 'head', 'sed', 'xargs', 'tail', 'grep', 'sort']) { const p = which(t); if (p) symlinkSync(p, join(bin, t)); }
+    for (const t of ['find', 'head', 'sed', 'tr', 'xargs', 'tail', 'grep', 'sort']) { const p = which(t); if (p) symlinkSync(p, join(bin, t)); }
     const script = `const t = await import(${JSON.stringify(pathToFileURL(TOOLS).href)});
       console.log(JSON.stringify(t.getCodeMetrics(${JSON.stringify(root)})));`;
     const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
