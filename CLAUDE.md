@@ -22,8 +22,8 @@ plugins/nxtg-forge/
 ├── .claude-plugin/
 │   └── plugin.json           # Manifest (name, version, description)
 ├── .mcp.json                 # MCP server config (governance-mcp via stdio)
-├── commands/                 # 23 slash commands (*.md)
-├── agents/                   # 23 agent definitions (*.md)
+├── commands/                 # 24 slash commands (*.md)
+├── agents/                   # 33 agent definitions (*.md)
 ├── skills/                   # 27 skill directories (*/SKILL.md)
 ├── hooks/                    # 6 governance hooks (bash scripts)
 │   ├── hooks.json            # Hook trigger definitions
@@ -37,11 +37,11 @@ plugins/nxtg-forge/
 
 ## Components
 
-### 21 Slash Commands
+### 24 Slash Commands
 
 | Category | Commands |
 |----------|----------|
-| **Governance** | `/nxtg-forge:init`, `/nxtg-forge:status`, `/nxtg-forge:status-enhanced`, `/nxtg-forge:gap-analysis`, `/nxtg-forge:compliance`, `/nxtg-forge:command-center` |
+| **Governance** | `/nxtg-forge:init`, `/nxtg-forge:status`, `/nxtg-forge:status-enhanced`, `/nxtg-forge:gap-analysis`, `/nxtg-forge:compliance`, `/nxtg-forge:command-center`, `/nxtg-forge:ceo-loop`, `/nxtg-forge:ceo-loop-cancel`, `/nxtg-forge:task` |
 | **Feature Dev** | `/nxtg-forge:feature`, `/nxtg-forge:spec`, `/nxtg-forge:agent-assign`, `/nxtg-forge:integrate` |
 | **Quality** | `/nxtg-forge:test`, `/nxtg-forge:deploy`, `/nxtg-forge:optimize`, `/nxtg-forge:update` |
 | **State** | `/nxtg-forge:checkpoint`, `/nxtg-forge:restore`, `/nxtg-forge:report` |
@@ -50,32 +50,43 @@ plugins/nxtg-forge/
 
 **Format:** Markdown with YAML frontmatter (`description` field). Body contains structured instructions for Claude Code.
 
-### 22 Agents
+### 33 Agents
 
 | Agent | Specialty | Model |
 |-------|-----------|-------|
-| `planner` | Architecture design, task breakdown | sonnet |
-| `builder` | Feature implementation with tests | sonnet |
-| `guardian` | Quality gates, pre-commit checks | sonnet |
-| `security` | Vulnerability scanning, OWASP | sonnet |
-| `testing` | Test generation, coverage analysis | sonnet |
-| `performance` | Profiling, bundle optimization | sonnet |
-| `orchestrator` | Multi-agent orchestration | opus |
-| `detective` | Root cause analysis, diagnostics | sonnet |
-| `refactor` | Code restructuring, DRY | sonnet |
-| `devops` | Docker, CI/CD, deployment | sonnet |
-| `api` | REST/GraphQL API design | sonnet |
-| `database` | Schema, migrations, query tuning | sonnet |
-| `ui` | Frontend components, UX | sonnet |
-| `docs` | Technical documentation | sonnet |
-| `analytics` | Metrics, monitoring | sonnet |
-| `compliance` | Regulatory, license auditing | sonnet |
-| `integration` | Third-party service connections | sonnet |
-| `learning` | Knowledge capture, team learning | sonnet |
-| `release-sentinel` | Version management, releases | sonnet |
-| `governance-verifier` | Quality gate enforcement | sonnet |
-| `oracle` | General advisory, decision support | sonnet |
-| `NXTG-CEO-LOOP` | Executive oversight, strategic alignment | opus |
+| `analytics` | Metrics tracking, data analysis, reporting | sonnet |
+| `api` | API design, endpoint creation, API integration | sonnet |
+| `builder` | Feature implementation with production-ready code and tests | sonnet |
+| `nxtg-ceo-loop` | CEO Digital Twin for autonomous strategic decision-making | opus |
+| `compliance` | Regulatory compliance, license auditing, policy enforcement | sonnet |
+| `crucible-detective` | Test quality review (optional convenience) | sonnet |
+| `database` | Schema design, migrations, query tuning | sonnet |
+| `design-vanguard` | UI/UX design and frontend implementation | opus |
+| `detective` | Project analysis, health checks, root cause diagnostics | sonnet |
+| `devops` | Infrastructure, deployment, CI/CD, environment configuration | sonnet |
+| `docs` | Technical documentation generation, updates, auditing | sonnet |
+| `dx-engineer` | Developer experience evaluation, design, improvement | sonnet |
+| `governance-verifier` | Automated verification for governance concerns flagged by hooks | sonnet |
+| `growth-engine` | Growth strategy, go-to-market planning, SEO, content marketing | sonnet |
+| `guardian` | Quality assurance, testing, security validation | sonnet |
+| `incident-commander` | Production incident triage and resolution | opus |
+| `integration` | Third-party services, APIs, external tool integration | sonnet |
+| `learning` | Knowledge capture, session learning, recommendations | sonnet |
+| `master-architect` | Software architecture, system design, code review | opus |
+| `oracle` | Proactive Governance Sentinel for autonomous development | sonnet |
+| `orchestrator` | Multi-agent orchestration (NXTG-Forge 2.0) | opus |
+| `performance` | Performance optimization, profiling, bundle analysis | sonnet |
+| `planner` | Strategic feature planning, architecture design, task breakdown | opus |
+| `product-strategist` | Product strategy, market positioning, feature prioritization | opus |
+| `qa-sentinel` | Test strategy and quality architecture | sonnet |
+| `refactor` | Code restructuring, simplification, DRY | sonnet |
+| `release-sentinel` | Documentation auditing, synchronization, releases | opus |
+| `revenue-architect` | Pricing strategy, monetization design, Stripe integration | opus |
+| `scout` | Competitive intelligence, market analysis, strategic positioning | sonnet |
+| `security` | Dedicated security scanning, vulnerability assessment | sonnet |
+| `testing` | Test generation, coverage analysis, test infrastructure | sonnet |
+| `ui` | UI component development, styling, frontend architecture | sonnet |
+| `wordsmith` | Content writing, rewriting, quality review | sonnet |
 
 **Format:** Markdown with YAML frontmatter (`name`, `description`, `model`, `color`, `tools`). Body is the agent's system prompt.
 
@@ -213,8 +224,8 @@ Contextual knowledge, patterns, best practices...
 
 ## Key Dimensions
 
-- **Version:** 3.8.0
-- **Components:** 23 commands, 33 agents, 27 skills, 13 hook scripts (11 PreToolUse + 7 PostToolUse + 4 Stop + 1 UserPromptSubmit), 8 MCP tools
+- **Version:** See `plugins/nxtg-forge/.claude-plugin/plugin.json`
+- **Components:** 24 commands, 33 agents, 27 skills, 27 hook registrations across 16 hook scripts, 8 MCP tools
 - **MCP Servers:** 3 (governance-mcp Node.js, orchestrator-mcp Rust, semgrep-mcp Python)
 - **Security Hooks:** 4 PreToolUse guards (command, secret, injection, SQL) × {Write, Edit, NotebookEdit} + 1 PostToolUse Semgrep auto-scan × {Write, Edit, NotebookEdit}
 - **Build:** None (pure markdown, auto-loaded by Claude Code)
