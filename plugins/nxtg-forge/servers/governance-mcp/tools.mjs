@@ -331,7 +331,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   // Count total lines. The names go to xargs NUL-separated (tr after the 500-file cap), so a space or quote
   // in a file name does not split it; `xargs -0` and `tr` behave the same with GNU and BSD tools.
   const totalLinesRaw = linesBlocked ? null : run(
-    `set -o pipefail; find . ${PRUNE_EXCLUDED} \\( ${findNameExpr(sourceExt)} ${BUILD_ARTIFACT_EXCLUDES} \\) -print 2>/dev/null | sed -n 1,500p | tr '\\n' '\\0' | xargs -0 wc -l 2>/dev/null | tail -1`,
+    `set -o pipefail; find . ${PRUNE_EXCLUDED} \\( ${findNameExpr(sourceExt)} ${BUILD_ARTIFACT_EXCLUDES} \\) -print 2>/dev/null | sed -n 1,500p | tr '\\n' '\\0' | xargs -0 wc -l -- 2>/dev/null | tail -1`,
     { cwd: appRoot, shell: "/bin/bash" }
   );
 
