@@ -25,13 +25,14 @@ plugins/nxtg-forge/
 ├── commands/                 # 23 slash commands (*.md)
 ├── agents/                   # 23 agent definitions (*.md)
 ├── skills/                   # 27 skill directories (*/SKILL.md)
-├── hooks/                    # 6 governance hooks (bash scripts)
+├── hooks/                    # 14 hook scripts + 2 shared libraries (bash)
 │   ├── hooks.json            # Hook trigger definitions
-│   └── scripts/lib.sh        # Shared utilities
+│   └── scripts/              # Hook scripts + shared libs (lib.sh, security-lib-json.sh)
 └── servers/
-    └── governance-mcp/       # Node.js MCP server (index.mjs, 8 tools)
-        ├── package.json      # @nxtg-forge/governance-mcp v3.5.1
-        ├── index.mjs         # 835 lines, ES module
+    └── governance-mcp/       # Node.js MCP server (8 tools)
+        ├── package.json      # @nxtg-forge/governance-mcp (version same as the plugin)
+        ├── index.mjs         # ES module entry point + MCP wiring
+        ├── tools.mjs         # Tool implementations
         └── start.sh          # Launcher (Node check, no install)
 ```
 
@@ -94,23 +95,26 @@ plugins/nxtg-forge/
 
 **Format:** `SKILL.md` with YAML frontmatter (`name`, `description`, plus best-practice fields: `when_to_use`, `allowed-tools`, `disable-model-invocation`, `user-invocable`). Oversized skills split detail into `reference/*.md` (progressive disclosure). Body is contextual knowledge auto-loaded when relevant.
 
-### 13 Hook Scripts
+### 14 Hook Scripts
 
 | Trigger | Script | Purpose |
 |---------|--------|---------|
 | **PreToolUse (Bash)** | `security-command-guard.sh` | **BLOCKS** dangerous commands: `rm -rf /`, `chmod 777`, `curl\|sh`, fork bombs, force push to main |
-| **PreToolUse (Read/Write/Edit)** | `security-secret-shield.sh` | **BLOCKS** access to `.env`, `*.pem`, `*.key`, credentials, `~/.ssh/` |
-| **PreToolUse (Write/Edit)** | `security-injection-guard.sh` | **BLOCKS** `eval()`, `os.system()`, `subprocess(shell=True)`, `child_process.exec()` |
-| **PreToolUse (Write/Edit)** | `security-sql-guard.sh` | **BLOCKS** string concatenation with SQL keywords (CWE-89) |
+| **PreToolUse (Read/Write/Edit/NotebookEdit)** | `security-secret-shield.sh` | **BLOCKS** access to `.env`, `*.pem`, `*.key`, credentials, `~/.ssh/` |
+| **PreToolUse (Write/Edit/NotebookEdit)** | `security-injection-guard.sh` | **BLOCKS** `eval()`, `os.system()`, `subprocess(shell=True)`, `child_process.exec()` |
+| **PreToolUse (Write/Edit/NotebookEdit)** | `security-sql-guard.sh` | **BLOCKS** string concatenation with SQL keywords (CWE-89) |
+| **PreToolUse / UserPromptSubmit / Stop** | `task-enforce.sh` | Enforced task lifecycle (`guard` / `auto` / `gate`) when a Forge task is active |
 | UserPromptSubmit | `pre-task.sh` | Sync governance state, initialize context |
+| Stop | `ceo-loop-stop.sh` | Keep ORBIT loop alive across iterations when CEO-LOOP is active |
 | Stop | `post-task.sh` | Quality checks on completed work |
 | Stop | `audit-root-cleanliness.sh` | Flag unnecessary root files |
 | Stop | `smoke-test-reminder.sh` | Remind to test after server/test changes |
+| Stop | `required-output.sh` | Gate `/nxtg-forge:status`, `/nxtg-forge:gap-analysis`, `/nxtg-forge:feature` until required output is present |
 | PostToolUse (Write) | `enforce-file-placement.sh` | Enforce file organization |
-| PostToolUse (Edit/Write) | `governance-check.sh` | Advisory code quality check |
-| **PostToolUse (Write/Edit)** | `security-semgrep-scan.sh` | Auto-runs Semgrep SAST on every file write/edit |
+| PostToolUse (Write/Edit/NotebookEdit) | `governance-check.sh` | Advisory code quality check |
+| **PostToolUse (Write/Edit/NotebookEdit)** | `security-semgrep-scan.sh` | Auto-runs Semgrep SAST on every file write/edit |
 
-PreToolUse security hooks are **BLOCKING** (exit 2 = deny tool call). All other hooks are **advisory** (non-blocking).
+PreToolUse security hooks are **BLOCKING** (exit 2 = deny tool call). Enforcement/loop hooks (`task-enforce.sh`, `ceo-loop-stop.sh`, `required-output.sh`) block only when active; all other hooks are **advisory** (non-blocking).
 
 #### Hook Environment Variables
 
