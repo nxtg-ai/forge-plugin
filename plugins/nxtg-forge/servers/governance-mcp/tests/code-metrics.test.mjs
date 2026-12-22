@@ -110,4 +110,13 @@ describe('getCodeMetrics testCaseCount', () => {
     );
     expect(getCodeMetrics(dir).testCaseCount).toBe(2);
   });
+
+  it('counts test files whose names contain a space', () => {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'spaced-name', version: '1.0.0' }));
+    writeFileSync(
+      join(dir, 'my file.test.js'),
+      ["test('first', () => {});", "test('second', () => {});", ''].join('\n'),
+    );
+    expect(getCodeMetrics(dir).testCaseCount).toBe(2);
+  });
 });

@@ -273,7 +273,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   const countBlocked = empty || toolsMissing(["find", "wc"], "/bin/bash");
   const linesBlocked = empty || toolsMissing(["find", "sed", "tr", "xargs", "wc", "tail"], "/bin/bash");
   const largeBlocked = empty || toolsMissing(["find", "wc", "sort", "head", "awk"], "/bin/bash");
-  const casesBlocked = empty || toolsMissing(["find", "xargs", "grep", "wc"], "/bin/bash");
+  const casesBlocked = empty || toolsMissing(["find", "grep", "wc"], "/bin/bash");
   // A pipeline that fails gives null from run(); a count that does not parse is not a measurement either.
   const count = (raw) => (raw === null || !/^\s*\d+\s*$/.test(raw) ? null : parseInt(raw, 10));
   // The last line of `wc -l` is the count, then "total" for many files or the file name for a single one.
@@ -384,11 +384,12 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
     const patterns = {
       // find all test files (*.test.*, *.spec.*, *.cy.*, plus files inside __tests__/ dirs)
       // then grep for it(, test(, it.each(, test.skip(, etc.
-      node: `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.test.*" -o -name "*.spec.*" -o -name "*.cy.*" -o -path "*/__tests__/*" \\) ${excl} \\) -print 2>/dev/null | xargs grep -E "^\\s*(it|test)(\\.(each|skip|only|todo|concurrent))?\\s*[(\\\`]" 2>/dev/null | wc -l`,
+      // -exec grep ... {} + passes each path as its own argument, so a name with a space is not split (xargs split it).
+      node: `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.test.*" -o -name "*.spec.*" -o -name "*.cy.*" -o -path "*/__tests__/*" \\) ${excl} \\) -exec grep -E "^\\s*(it|test)(\\.(each|skip|only|todo|concurrent))?\\s*[(\\\`]" {} + 2>/dev/null | wc -l`,
       // #[test], #[tokio::test], #[actix_web::test], #[rstest], #[test_case]
-      rust: `find . ${PRUNE_EXCLUDED} \\( -name "*.rs" ${excl} \\) -print 2>/dev/null | xargs grep -E "#\\[(tokio::)?test\\]|#\\[rstest\\]|#\\[test_case\\]|#\\[actix_web::test\\]" 2>/dev/null | wc -l`,
-      python: `find . ${PRUNE_EXCLUDED} \\( -name "*.py" ${excl} \\) -print 2>/dev/null | xargs grep -E "^\\s*def test_" 2>/dev/null | wc -l`,
-      go: `find . ${PRUNE_EXCLUDED} \\( -name "*_test.go" ${excl} \\) -print 2>/dev/null | xargs grep -E "^func Test" 2>/dev/null | wc -l`,
+      rust: `find . ${PRUNE_EXCLUDED} \\( -name "*.rs" ${excl} \\) -exec grep -E "#\\[(tokio::)?test\\]|#\\[rstest\\]|#\\[test_case\\]|#\\[actix_web::test\\]" {} + 2>/dev/null | wc -l`,
+      python: `find . ${PRUNE_EXCLUDED} \\( -name "*.py" ${excl} \\) -exec grep -E "^\\s*def test_" {} + 2>/dev/null | wc -l`,
+      go: `find . ${PRUNE_EXCLUDED} \\( -name "*_test.go" ${excl} \\) -exec grep -E "^func Test" {} + 2>/dev/null | wc -l`,
     };
     const cmd = patterns[projectType];
     if (casesBlocked) { notMeasured.testCaseCount = casesBlocked; return null; }
