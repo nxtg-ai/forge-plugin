@@ -111,6 +111,27 @@ describe('getCodeMetrics testCaseCount', () => {
     expect(getCodeMetrics(dir).testCaseCount).toBe(2);
   });
 
+  it('counts declarations with chained modifiers such as it.skip.each', () => {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'chained', version: '1.0.0' }));
+    writeFileSync(
+      join(dir, 'a.test.js'),
+      [
+        'it.skip.each([[1]])("a %i", () => {});',
+        'test.only.each([[1]])("b %i", () => {});',
+        'it.concurrent.each([[1]])("c %i", () => {});',
+        'test("plain", () => {});',
+        'test.skip.each`',
+        '  a',
+        '  ${1}',
+        '`("d $a", () => {});',
+        'item("not a test", () => {});',
+        'testing("not a test either", () => {});',
+        '',
+      ].join('\n'),
+    );
+    expect(getCodeMetrics(dir).testCaseCount).toBe(5);
+  });
+
   it('counts test files whose names contain a space', () => {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'spaced-name', version: '1.0.0' }));
     writeFileSync(
