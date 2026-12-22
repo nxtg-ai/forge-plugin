@@ -107,7 +107,12 @@ const EXCLUDED_DIRS = [
   "vendor", ".venv", ".turbo", ".vite", ".stryker-tmp", "dist-ui",
   ".nxtg-forge", ".claude", ".forge",
 ];
-export const BUILD_ARTIFACT_EXCLUDES = EXCLUDED_DIRS.map((d) => `-not -path "*/${d}/*"`).join(" ");
+// Every pipeline below reads find's output one path per line, or prints a path in front of a match. A path
+// that contains a newline would be split in two there, and the second part, which no longer starts with "./",
+// could reach wc or grep as an option or as a different path. No find here reports such a path.
+// $'...' is bash quoting: every command that uses this list runs with shell "/bin/bash".
+const NO_NEWLINE_PATHS = `-not -path $'*\\n*'`;
+export const BUILD_ARTIFACT_EXCLUDES = [...EXCLUDED_DIRS.map((d) => `-not -path "*/${d}/*"`), NO_NEWLINE_PATHS].join(" ");
 // `-not -path` only filters what find prints: find still walks every file under target/ or node_modules, which
 // took over 15 s per command on a large Rust or Node project, so the health tool never answered (DIRECTIVE-NXTG-20261201-05).
 // Every find starts with this: an excluded directory is pruned, never entered. GNU and BSD find both support it.
