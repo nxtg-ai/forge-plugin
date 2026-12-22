@@ -9,7 +9,7 @@
 | | L1: Vibe Coder | L2: Pro Builder | L3: Ship Lord |
 |---|---|---|---|
 | **Product** | forge-plugin | + forge-orchestrator | + forge-ui |
-| **Install** | `claude plugin install nxtg-forge` | + `curl -fsSL https://forge.nxtg.ai/install.sh \| sh` | + `git clone --branch v3.5.12 https://github.com/nxtg-ai/forge-ui && cd forge-ui && npm install && npm run dev` |
+| **Install** | `claude plugin install nxtg-forge` | + `curl -fsSL https://forge.nxtg.ai/install.sh \| sh` | + `git clone --branch v3.5.13 https://github.com/nxtg-ai/forge-ui && cd forge-ui && npm install && npm run dev` |
 | **What it adds** | 33 agents, 24 commands, 27 skills, 27 hook registrations, 8 MCP tools | + 12 MCP tools, task management, knowledge persistence, drift detection, TUI | + Web dashboard with a health score, Infinity Terminal, command center, opt-in multi-device access |
 | **Setup time** | 30 seconds | + 2 minutes | + 5 minutes |
 
@@ -80,7 +80,7 @@
 | **Visual dashboard** | Web UI at `localhost:5050` with a 0-100 health score and the project's governance state; sign-in with an access token |
 | **Infinity Terminal** | Browser terminal whose shell keeps running if the tab closes or the network drops; reopen within 5 minutes to return. A server restart ends it |
 | **Command center** | Runs project status, tests, a type-check and build pre-flight, and a gap analysis from the browser |
-| **Multi-device access** | Off by default (both servers bind `127.0.0.1`). Set `FORGE_UI_HOST=0.0.0.0` and `ALLOWED_ORIGINS` to open it from another device; every request still needs the token |
+| **Multi-device access** | Off by default (both servers bind `127.0.0.1`). Set `FORGE_UI_HOST=0.0.0.0` and `ALLOWED_ORIGINS` to open it from another device; every API and WebSocket request still needs the token. Use forge-ui v3.5.13 or later for this (GHSA-p4f5-76q4-ffq7) |
 | **5 engagement modes** | CEO / VP / Engineer / Builder / Founder views — same data, different depth |
 
 ---
