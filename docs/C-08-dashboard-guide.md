@@ -1,6 +1,6 @@
 # Dashboard Guide — forge-ui
 
-> **Level**: L3 Ship Lord | **Requires**: forge-ui v3.5.12 (Node.js 22.12+); forge-orchestrator optional (it supplies the health score)
+> **Level**: L3 Ship Lord | **Requires**: forge-ui v3.5.13 (Node.js 22.12+); forge-orchestrator optional (it supplies the health score)
 
 The forge-ui dashboard puts health scores, agent activity, an embedded terminal, and a command center in one browser window. The terminal's shell keeps running when you close the tab or lose the network: reopen the page within 5 minutes and you are back in the same shell. Restarting the forge-ui server ends it.
 
@@ -9,7 +9,7 @@ The forge-ui dashboard puts health scores, agent activity, an embedded terminal,
 ## Quick Start
 
 ```bash
-git clone --branch v3.5.12 https://github.com/nxtg-ai/forge-ui && cd forge-ui
+git clone --branch v3.5.13 https://github.com/nxtg-ai/forge-ui && cd forge-ui
 npm install
 npm run dev
 ```
@@ -185,7 +185,7 @@ Both servers listen on `127.0.0.1` only by default. Start forge-ui with `FORGE_U
 FORGE_UI_HOST=0.0.0.0 ALLOWED_ORIGINS=http://localhost:5050,http://127.0.0.1:5050,http://192.0.2.10:5050 npm run dev
 ```
 
-Every request still needs the access token.
+Use forge-ui v3.5.13 or later for this. Earlier versions use a Vite release that can let anyone on the network run code on your machine in this mode ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)). Every API and WebSocket request still needs the access token; the page itself and its source files do not.
 
 **Step 1: Check your WSL2 IP**
 ```bash
