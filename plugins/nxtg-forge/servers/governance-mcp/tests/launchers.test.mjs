@@ -92,7 +92,8 @@ describe('orchestrator-mcp launcher', () => {
       const found = spawnSync(which('bash'), [FIND_FORGE], { encoding: 'utf8', env: { HOME: home, PATH: bin } });
       expect(found.status).toBe(0);
       expect(found.stdout.trim()).toBe(fake);
-      const r = spawnSync(which('bash'), [ORCH], { encoding: 'utf8', input: '', env: { HOME: home, PATH: bin } });
+      // Start from the test's own temp directory, not the checkout: a group-writable checkout (umask 002) is refused by design.
+      const r = spawnSync(which('bash'), [ORCH], { encoding: 'utf8', input: '', cwd: root, env: { HOME: home, PATH: bin } });
       expect(r.stdout.trim()).toBe('fake-forge args=mcp');
     } finally {
       rmSync(fake);
