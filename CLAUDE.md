@@ -229,7 +229,7 @@ Contextual knowledge, patterns, best practices...
 ## Key Dimensions
 
 - **Version:** See `plugins/nxtg-forge/.claude-plugin/plugin.json`
-- **Components:** 24 commands, 33 agents, 27 skills, 27 hook registrations across 16 hook scripts, 8 MCP tools
+- **Components:** 24 commands, 33 agents, 27 skills, 27 hook registrations across 14 hook scripts, 8 MCP tools
 - **MCP Servers:** 3 (governance-mcp Node.js, orchestrator-mcp Rust, semgrep-mcp Python)
 - **Security Hooks:** 4 PreToolUse guards (command, secret, injection, SQL) × {Write, Edit, NotebookEdit} + 1 PostToolUse Semgrep auto-scan × {Write, Edit, NotebookEdit}
 - **Build:** None (pure markdown, auto-loaded by Claude Code)
