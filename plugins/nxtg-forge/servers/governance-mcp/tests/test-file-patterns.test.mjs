@@ -44,6 +44,28 @@ describe("test files by language", () => {
     expect(m.testFiles).toBe(1);
   });
 
+  it("Go: TestMain is not a test case, fuzz targets are, and helpers taking *testing.T are not", () => {
+    const m = getCodeMetrics(project({
+      "go.mod": "module example.com/g\n\ngo 1.22\n",
+      "main.go": "package main\nfunc main() {}\n",
+      "g_test.go": [
+        "package main",
+        "import (",
+        "\t\"os\"",
+        "\t\"testing\"",
+        ")",
+        "func TestMain(m *testing.M) { os.Exit(m.Run()) }",
+        "func TestA(t *testing.T) {}",
+        "func FuzzB(f *testing.F) {}",
+        "func FuzzC(f *testing.F) {}",
+        "func newServer(t *testing.T) {}",
+        "",
+      ].join("\n"),
+    }));
+    expect(m.projectType).toBe("go");
+    expect(m.testCaseCount).toBe(3);
+  });
+
   it("Python: test_*.py and *_test.py are test files, not source", () => {
     const m = getCodeMetrics(project({
       "pyproject.toml": '[project]\nname = "p"\n',
