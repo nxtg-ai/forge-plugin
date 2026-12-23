@@ -1,29 +1,28 @@
 // Every component count a user sees matches what ships (DIRECTIVE-NXTG-20261013-04; alpha run 2 F-J).
 // At v3.11.0, /nxtg-forge:status hard-coded "23 built-in" agents while the plugin shipped 33, and
 // plugin.json said "23 hooks" while status said 7.
-// Definitions: agents = agents/*.md; commands = commands/*.md; skills = skills/*/SKILL.md;
-// hooks = distinct hook scripts wired in hooks/hooks.json; registrations = its command entries.
+// The tree is counted in one place, .github/scripts/counts.mjs, which also writes each release's counts.json.
+// Here hooks = distinct hook scripts wired in hooks/hooks.json; registrations = its command entries.
 // plugin.json's hooks count is registrations, as .github/scripts/check-description-counts.py
-// defines it (#52); status shows both.
+// reads it (#52); status shows both.
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NODE_TOOLS } from './lib/checks.mjs';
+import { measure, hookRegistrations } from '../../../../../.github/scripts/counts.mjs';
 
 const PLUGIN = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const read = (p) => readFileSync(join(PLUGIN, p), 'utf8').replace(/\r\n/g, '\n');
-const mdIn = (d) => readdirSync(join(PLUGIN, d)).filter((f) => f.endsWith('.md')).length;
 
-const HOOK_SCRIPTS = [...new Set(read('hooks/hooks.json').match(/scripts\/[A-Za-z0-9_.-]+\.sh/g))].map((s) => s.slice(8)).sort();
+const { counts } = measure();
+const HOOK_SCRIPTS = [...new Set(hookRegistrations().map((r) => r.script))].sort();
 const TREE = {
-  agents: mdIn('agents'),
-  commands: mdIn('commands'),
-  skills: readdirSync(join(PLUGIN, 'skills')).filter((d) => existsSync(join(PLUGIN, 'skills', d, 'SKILL.md'))).length,
-  hooks: HOOK_SCRIPTS.length,
-  registrations: Object.values(JSON.parse(read('hooks/hooks.json')).hooks)
-    .flatMap((groups) => groups.flatMap((g) => g.hooks ?? [])).length,
+  agents: counts.agents,
+  commands: counts.commands,
+  skills: counts.skills,
+  hooks: counts.hook_scripts,
+  registrations: counts.hook_registrations,
 };
 
 // The count command a status file tells the model to run, with ${CLAUDE_PLUGIN_ROOT} expanded as
@@ -45,9 +44,6 @@ describe('component counts match the tree', () => {
     const row = (label) => Number(readme.match(new RegExp(`\\| ${label} \\| (\\d+) \\|`))?.[1]);
     // Security hooks = the blocking PreToolUse security-* guards; the task enforcement hook is its own row;
     // governance hooks = every other wired script.
-    const pre = new Set(JSON.parse(read('hooks/hooks.json')).hooks.PreToolUse
-      .flatMap((g) => g.hooks.map((h) => h.command.match(/scripts\/([A-Za-z0-9_.-]+\.sh)/)[1]))
-      .filter((s) => s.startsWith('security-')));
     const enforce = HOOK_SCRIPTS.filter((s) => s === 'task-enforce.sh').length;
     const required = HOOK_SCRIPTS.filter((s) => s === 'required-output.sh').length;
     expect({
@@ -63,11 +59,11 @@ describe('component counts match the tree', () => {
       commands: TREE.commands,
       agents: TREE.agents,
       skills: TREE.skills,
-      securityHooks: pre.size,
+      securityHooks: counts.blocking_guards,
       enforcementHooks: enforce,
       requiredOutputGate: required,
-      governanceHooks: TREE.hooks - pre.size - enforce - required,
-      mcpTools: NODE_TOOLS.length,
+      governanceHooks: TREE.hooks - counts.blocking_guards - enforce - required,
+      mcpTools: counts.mcp_tools,
     });
   });
 
