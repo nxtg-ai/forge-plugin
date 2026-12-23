@@ -13,6 +13,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Changed
 
 - **The marketplace serves v3.14.13.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.13` at its release commit, so `claude plugin update` delivers the code-metrics fixes and the forge-ui v3.5.13 install docs.
+- CLAUDE.md lists all 24 commands and 33 agents and gives the right number of hook scripts (#186, thanks @sumitkhond111-del).
+
+### Fixed
+
+- **Python async tests count.** `testCaseCount` missed `async def test_...` functions, which pytest-asyncio, anyio and `IsolatedAsyncioTestCase` use (#202).
 
 ## [3.14.13] — 2026-12-22
 

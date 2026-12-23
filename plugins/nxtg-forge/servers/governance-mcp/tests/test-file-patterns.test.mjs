@@ -55,6 +55,23 @@ describe("test files by language", () => {
     expect(m.testFiles).toBe(2);
   });
 
+  it("Python: async def test_ functions count as test cases, at any indentation", () => {
+    const m = getCodeMetrics(project({
+      "pyproject.toml": '[project]\nname = "p"\n',
+      "test_a.py": [
+        "def test_a():", "    pass", "",
+        "async def test_b():", "    pass", "",
+        "class TestC(IsolatedAsyncioTestCase):",
+        "    async def test_c(self):", "        pass", "",
+        "async  def  test_d():", "    pass", "",
+        "async def make_test_user():", "    pass", "",
+        "def make_test_db():", "    pass", "",
+        "# async def test_commented():", "",
+      ].join("\n"),
+    }));
+    expect(m.testCaseCount).toBe(4);
+  });
+
   it("health scores test cases even when no file is a separate test file (Rust inline tests)", () => {
     const root = project({
       "Cargo.toml": '[package]\nname = "r"\nversion = "0.1.0"\n',
