@@ -1,14 +1,14 @@
 name: Welcome
 
+# Issues only. GitHub blocks pull_request_target on public repositories by default (since 2026-12), so that
+# trigger ended in startup_failure on every pull request. A maintainer replies to each outside pull request.
 on:
   issues:
-    types: [opened]
-  pull_request_target:
     types: [opened]
 
 permissions:
   issues: write
-  pull-requests: write
+  pull-requests: read  # the action lists pull requests to tell a first-time author
 
 jobs:
   welcome:
@@ -19,7 +19,6 @@ jobs:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
           issue_message: >
             Thanks for opening your first issue! A maintainer will review it shortly.
-            Please check our [contributing guidelines](CONTRIBUTING.md) in the meantime.
-          pr_message: >
-            Thanks for your first pull request! A maintainer will review it shortly.
-            Please ensure CI passes and you've read our [contributing guidelines](CONTRIBUTING.md).
+            Please check our [contributing guidelines](https://github.com/nxtg-ai/forge-plugin/blob/main/CONTRIBUTING.md) in the meantime.
+          # Never posted. v3 stops with "Input required and not supplied: pr_message" without it, on issues too.
+          pr_message: not used
