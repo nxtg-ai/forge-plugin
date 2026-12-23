@@ -18,6 +18,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 - **The marketplace serves v3.14.14.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.14` at its release commit, so `claude plugin update` delivers the Python and Go test counts and the forge-ui v3.5.14 install docs.
 
+### Fixed
+
+- **Vitest's `skipIf`, `runIf`, `fails` and `sequential` tests count.** `testCaseCount` missed them (#221, thanks @jay23606).
+
 ## [3.14.14] — 2026-12-23
 
 ### Changed

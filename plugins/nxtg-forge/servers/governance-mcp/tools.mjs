@@ -389,8 +389,9 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
     const patterns = {
       // find all test files (*.test.*, *.spec.*, *.cy.*, plus files inside __tests__/ dirs)
       // then grep for it(, test(, it.each(, test.skip(, chained ones such as it.skip.each(, etc.
+      // Vitest modifiers with a call, skipIf(cond) and runIf(cond), are matched as a unit; the rest are bare words.
       // -exec grep ... {} + passes each path as its own argument, so a name with a space is not split (xargs split it).
-      node: `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.test.*" -o -name "*.spec.*" -o -name "*.cy.*" -o -path "*/__tests__/*" \\) ${excl} \\) -exec grep -E "^\\s*(it|test)(\\.(each|skip|only|todo|concurrent))*\\s*[(\\\`]" {} + 2>/dev/null | wc -l`,
+      node: `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.test.*" -o -name "*.spec.*" -o -name "*.cy.*" -o -path "*/__tests__/*" \\) ${excl} \\) -exec grep -E "^\\s*(it|test)((\\.(each|skip|only|todo|concurrent|sequential|fails)|\\.(skipIf|runIf)\\(([^()]|\\([^()]*\\))*\\))*)\\s*[(\\\`]" {} + 2>/dev/null | wc -l`,
       // #[test], #[tokio::test], #[actix_web::test], #[rstest], #[test_case]
       rust: `find . ${PRUNE_EXCLUDED} \\( -name "*.rs" ${excl} \\) -exec grep -E "#\\[(tokio::)?test\\]|#\\[rstest\\]|#\\[test_case\\]|#\\[actix_web::test\\]" {} + 2>/dev/null | wc -l`,
       python: `find . ${PRUNE_EXCLUDED} \\( -name "*.py" ${excl} \\) -exec grep -E "^\\s*(async\\s+)?def\\s+test_" {} + 2>/dev/null | wc -l`,
