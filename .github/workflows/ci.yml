@@ -43,7 +43,7 @@ jobs:
       - name: Documented commands use the plugin namespace
         run: python3 .github/scripts/check-command-namespace.py
 
-      - name: plugin.json description counts match the tree
+      - name: Counts in the description, README and docs match the tree
         run: python3 .github/scripts/check-description-counts.py
 
       - name: Create issue on CI failure

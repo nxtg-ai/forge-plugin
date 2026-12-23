@@ -167,6 +167,16 @@ These version fields must agree on every release (`tests/version-surface.test.mj
 - both plugin entries in `.claude-plugin/marketplace.json`
 - `plugins/nxtg-forge/servers/governance-mcp/package.json` and its `package-lock.json`
 
+### Counts
+
+Agents, commands, skills, hooks and tools are counted in one place, `.github/scripts/counts.mjs`. If your change adds or removes one, `python3 .github/scripts/check-description-counts.py` names every line that states the old number, and the right one. Do not commit a `counts.json`: maintainers write it from the tagged tree and attach it to the release:
+
+```bash
+dir=$(mktemp -d) && git archive vX.Y.Z | tar -x -C "$dir"
+node "$dir/.github/scripts/counts.mjs" > "$dir/counts.json"
+gh release create vX.Y.Z --verify-tag --notes-file notes.md "$dir/counts.json"
+```
+
 ### Before Submitting
 
 1. Every commit is signed off (`git commit -s`)

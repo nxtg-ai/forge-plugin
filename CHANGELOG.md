@@ -10,6 +10,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Added
+
+- **Each release will carry `counts.json`**: the number of agents, commands, skills, hook scripts, hook registrations, blocking guards and MCP tools, measured from the released files. A check on every PR compares the numbers in the README, the main docs and the plugin description with the same count, and names the wrong and the right one.
+
 ### Changed
 
 - **The marketplace serves v3.14.14.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.14` at its release commit, so `claude plugin update` delivers the Python and Go test counts and the forge-ui v3.5.14 install docs.
