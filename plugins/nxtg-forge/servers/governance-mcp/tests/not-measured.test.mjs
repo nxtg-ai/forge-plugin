@@ -33,13 +33,14 @@ function project(name) {
 }
 
 // Runs both tools in a child node whose PATH holds only `tools` (symlinks to this machine's binaries).
+// GIT_CEILING_DIRECTORIES: git does not look above `tmp`, so a TMPDIR inside a git repository changes nothing.
 function runWith(root, tools) {
   const bin = mkdtempSync(join(tmp, 'bin-'));
   for (const t of tools) { const p = which(t); if (p) symlinkSync(p, join(bin, t)); }
   const script = `const t = await import(${JSON.stringify(pathToFileURL(TOOLS).href)});
     console.log(JSON.stringify({ health: t.getHealthScore(${JSON.stringify(root)}), metrics: t.getCodeMetrics(${JSON.stringify(root)}) }));`;
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
-    encoding: 'utf8', env: { PATH: bin, HOME: tmp, FORGE_TEST_MODE: '1' }, timeout: 60000,
+    encoding: 'utf8', env: { PATH: bin, HOME: tmp, FORGE_TEST_MODE: '1', GIT_CEILING_DIRECTORIES: tmp }, timeout: 60000,
   });
   expect(r.status, r.stderr).toBe(0);
   return JSON.parse(r.stdout.trim().split('\n').pop());

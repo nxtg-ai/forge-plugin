@@ -18,6 +18,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Fixed
 
 - **Python async tests count.** `testCaseCount` missed `async def test_...` functions, which pytest-asyncio, anyio and `IsolatedAsyncioTestCase` use (#202).
+- **Go test counts are right.** `testCaseCount` counted `TestMain`, which is setup, and missed fuzz tests. It now counts `Test` and `Fuzz` functions that take `*testing.T` or `*testing.F` (#214, thanks @jay23606).
+- Tests: a clone passes for contributors who sign every commit (`commit.gpgsign`), where 13 tests failed, and when the temporary folder is inside a git repository.
 
 ## [3.14.13] — 2026-12-22
 
