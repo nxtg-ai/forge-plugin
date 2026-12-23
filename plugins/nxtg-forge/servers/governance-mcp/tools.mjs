@@ -383,7 +383,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
 
   // Count individual test cases by grepping for test declarations (~50ms)
   // Uses find to locate test files (avoids node_modules/dist inflation) then greps for patterns.
-  // Covers: JS/TS (it/test + .each/.skip/.only), Python (def test_), Rust (#[test] + async), Go (func Test)
+  // Covers: JS/TS (it/test + .each/.skip/.only), Python (def test_, async def test_), Rust (#[test] + async), Go (func Test)
   const testCaseCount = (() => {
     const excl = BUILD_ARTIFACT_EXCLUDES;
     const patterns = {
@@ -393,7 +393,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
       node: `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.test.*" -o -name "*.spec.*" -o -name "*.cy.*" -o -path "*/__tests__/*" \\) ${excl} \\) -exec grep -E "^\\s*(it|test)(\\.(each|skip|only|todo|concurrent))*\\s*[(\\\`]" {} + 2>/dev/null | wc -l`,
       // #[test], #[tokio::test], #[actix_web::test], #[rstest], #[test_case]
       rust: `find . ${PRUNE_EXCLUDED} \\( -name "*.rs" ${excl} \\) -exec grep -E "#\\[(tokio::)?test\\]|#\\[rstest\\]|#\\[test_case\\]|#\\[actix_web::test\\]" {} + 2>/dev/null | wc -l`,
-      python: `find . ${PRUNE_EXCLUDED} \\( -name "*.py" ${excl} \\) -exec grep -E "^\\s*def test_" {} + 2>/dev/null | wc -l`,
+      python: `find . ${PRUNE_EXCLUDED} \\( -name "*.py" ${excl} \\) -exec grep -E "^\\s*(async\\s+)?def\\s+test_" {} + 2>/dev/null | wc -l`,
       go: `find . ${PRUNE_EXCLUDED} \\( -name "*_test.go" ${excl} \\) -exec grep -E "^func Test" {} + 2>/dev/null | wc -l`,
     };
     const cmd = patterns[projectType];
