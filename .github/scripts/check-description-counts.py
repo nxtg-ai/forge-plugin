@@ -1,37 +1,60 @@
 #!/usr/bin/env python3
-"""The plugin.json description's component counts must match the tree (forge-pm, after DIRECTIVE-NXTG-20261007-18).
+"""The component counts we state must match what ships: plugin.json's description, the README and the docs below.
 
-Counted the way a user would verify them:
-  agents   = agents/*.md            commands = commands/*.md        skills = skills/*/SKILL.md
-  hooks    = hook registrations in hooks/hooks.json (one script can be registered for several events/matchers)
-  guards   = registrations of PreToolUse security-* scripts, counted per distinct script (the blocking guards)
-Each count the description states is checked; a count it does not state is not required.
+This script does not count. counts.mjs does, and it also writes the counts.json that each release carries:
+  agents, commands, skills     = files of that kind          hook_registrations = hook commands in hooks/hooks.json
+  hook_scripts                 = distinct scripts they run   blocking_guards    = the PreToolUse security-* scripts
+  mcp_tools                    = what the governance server answers to tools/list
+A number a file states is checked; a file does not have to state one. Each red line names the wrong and the right one.
 """
-import json, pathlib, re, sys
+import json, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-P = ROOT / "plugins" / "nxtg-forge"
-desc = json.loads((P / ".claude-plugin" / "plugin.json").read_text())["description"]
-hooks = json.loads((P / "hooks" / "hooks.json").read_text())["hooks"]
-regs = [(ev, h["command"]) for ev, groups in hooks.items() for g in groups for h in g.get("hooks", [])]
-script = lambda cmd: (re.search(r"scripts/([\w-]+)\.sh", cmd) or [None, cmd])[1]
-actual = {
-    "agents": len(list((P / "agents").glob("*.md"))),
-    "commands": len(list((P / "commands").glob("*.md"))),
-    "skills": len(list((P / "skills").glob("*/SKILL.md"))),
-    "hooks": len(regs),
-    "blocking security guards": len({script(c) for ev, c in regs if ev == "PreToolUse" and script(c).startswith("security-")}),
+DOCS = ["README.md", "CLAUDE.md", "FORGE-DIFFERENTIATORS.md", "docs/README.md", "docs/LEVELS.md", "docs/GLOSSARY.md",
+        "docs/C-02-quick-start-l1.md", "docs/C-12-three-levels.md", "docs/C-12-mcp-tools.md",
+        "docs/agents/README.md", "docs/commands/README.md"]
+# How each count is worded. "12 MCP tools" alone is not here: it can mean the orchestrator's.
+PHRASES = {
+    "agents": r"(\d+) (?:specialized |AI )?agents\b|^### (\d+) Agents$|(\d+) agent definitions\b",
+    "commands": r"(\d+) (?:slash )?commands\b|^### (\d+) Slash Commands$",
+    "skills": r"(\d+) (?:knowledge )?skills\b|^### (\d+) Skills$|(\d+) skill directories\b",
+    "hook_registrations": r"(\d+) hook registrations\b",
+    "hook_scripts": r"(\d+) hook scripts\b|^### (\d+) Hook Scripts$",
+    "blocking_guards": r"(\d+) blocking security guards\b",
+    "mcp_tools": r"(\d+) (?:MCP )?governance tools\b|governance-mcp\b[^\n|]{0,40}?\b(\d+) tools\b",
 }
+README_ROWS = {"Slash commands": "commands", "Specialized agents": "agents", "Knowledge skills": "skills",
+               "Security hooks": "blocking_guards", "MCP governance tools": "mcp_tools"}
+
+counted = json.loads(subprocess.run(["node", str(ROOT / ".github/scripts/counts.mjs"), str(ROOT)],
+                                    check=True, capture_output=True, text=True).stdout)["counts"]
 red, checked = [], 0
-for label, n in actual.items():
-    m = re.search(rf"(\d+) {re.escape(label)}\b", desc)
-    if m:
-        checked += 1
-        if int(m.group(1)) != n:
-            red.append(f"description says {m.group(1)} {label}, the tree has {n}")
+
+def compare(where, stated, key):
+    global checked
+    checked += 1
+    if key not in counted:
+        red.append(f"{where} says {stated} for {key}, which counts.mjs could not measure")
+    elif int(stated) != counted[key]:
+        red.append(f"{where} says {stated} for {key}; the right number is {counted[key]}")
+
+desc = json.loads((ROOT / "plugins/nxtg-forge/.claude-plugin/plugin.json").read_text(encoding="utf-8"))["description"]
+for key, phrase in {**PHRASES, "hook_registrations": r"(\d+) hooks\b"}.items():
+    for m in re.finditer(phrase, desc):
+        compare("plugin.json description", next(g for g in m.groups() if g), key)
 for stale in re.findall(r"\d+ security hooks\b", desc):
-    red.append(f"description says '{stale}': state hooks and blocking security guards separately")
+    red.append(f"plugin.json description says '{stale}': state hooks and blocking security guards separately")
+
+for name in DOCS:
+    for n, line in enumerate((ROOT / name).read_text(encoding="utf-8").splitlines(), 1):
+        for key, phrase in PHRASES.items():
+            for m in re.finditer(phrase, line):
+                compare(f"{name}:{n}", next(g for g in m.groups() if g), key)
+        row = re.match(r"\| ([^|]+?) \| (\d+) \|", line) if name == "README.md" else None
+        if row and row[1] in README_ROWS:
+            compare(f"{name}:{n}", row[2], README_ROWS[row[1]])
+
 for r in red:
     print(f"  RED  {r}")
-print(f"description-counts: {len(red)} red over {checked} counts checked {actual}")
+print(f"description-counts: {len(red)} red over {checked} counts checked {counted}")
 sys.exit(1 if red else 0)
