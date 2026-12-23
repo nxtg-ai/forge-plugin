@@ -107,7 +107,12 @@ const EXCLUDED_DIRS = [
   "vendor", ".venv", ".turbo", ".vite", ".stryker-tmp", "dist-ui",
   ".nxtg-forge", ".claude", ".forge",
 ];
-export const BUILD_ARTIFACT_EXCLUDES = EXCLUDED_DIRS.map((d) => `-not -path "*/${d}/*"`).join(" ");
+// Every pipeline below reads find's output one path per line, or prints a path in front of a match. A path
+// that contains a newline would be split in two there, and the second part, which no longer starts with "./",
+// could reach wc or grep as an option or as a different path. No find here reports such a path.
+// $'...' is bash quoting: every command that uses this list runs with shell "/bin/bash".
+const NO_NEWLINE_PATHS = `-not -path $'*\\n*'`;
+export const BUILD_ARTIFACT_EXCLUDES = [...EXCLUDED_DIRS.map((d) => `-not -path "*/${d}/*"`), NO_NEWLINE_PATHS].join(" ");
 // `-not -path` only filters what find prints: find still walks every file under target/ or node_modules, which
 // took over 15 s per command on a large Rust or Node project, so the health tool never answered (DIRECTIVE-NXTG-20261201-05).
 // Every find starts with this: an excluded directory is pruned, never entered. GNU and BSD find both support it.
@@ -116,7 +121,6 @@ export const PRUNE_EXCLUDED = `\\( -type d \\( ${EXCLUDED_DIRS.map((d) => `-name
 // integration tests (*.rs under a tests/ folder). Rust and Go were missed, so a Rust project with hundreds of
 // tests had 0 test files and health said "No tests found".
 const TEST_FILE_EXPR = `\\( -name "*.test.*" -o -name "*.spec.*" -o -name "test_*" -o -name "*_test.py" -o -name "*_test.go" -o -path "*/__tests__/*" -o -path "*/tests/*.rs" \\)`;
-const GREP_EXCLUDE_DIRS = EXCLUDED_DIRS.map((d) => `--exclude-dir=${d}`).join(" ");
 
 /**
  * Find the directory that contains the project manifest (package.json, Cargo.toml, etc.).
@@ -272,9 +276,9 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   const empty = isEmptyDir(root) ? "the project directory is empty" : null;
   // Each count is a shell pipeline; it is taken only when its tools are present.
   const countBlocked = empty || toolsMissing(["find", "wc"], "/bin/bash");
-  const linesBlocked = empty || toolsMissing(["find", "sed", "xargs", "wc", "tail"], "/bin/bash");
+  const linesBlocked = empty || toolsMissing(["find", "sed", "tr", "xargs", "wc", "tail"], "/bin/bash");
   const largeBlocked = empty || toolsMissing(["find", "wc", "sort", "head", "awk"], "/bin/bash");
-  const casesBlocked = empty || toolsMissing(["find", "xargs", "grep", "wc"], "/bin/bash");
+  const casesBlocked = empty || toolsMissing(["find", "grep", "wc"], "/bin/bash");
   // A pipeline that fails gives null from run(); a count that does not parse is not a measurement either.
   const count = (raw) => (raw === null || !/^\s*\d+\s*$/.test(raw) ? null : parseInt(raw, 10));
   // The last line of `wc -l` is the count, then "total" for many files or the file name for a single one.
@@ -329,16 +333,17 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
     { cwd: appRoot, shell: "/bin/bash" }
   );
 
-  // Count total lines
+  // Count total lines. The names go to xargs NUL-separated (tr after the 500-file cap), so a space or quote
+  // in a file name does not split it; `xargs -0` and `tr` behave the same with GNU and BSD tools.
   const totalLinesRaw = linesBlocked ? null : run(
-    `set -o pipefail; find . ${PRUNE_EXCLUDED} \\( ${findNameExpr(sourceExt)} ${BUILD_ARTIFACT_EXCLUDES} \\) -print 2>/dev/null | sed -n 1,500p | xargs wc -l 2>/dev/null | tail -1`,
+    `set -o pipefail; find . ${PRUNE_EXCLUDED} \\( ${findNameExpr(sourceExt)} ${BUILD_ARTIFACT_EXCLUDES} \\) -print 2>/dev/null | sed -n 1,500p | tr '\\n' '\\0' | xargs -0 wc -l -- 2>/dev/null | tail -1`,
     { cwd: appRoot, shell: "/bin/bash" }
   );
 
   // Large files (>300 lines). -exec ... + runs nothing on empty input (xargs would run wc on stdin and print 0; xargs -r is not on macOS).
   // awk, not `grep -v total`: grep exits 1 on empty input, so a project with no source files logged a run() failure.
   const largeFiles = largeBlocked ? null : run(
-    `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.ts" -o -name "*.tsx" -o -name "*.js" -o -name "*.jsx" -o -name "*.py" -o -name "*.rs" -o -name "*.go" \\) ${BUILD_ARTIFACT_EXCLUDES} \\) -exec wc -l {} + 2>/dev/null | sort -rn | head -6 | awk '$2 != "total"'`,
+    `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.ts" -o -name "*.tsx" -o -name "*.js" -o -name "*.jsx" -o -name "*.mjs" -o -name "*.cjs" -o -name "*.mts" -o -name "*.cts" -o -name "*.py" -o -name "*.rs" -o -name "*.go" \\) ${BUILD_ARTIFACT_EXCLUDES} \\) -exec wc -l {} + 2>/dev/null | sort -rn | head -6 | awk '$2 != "total"'`,
     { cwd: appRoot, shell: "/bin/bash" }
   );
 
@@ -383,12 +388,13 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
     const excl = BUILD_ARTIFACT_EXCLUDES;
     const patterns = {
       // find all test files (*.test.*, *.spec.*, *.cy.*, plus files inside __tests__/ dirs)
-      // then grep for it(, test(, it.each(, test.skip(, etc.
-      node: `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.test.*" -o -name "*.spec.*" -o -name "*.cy.*" -o -path "*/__tests__/*" \\) ${excl} \\) -print 2>/dev/null | xargs grep -E "^\\s*(it|test)(\\.(each|skip|only|todo|concurrent))?\\s*\\(" 2>/dev/null | wc -l`,
+      // then grep for it(, test(, it.each(, test.skip(, chained ones such as it.skip.each(, etc.
+      // -exec grep ... {} + passes each path as its own argument, so a name with a space is not split (xargs split it).
+      node: `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.test.*" -o -name "*.spec.*" -o -name "*.cy.*" -o -path "*/__tests__/*" \\) ${excl} \\) -exec grep -E "^\\s*(it|test)(\\.(each|skip|only|todo|concurrent))*\\s*[(\\\`]" {} + 2>/dev/null | wc -l`,
       // #[test], #[tokio::test], #[actix_web::test], #[rstest], #[test_case]
-      rust: `find . ${PRUNE_EXCLUDED} \\( -name "*.rs" ${excl} \\) -print 2>/dev/null | xargs grep -E "#\\[(tokio::)?test\\]|#\\[rstest\\]|#\\[test_case\\]|#\\[actix_web::test\\]" 2>/dev/null | wc -l`,
-      python: `find . ${PRUNE_EXCLUDED} \\( -name "*.py" ${excl} \\) -print 2>/dev/null | xargs grep -E "^\\s*def test_" 2>/dev/null | wc -l`,
-      go: `find . ${PRUNE_EXCLUDED} \\( -name "*_test.go" ${excl} \\) -print 2>/dev/null | xargs grep -E "^func Test" 2>/dev/null | wc -l`,
+      rust: `find . ${PRUNE_EXCLUDED} \\( -name "*.rs" ${excl} \\) -exec grep -E "#\\[(tokio::)?test\\]|#\\[rstest\\]|#\\[test_case\\]|#\\[actix_web::test\\]" {} + 2>/dev/null | wc -l`,
+      python: `find . ${PRUNE_EXCLUDED} \\( -name "*.py" ${excl} \\) -exec grep -E "^\\s*def test_" {} + 2>/dev/null | wc -l`,
+      go: `find . ${PRUNE_EXCLUDED} \\( -name "*_test.go" ${excl} \\) -exec grep -E "^func Test" {} + 2>/dev/null | wc -l`,
     };
     const cmd = patterns[projectType];
     if (casesBlocked) { notMeasured.testCaseCount = casesBlocked; return null; }

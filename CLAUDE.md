@@ -25,13 +25,14 @@ plugins/nxtg-forge/
 ├── commands/                 # 24 slash commands (*.md)
 ├── agents/                   # 33 agent definitions (*.md)
 ├── skills/                   # 27 skill directories (*/SKILL.md)
-├── hooks/                    # 6 governance hooks (bash scripts)
+├── hooks/                    # 14 hook scripts + 2 shared libraries (bash)
 │   ├── hooks.json            # Hook trigger definitions
-│   └── scripts/lib.sh        # Shared utilities
+│   └── scripts/              # Hook scripts + shared libs (lib.sh, security-lib-json.sh)
 └── servers/
-    └── governance-mcp/       # Node.js MCP server (index.mjs, 8 tools)
-        ├── package.json      # @nxtg-forge/governance-mcp v3.5.1
-        ├── index.mjs         # 835 lines, ES module
+    └── governance-mcp/       # Node.js MCP server (8 tools)
+        ├── package.json      # @nxtg-forge/governance-mcp (version same as the plugin)
+        ├── index.mjs         # ES module entry point + MCP wiring
+        ├── tools.mjs         # Tool implementations
         └── start.sh          # Launcher (Node check, no install)
 ```
 
@@ -105,23 +106,26 @@ plugins/nxtg-forge/
 
 **Format:** `SKILL.md` with YAML frontmatter (`name`, `description`, plus best-practice fields: `when_to_use`, `allowed-tools`, `disable-model-invocation`, `user-invocable`). Oversized skills split detail into `reference/*.md` (progressive disclosure). Body is contextual knowledge auto-loaded when relevant.
 
-### 13 Hook Scripts
+### 14 Hook Scripts
 
 | Trigger | Script | Purpose |
 |---------|--------|---------|
 | **PreToolUse (Bash)** | `security-command-guard.sh` | **BLOCKS** dangerous commands: `rm -rf /`, `chmod 777`, `curl\|sh`, fork bombs, force push to main |
-| **PreToolUse (Read/Write/Edit)** | `security-secret-shield.sh` | **BLOCKS** access to `.env`, `*.pem`, `*.key`, credentials, `~/.ssh/` |
-| **PreToolUse (Write/Edit)** | `security-injection-guard.sh` | **BLOCKS** `eval()`, `os.system()`, `subprocess(shell=True)`, `child_process.exec()` |
-| **PreToolUse (Write/Edit)** | `security-sql-guard.sh` | **BLOCKS** string concatenation with SQL keywords (CWE-89) |
+| **PreToolUse (Read/Write/Edit/NotebookEdit)** | `security-secret-shield.sh` | **BLOCKS** access to `.env`, `*.pem`, `*.key`, credentials, `~/.ssh/` |
+| **PreToolUse (Write/Edit/NotebookEdit)** | `security-injection-guard.sh` | **BLOCKS** `eval()`, `os.system()`, `subprocess(shell=True)`, `child_process.exec()` |
+| **PreToolUse (Write/Edit/NotebookEdit)** | `security-sql-guard.sh` | **BLOCKS** string concatenation with SQL keywords (CWE-89) |
+| **PreToolUse / UserPromptSubmit / Stop** | `task-enforce.sh` | Enforced task lifecycle (`guard` / `auto` / `gate`) when a Forge task is active |
 | UserPromptSubmit | `pre-task.sh` | Sync governance state, initialize context |
+| Stop | `ceo-loop-stop.sh` | Keep ORBIT loop alive across iterations when CEO-LOOP is active |
 | Stop | `post-task.sh` | Quality checks on completed work |
 | Stop | `audit-root-cleanliness.sh` | Flag unnecessary root files |
 | Stop | `smoke-test-reminder.sh` | Remind to test after server/test changes |
+| Stop | `required-output.sh` | Gate `/nxtg-forge:status`, `/nxtg-forge:gap-analysis`, `/nxtg-forge:feature` until required output is present |
 | PostToolUse (Write) | `enforce-file-placement.sh` | Enforce file organization |
-| PostToolUse (Edit/Write) | `governance-check.sh` | Advisory code quality check |
-| **PostToolUse (Write/Edit)** | `security-semgrep-scan.sh` | Auto-runs Semgrep SAST on every file write/edit |
+| PostToolUse (Write/Edit/NotebookEdit) | `governance-check.sh` | Advisory code quality check |
+| **PostToolUse (Write/Edit/NotebookEdit)** | `security-semgrep-scan.sh` | Auto-runs Semgrep SAST on every file write/edit |
 
-PreToolUse security hooks are **BLOCKING** (exit 2 = deny tool call). All other hooks are **advisory** (non-blocking).
+PreToolUse security hooks are **BLOCKING** (exit 2 = deny tool call). Enforcement/loop hooks (`task-enforce.sh`, `ceo-loop-stop.sh`, `required-output.sh`) block only when active; all other hooks are **advisory** (non-blocking).
 
 #### Hook Environment Variables
 
@@ -136,7 +140,7 @@ PreToolUse security hooks are **BLOCKING** (exit 2 = deny tool call). All other 
 
 ## MCP Server (Plugin-Side)
 
-The plugin includes its own Node.js MCP server (8 tools) separate from forge-orchestrator's Rust MCP server (9 tools):
+The plugin includes its own Node.js MCP server (8 tools) separate from forge-orchestrator's Rust MCP server (12 tools):
 
 | Tool | Purpose |
 |------|---------|
@@ -154,11 +158,11 @@ The plugin includes its own Node.js MCP server (8 tools) separate from forge-orc
 ## Cross-Repo Integration
 
 ```
-forge-plugin (this repo)    ──stdio MCP──►  forge-orchestrator (9 tools)
+forge-plugin (this repo)    ──stdio MCP──►  forge-orchestrator (12 tools)
 forge-ui (http://localhost:5050) runs separately; the plugin does not spawn it
 ```
 
-- **forge-orchestrator** (`../forge-orchestrator/`): Rust CLI + MCP server. This plugin calls its 9 MCP tools via stdio for task management, knowledge capture, drift detection. The orchestrator runs independently as a binary.
+- **forge-orchestrator** (`../forge-orchestrator/`): Rust CLI + MCP server. This plugin calls its 12 MCP tools via stdio for task management, knowledge capture, drift detection. The orchestrator runs independently as a binary.
 - **forge-ui** (`../forge-ui/`): React dashboard + Infinity Terminal. It runs from its own repo and requires sign-in since v3.4.1. `/nxtg-forge:dashboard` does NOT open it: that command writes a static HTML snapshot and needs no server.
 - **MCP is the only integration layer.** No direct imports or shared code between repos.
 
@@ -166,7 +170,7 @@ forge-ui (http://localhost:5050) runs separately; the plugin does not spawn it
 
 | Server | Location | Runtime | Tools | Use Case |
 |--------|----------|---------|-------|----------|
-| **Orchestrator MCP** | forge-orchestrator | Rust (stdio) | 9 task/knowledge tools | Multi-agent task orchestration |
+| **Orchestrator MCP** | forge-orchestrator | Rust (stdio) | 12 task/knowledge tools | Multi-agent task orchestration |
 | **Plugin MCP** | forge-plugin | Node.js (stdio) | 8 governance tools | Project health, metrics, dashboard |
 | **Semgrep MCP** | pip/uvx | Python (stdio) | SAST scanning tools | Static analysis via Semgrep |
 

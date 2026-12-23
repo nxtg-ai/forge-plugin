@@ -12,7 +12,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Changed
 
+- **The marketplace serves v3.14.13.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.13` at its release commit, so `claude plugin update` delivers the code-metrics fixes and the forge-ui v3.5.13 install docs.
+
+## [3.14.13] — 2026-12-22
+
+### Changed
+
 - **The marketplace serves v3.14.12.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.12` at its release commit, so `claude plugin update` delivers the Rust, Go and Python test-count fix.
+- **The optional dashboard install now pins forge-ui v3.5.13**, a security fix release: it updates `vite` for GHSA-p4f5-76q4-ffq7 (critical) and `semver` for GHSA-rfgr-cjwv-66j6 (moderate). **If you open the dashboard from another device (`FORGE_UI_HOST` set to a network address), move to forge-ui v3.5.13 now, and leave `FORGE_UI_HOST` unset until you have:** in that mode, earlier versions can let anyone on the network run code on your machine. The default setup listens on `127.0.0.1` only and does not meet the advisory's condition. Every `git clone --branch` line, version note and forge-ui README link in the docs moves from v3.5.12.
+- **The guides for opening the dashboard from another device name forge-ui v3.5.13 as the minimum.** They also said every request needs the access token. Every API and WebSocket request does; the page itself and its source files do not.
+- CLAUDE.md gives the right number of orchestrator MCP tools, 12 (#190, thanks @iannini25), and lists all 14 hook scripts with their triggers (#199, thanks @sumitkhond111-del).
+- Dev only: `vite` in the governance-mcp test lockfile moves to 8.4.4 (#198) and `hono` to 4.13.28 (#200). Nothing a user installs changes.
+
+### Fixed
+
+- **`largeFiles` includes `.mjs`, `.cjs`, `.mts` and `.cts` files.** They already counted as source, but a long one was never listed (#185, thanks @sumitkhond111-del).
+- **Test cases are no longer missed.** `testCaseCount` now counts `it.each` and `test.each` written as tagged templates (#191, thanks @jay23606), chained modifiers such as `it.skip.each` and `test.only.each` (#197, thanks @200msEthan), and test files with a space in the name (#195, thanks @jay23606).
+- **`totalLines` is measured when a source file name has a space or a quote.** One such file made the whole count "not measured" (#196, thanks @pkray2012).
+- **A file name that contains a newline is skipped in every code metric.** It could be counted twice, be listed as a broken large file, or make `totalLines` "not measured" (#206).
+- Tests: the launcher test passes in a group-writable checkout, which umask 002 gives (#207, thanks @jay23606). An unused constant is gone from `tools.mjs` (#184, thanks @sumitkhond111-del).
 
 ## [3.14.12] — 2026-12-08
 

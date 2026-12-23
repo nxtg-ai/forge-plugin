@@ -12,7 +12,7 @@ Common issues and fixes for forge-ui, the forge CLI, and the plugin. If somethin
 
 **Fix**:
 ```bash
-# first time: git clone --branch v3.5.12 https://github.com/nxtg-ai/forge-ui && cd forge-ui && npm install
+# first time: git clone --branch v3.5.13 https://github.com/nxtg-ai/forge-ui && cd forge-ui && npm install
 cd forge-ui
 npm run dev
 ```
@@ -204,7 +204,7 @@ Then access via `http://<wsl2-ip>:5050` from any device on the same network.
 FORGE_UI_HOST=0.0.0.0 ALLOWED_ORIGINS=http://192.0.2.10:5050,http://localhost:5050,http://127.0.0.1:5050 npm run dev
 ```
 
-Use `<your-lan-ip>` in place of `192.0.2.10`. Every request still needs the access token.
+Use `<your-lan-ip>` in place of `192.0.2.10`. Use forge-ui v3.5.13 or later for this. Earlier versions use a Vite release that can let anyone on the network run code on your machine in this mode ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)). Every API and WebSocket request still needs the access token; the page itself and its source files do not.
 
 ---
 
