@@ -34,6 +34,28 @@ describe("test files by language", () => {
     expect(m.testCaseCount).toBe(2);
   });
 
+  it("Rust: test attributes with arguments count as test cases, #[cfg(test)] does not", () => {
+    const m = getCodeMetrics(project({
+      "Cargo.toml": '[package]\nname = "r"\nversion = "0.1.0"\n',
+      "src/lib.rs": [
+        "#[test]",
+        "fn a() {}",
+        '#[tokio::test(flavor = "multi_thread")]',
+        "async fn b() {}",
+        "#[test_case(1)]",
+        "#[test_case(2)]",
+        "fn c(n: u8) {}",
+        "#[actix_web::test]",
+        "async fn d() {}",
+        "#[cfg(test)]",
+        "mod tests {}",
+        "",
+      ].join("\n"),
+    }));
+    expect(m.projectType).toBe("rust");
+    expect(m.testCaseCount).toBe(5);
+  });
+
   it("Go: *_test.go are test files, not source", () => {
     const m = getCodeMetrics(project({
       "go.mod": "module example.com/g\n\ngo 1.22\n",
