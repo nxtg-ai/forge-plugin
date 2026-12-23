@@ -392,8 +392,8 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
       // Vitest modifiers with a call, skipIf(cond) and runIf(cond), are matched as a unit; the rest are bare words.
       // -exec grep ... {} + passes each path as its own argument, so a name with a space is not split (xargs split it).
       node: `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.test.*" -o -name "*.spec.*" -o -name "*.cy.*" -o -path "*/__tests__/*" \\) ${excl} \\) -exec grep -E "^\\s*(it|test)((\\.(each|skip|only|todo|concurrent|sequential|fails)|\\.(skipIf|runIf)\\(([^()]|\\([^()]*\\))*\\))*)\\s*[(\\\`]" {} + 2>/dev/null | wc -l`,
-      // #[test], #[tokio::test], #[actix_web::test], #[rstest], #[test_case]
-      rust: `find . ${PRUNE_EXCLUDED} \\( -name "*.rs" ${excl} \\) -exec grep -E "#\\[(tokio::)?test\\]|#\\[rstest\\]|#\\[test_case\\]|#\\[actix_web::test\\]" {} + 2>/dev/null | wc -l`,
+      // #[test], #[tokio::test], #[actix_web::test], #[rstest], #[test_case], each with or without (arguments)
+      rust: `find . ${PRUNE_EXCLUDED} \\( -name "*.rs" ${excl} \\) -exec grep -E "#\\[((tokio::|actix_web::)?test|rstest|test_case)[](]" {} + 2>/dev/null | wc -l`,
       python: `find . ${PRUNE_EXCLUDED} \\( -name "*.py" ${excl} \\) -exec grep -E "^\\s*(async\\s+)?def\\s+test_" {} + 2>/dev/null | wc -l`,
       go: `find . ${PRUNE_EXCLUDED} \\( -name "*_test.go" ${excl} \\) -exec grep -E "^func (Test|Fuzz)[A-Za-z0-9_]*\\(\\w+ \\*testing\\.[TF]\\)" {} + 2>/dev/null | wc -l`,
     };

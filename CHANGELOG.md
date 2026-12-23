@@ -21,6 +21,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Fixed
 
 - **Vitest's `skipIf`, `runIf`, `fails` and `sequential` tests count.** `testCaseCount` missed them (#221, thanks @jay23606).
+- **Rust test attributes with arguments count as test cases.** `#[tokio::test(flavor = "multi_thread")]` and `#[test_case(1)]` were not counted, because the pattern needed `]` right after the attribute name. Each `#[test_case(...)]` line is one case; `#[cfg(test)]` still does not count (#222, thanks @200msEthan).
 
 ## [3.14.14] — 2026-12-23
 
