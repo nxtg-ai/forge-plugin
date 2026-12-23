@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Changed
 
 - **The marketplace serves v3.14.13.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.13` at its release commit, so `claude plugin update` delivers the code-metrics fixes and the forge-ui v3.5.13 install docs.
+- **The optional dashboard install now pins forge-ui v3.5.14.** It fixes a server startup that could stall for up to an hour when the worker backend exits early, for example the Codex backend. With Claude Code the worker pool is off, so that setup was not affected. Every `git clone --branch` line, version note and forge-ui README link in the docs moves from v3.5.13. For opening the dashboard from another device, v3.5.13 stays the minimum.
 - CLAUDE.md lists all 24 commands and 33 agents and gives the right number of hook scripts (#186, thanks @sumitkhond111-del).
 
 ### Fixed
