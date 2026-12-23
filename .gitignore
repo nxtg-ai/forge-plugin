@@ -1,3 +1,6 @@
+# Vitest writes its cache to node_modules/.vite here when it is run from the repository root.
+node_modules/
+
 .DS_Store
 *.swp
 *.swo
