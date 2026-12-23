@@ -16,7 +16,7 @@ If the TUI dashboard (`forge dashboard --pty`) covers your needs, stay on [L2](C
 ## Install
 
 ```bash
-git clone --branch v3.5.13 https://github.com/nxtg-ai/forge-ui
+git clone --branch v3.5.14 https://github.com/nxtg-ai/forge-ui
 cd forge-ui
 npm install
 npm run dev
@@ -31,7 +31,7 @@ This starts two services:
 
 Open **http://localhost:5050** in your browser. The dashboard asks for this install's access token the first time: run `npx tsx src/server/auth/print-auth-url.ts` in the forge-ui folder and open the link it prints.
 
-> **Other devices**: both servers listen on `127.0.0.1` only. To open the dashboard from another device, set `FORGE_UI_HOST=0.0.0.0` and set `ALLOWED_ORIGINS` to the full list of origins you will open it from. Use forge-ui v3.5.13 or later for this. Earlier versions use a Vite release that can let anyone on the network run code on your machine in this mode ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)). Every API and WebSocket request still needs the access token; the page itself and its source files do not. See "Sign-in and network access" in the [forge-ui README](https://github.com/nxtg-ai/forge-ui/tree/v3.5.13#sign-in-and-network-access).
+> **Other devices**: both servers listen on `127.0.0.1` only. To open the dashboard from another device, set `FORGE_UI_HOST=0.0.0.0` and set `ALLOWED_ORIGINS` to the full list of origins you will open it from. Use forge-ui v3.5.13 or later for this. Earlier versions use a Vite release that can let anyone on the network run code on your machine in this mode ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)). Every API and WebSocket request still needs the access token; the page itself and its source files do not. See "Sign-in and network access" in the [forge-ui README](https://github.com/nxtg-ai/forge-ui/tree/v3.5.14#sign-in-and-network-access).
 
 <!-- VISUAL: D-03 — forge-dashboard-web.gif -->
 
