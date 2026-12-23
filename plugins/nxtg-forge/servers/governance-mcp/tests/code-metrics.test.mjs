@@ -132,6 +132,22 @@ describe('getCodeMetrics testCaseCount', () => {
     expect(getCodeMetrics(dir).testCaseCount).toBe(5);
   });
 
+  it('counts Vitest skipIf, runIf, fails and sequential declarations', () => {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'vitest-modifiers', version: '1.0.0' }));
+    writeFileSync(
+      join(dir, 'a.test.js'),
+      [
+        'it("a", () => {});',
+        'it.skipIf(true)("b", () => {});',
+        'test.runIf(true)("c", () => {});',
+        'test.fails("d", () => {});',
+        'it.sequential("e", () => {});',
+        '',
+      ].join('\n'),
+    );
+    expect(getCodeMetrics(dir).testCaseCount).toBe(5);
+  });
+
   it('counts test files whose names contain a space', () => {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'spaced-name', version: '1.0.0' }));
     writeFileSync(
