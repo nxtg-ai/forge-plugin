@@ -85,8 +85,8 @@ automated behavior. Keep them fast and deterministic; set a `timeout`.
 | `SessionStart` | session begins | fetch, warm caches |
 
 Exit `2` in `PreToolUse` = deny (stderr goes to the model); advisory hooks must exit `0`. In
-a plugin, reference scripts via `${CLAUDE_PLUGIN_ROOT}/hooks/scripts/...`, never an absolute
-path. Full hook wiring JSON + exit-code table + available env vars: [../reference.md](../reference.md).
+a plugin, reference scripts via `"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/..."`, in quotes (a space
+in the folder name otherwise keeps the hook from starting), never an absolute path. Full hook wiring JSON + exit-code table + available env vars: [../reference.md](../reference.md).
 
 ---
 

@@ -693,7 +693,7 @@ describe('Stop gate: hook entry (hooks/scripts/required-output.sh)', () => {
   });
   it('is registered as a Stop hook', () => {
     const stop = JSON.parse(read('hooks/hooks.json')).hooks.Stop.flatMap((g) => g.hooks.map((h) => h.command));
-    expect(stop).toContain('bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/required-output.sh');
+    expect(stop).toContain('bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/required-output.sh"');
   });
 });
 

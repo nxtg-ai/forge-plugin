@@ -11,6 +11,8 @@ claude plugin install nxtg-forge
 
 That's it. The plugin loads 33 agents, 24 slash commands, 27 knowledge skills, and 27 hook registrations (including 4 blocking security guards). Everything is pure markdown — no build step, no compilation.
 
+Native Windows is not supported yet. On Windows, use WSL.
+
 ## Your First Command
 
 Open Claude Code in any project and run:

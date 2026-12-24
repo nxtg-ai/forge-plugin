@@ -30,6 +30,8 @@ claude plugin install nxtg-forge
 
 That's it. No build step. No config files.
 
+Native Windows is not supported yet. On Windows, use WSL.
+
 ### Update
 
 Run `/nxtg-forge:update`, or in a terminal:

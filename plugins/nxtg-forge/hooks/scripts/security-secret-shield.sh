@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # NXTG-Forge Security: Secret Shield
-# PreToolUse hook for Read/Write/Edit — blocks access to sensitive files
+# PreToolUse hook for Read/Write/Edit/NotebookEdit — blocks access to sensitive files
 #
 # BLOCKING: exit 2 = block tool call, exit 0 = allow
 # Input: JSON on stdin with { tool_name, tool_input: { file_path, ... } }
@@ -12,6 +12,8 @@ source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/abso
 INPUT=$(cat 2>/dev/null || echo "{}")
 source "$(dirname "${BASH_SOURCE[0]}")/security-lib-json.sh"
 FILE_PATH=$(security_json_field "$INPUT" tool_input.file_path) || security_fail_closed
+# NotebookEdit names its file notebook_path.
+[ -n "$FILE_PATH" ] || FILE_PATH=$(security_json_field "$INPUT" tool_input.notebook_path) || security_fail_closed
 
 # No file path = allow (a missing jq no longer reads as "no file path")
 [ -z "$FILE_PATH" ] && exit 0
