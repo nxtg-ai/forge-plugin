@@ -51,7 +51,7 @@ Your project's heartbeat. Shows:
 
 | Section | What It Shows |
 |---------|---------------|
-| Mission Statement | Your project's north star from `.forge/SPEC.md` |
+| Mission Statement | Your project's north star from `.claude/VISION.md` |
 | Project Progress | Phase indicators: Planning → Build → Verify → Fix → Complete |
 | System Health | Percentage score with status message |
 | Agent Activity | Which agents are running, their current task, blocked status |
@@ -64,7 +64,7 @@ Your project's heartbeat. Shows:
 
 ### Vision
 
-Shows the strategic goals driving your project — read from `.forge/SPEC.md` if you have one. Useful for checking that what your agents are building aligns with what you intended.
+Shows the strategic goals driving your project — read from `.claude/VISION.md`. Useful for checking that what your agents are building aligns with what you intended.
 
 - North Star vision statement
 - Strategic goals with progress bars
@@ -83,13 +83,13 @@ Execute Forge commands from the browser. Commands are grouped by category:
 
 | Group | Commands |
 |-------|---------|
-| **Forge** | frg-status, frg-sync, frg-test, frg-deploy, frg-gap-analysis |
-| **Analyze** | analyze-types, analyze-lint, analyze-bundle, analyze-security, analyze-dependencies |
-| **Test** | test-coverage |
-| **Git** | git-status, git-diff |
-| **Deploy** | verify-production |
+| **Forge** | Status Report, New Feature, Gap Analysis, System Info |
+| **Git** | Git Status, Git Diff, Git Log |
+| **Test** | Run All Tests, Coverage Report |
+| **Deploy** | Build & Deploy |
+| **Analyze** | Type Check, Lint, Outdated Deps, Bundle Size |
 
-Click a command button to execute it. Output appears in the Execution Queue panel on the right.
+Click a command button to execute it. New Feature and Build & Deploy ask you to confirm first. Output appears in the Execution Queue panel on the right.
 
 **Command Palette** — Press `Ctrl+K` to open the quick command search:
 - Type to filter commands

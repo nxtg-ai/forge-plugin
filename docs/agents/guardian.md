@@ -92,7 +92,7 @@ Guardian:
 
 ## Power Use Cases
 
-**Parallel Quality Gate**: The Guardian can spawn Testing and Security agents as parallel Task subagents while running type checking inline. This means a codebase that takes 30 seconds to check sequentially finishes in about 10 seconds. The results are aggregated into a single pass/fail report.
+**Parallel Quality Gate**: The Guardian can spawn Testing and Security agents as parallel Task subagents while running type checking inline. The results are aggregated into a single pass/fail report.
 
 **Pre-Commit with Auto-Fix**: When the Guardian finds issues, it offers to fix them. Missing type annotations get added. Import order gets corrected. Simple security issues (like a secret that should be in an environment variable) get remediated. You review the fixes and decide whether to accept.
 

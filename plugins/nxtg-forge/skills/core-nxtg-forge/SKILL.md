@@ -53,7 +53,7 @@ There is **no** `forge checkpoint`, `forge restore`, `forge recovery`, `forge fe
 `forge health`, `forge gap-analysis`, `forge quality`, `forge generate`, or `forge spec`
 binary subcommand. Those verbs exist only as `/nxtg-forge:*` slash commands (below).
 
-## `/nxtg-forge:*` Slash Commands (forge-plugin, 23 total)
+## `/nxtg-forge:*` Slash Commands (forge-plugin, 24 total)
 
 Loaded by Claude Code from `commands/*.md`. Invoke as `/nxtg-forge:<name>`. Each is a markdown
 prompt with `disable-model-invocation: true` (won't auto-fire; user must type it).
@@ -66,6 +66,7 @@ prompt with `disable-model-invocation: true` (won't auto-fire; user must type it
 | State | `/nxtg-forge:checkpoint` `/nxtg-forge:restore` `/nxtg-forge:report` |
 | Docs | `/nxtg-forge:docs-status` `/nxtg-forge:docs-update` `/nxtg-forge:docs-audit` |
 | Loop | `/nxtg-forge:ceo-loop` `/nxtg-forge:ceo-loop-cancel` |
+| Enforced task | `/nxtg-forge:task` |
 | Dashboard | `/nxtg-forge:dashboard` |
 
 `/nxtg-forge:checkpoint` args: `[save|restore|list] [name]`. `/nxtg-forge:status` args: `[--json] [--verbose]`.
@@ -108,7 +109,7 @@ Node, always available). The Node server has no tool by that name.
 `forge_claim_task`, `forge_complete_task`, `forge_capture_knowledge`, `forge_get_knowledge`,
 `forge_check_drift`, `forge_get_health`, `forge_get_events`.
 
-**governance-mcp** (Node, ships with the plugin — always available, `servers/governance-mcp/index.mjs` v3.8.0):
+**governance-mcp** (Node, ships with the plugin — always available, `servers/governance-mcp/index.mjs`):
 `forge_get_governance_health`, `forge_get_governance_state`, `forge_get_git_status`,
 `forge_get_code_metrics`, `forge_run_tests`, `forge_list_checkpoints`, `forge_security_scan`,
 `forge_open_dashboard`.
@@ -132,10 +133,12 @@ Two distinct sets — do not conflate them:
   `agent-development`. These are the "Lead Architect / Backend Master / …" personas — expertise
   loaded into context, NOT spawnable agents.
 
-## Hooks (13 scripts, `hooks/scripts/`, wired in `hooks.json`)
+## Hooks (14 scripts, `hooks/scripts/`, wired in `hooks.json`)
 
 - **PreToolUse security guards are BLOCKING** (exit 2 = deny): `security-command-guard`,
   `security-secret-shield`, `security-injection-guard`, `security-sql-guard`.
+- **Blocking only while they have something to hold:** `task-enforce` (an enforced task is active), `ceo-loop-stop`
+  (the CEO loop is running) and `required-output` (a report command still lacks required lines).
 - Everything else is **advisory / non-blocking**: `pre-task` (UserPromptSubmit),
   `post-task`/`audit-root-cleanliness`/`smoke-test-reminder` (Stop),
   `enforce-file-placement`/`governance-check`/`security-semgrep-scan` (PostToolUse).
@@ -179,9 +182,9 @@ never reconstruct project state from memory.
   nothing, confirm the binary is installed before assuming an empty task board.
 - **Plugin agents (`planner`, `builder`, …) ≠ agent-role skills (`agent-lead-architect`, …).**
   The "6 role" model in prose maps to the `skills/agent-*` personas, not to spawnable agents.
-- **Security PreToolUse hooks are the only blocking hooks.** All Stop/PostToolUse/UserPromptSubmit
-  hooks are advisory by design — never make them exit 2 (documented invariant; breaking it wedges
-  every prompt).
+- **Few hooks may block:** the four security guards, and `task-enforce`, `ceo-loop-stop` and
+  `required-output` while they are active. The others are advisory by design: never make them exit 2,
+  because that wedges every prompt.
 - **Brain provider matters.** `"rule-based"` is a free deterministic heuristic; `"openai"` needs an
   API key and a `model`. `forge plan`/`run` quality depends on which is configured in `brain`.
 - **`updated_at` bumping is not evidence of correct state.** It only means a write happened; verify

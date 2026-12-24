@@ -137,10 +137,10 @@ python -m pytest --tb=no -q 2>&1 | tail -1
 
 ## Audit Execution Protocol
 
-### Phase 1: Quantitative Scan (automated, 2 minutes)
+### Phase 1: Quantitative Scan (automated)
 Run ALL Pattern 1-4 and 6-8 detection commands. Collect numbers. No judgment yet.
 
-### Phase 2: Qualitative Read (manual, 5-10 minutes)
+### Phase 2: Qualitative Read (manual)
 Read 10-15 representative test files. For each:
 - What is this test ACTUALLY verifying?
 - Would this test FAIL if the code produced wrong output?

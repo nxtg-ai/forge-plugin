@@ -296,8 +296,7 @@ When reviewing new files, verify that every new `.ts`/`.tsx`/`.py`/`.rs` file co
 ## Parallel Quality Gate Execution
 
 When validating large codebases or post-implementation work, run 2 parallel
-Task agents and 1 inline command simultaneously to reduce validation time ~3x
-vs sequential execution:
+Task agents and 1 inline command at the same time:
 
 ```
 # Spawn both Tasks AND run the inline type check simultaneously
