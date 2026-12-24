@@ -557,6 +557,36 @@ const RUST_TYPE_SAFETY = { points: 10, status: "pass", note: "Rust, checked by i
 const GO_TYPE_SAFETY = { points: 10, status: "pass", note: "Go, checked by its compiler" };
 
 /**
+ * The Type Safety result of a Python project, from the text of its pyproject.toml. Python has no compiler that
+ * checks types, so the config decides: 10 points for [tool.mypy] strict = true or [tool.pyright]
+ * typeCheckingMode = "strict", 7 when one of the two sections is there without the strict setting.
+ * Returns null when neither section is there. A line-based read: no TOML parser is needed for these keys.
+ * @param {string} text - The contents of pyproject.toml
+ * @returns {{ points: number, status: string, note: string }|null}
+ */
+export function pythonTypeSafety(text) {
+  const present = new Set();
+  const strict = new Set();
+  let section = null;
+  for (const line of String(text).split("\n")) {
+    const header = /^\s*\[+\s*([^\]]+?)\s*\]+/.exec(line);
+    if (header) {
+      section = header[1];
+      if (section === "tool.mypy" || section === "tool.pyright") present.add(section);
+      continue;
+    }
+    if (section === "tool.mypy" && /^\s*strict\s*=\s*true\b/.test(line)) strict.add(section);
+    if (section === "tool.pyright" && /^\s*typeCheckingMode\s*=\s*["']strict["']/.test(line)) strict.add(section);
+  }
+  const names = { "tool.mypy": "mypy", "tool.pyright": "pyright" };
+  const strictTool = ["tool.mypy", "tool.pyright"].find((t) => strict.has(t));
+  if (strictTool) return { points: 10, status: "pass", note: `${names[strictTool]} (strict)` };
+  const looseTool = ["tool.mypy", "tool.pyright"].find((t) => present.has(t));
+  if (looseTool) return { points: 7, status: "pass", note: `${names[looseTool]} (not strict)` };
+  return null;
+}
+
+/**
  * Compute the overall project health score across governance, git, testing, docs, and security dimensions.
  * A check that cannot run has status "not measured", points null and the reason in `note`. It never counts:
  * the score is the points earned as a share of the points the measured checks could earn (0-100), and with
@@ -645,6 +675,12 @@ export function getHealthScore(root = process.env.FORGE_PROJECT_ROOT || process.
     }
     if (metrics.projectType === "rust") return RUST_TYPE_SAFETY;
     if (metrics.projectType === "go") return GO_TYPE_SAFETY;
+    if (metrics.projectType === "python") {
+      let pyproject = "";
+      try { pyproject = readProjectFile(join(appRoot, "pyproject.toml")); } catch { /* unreadable: no config */ }
+      const py = pythonTypeSafety(pyproject);
+      if (py) return py;
+    }
     if (existsSync(join(appRoot, "jsconfig.json"))) {
       return { points: 4, status: "info", note: "jsconfig only" };
     }
@@ -1633,6 +1669,11 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
     // The same rule as getCodeMetrics(): a Cargo.toml without a package.json beside it is a Rust project.
     if (isTracked("Cargo.toml") && !isTracked("package.json")) return RUST_TYPE_SAFETY;
     // Go after the other manifests, as in getCodeMetrics(): a go.mod beside a package.json, Cargo.toml or pyproject.toml keeps its score.
+    // A pyproject.toml without a package.json or Cargo.toml beside it is a Python project, as in getCodeMetrics().
+    if (isTracked("pyproject.toml") && !isTracked("package.json") && !isTracked("Cargo.toml")) {
+      const py = pythonTypeSafety(committed("pyproject.toml"));
+      if (py) return py;
+    }
     if (isTracked("go.mod") && !isTracked("package.json") && !isTracked("Cargo.toml") && !isTracked("pyproject.toml")) return GO_TYPE_SAFETY;
     if (committed("jsconfig.json")) return { points: 4, status: "info", note: "jsconfig only" };
     return { points: 0, status: "info", note: "no type config" };
