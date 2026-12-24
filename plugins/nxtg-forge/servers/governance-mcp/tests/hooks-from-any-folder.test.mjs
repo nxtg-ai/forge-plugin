@@ -46,7 +46,12 @@ const guards = LINES.filter((l) => script(l) in DENIED);
 const taskLine = (mode) => LINES.find((l) => l.command.endsWith(`task-enforce.sh" ${mode}`));
 
 it('hooks.json has the lines that this test is about', () => {
-  expect(new Set(guards.map(script)).size).toBe(4);
+  expect(guards.map((l) => `${script(l)} ${l.matcher}`).sort()).toEqual([
+    'security-command-guard Bash',
+    ...['Edit', 'NotebookEdit', 'Write'].map((t) => `security-injection-guard ${t}`),
+    ...['Edit', 'NotebookEdit', 'Read', 'Write'].map((t) => `security-secret-shield ${t}`),
+    ...['Edit', 'NotebookEdit', 'Write'].map((t) => `security-sql-guard ${t}`),
+  ]);
   for (const mode of ['guard', 'auto', 'gate']) expect(taskLine(mode), mode).toBeTruthy();
 });
 
