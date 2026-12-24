@@ -22,6 +22,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 - **Vitest's `skipIf`, `runIf`, `fails` and `sequential` tests count.** `testCaseCount` missed them (#221, thanks @jay23606).
 - **Rust test attributes with arguments count as test cases.** `#[tokio::test(flavor = "multi_thread")]` and `#[test_case(1)]` were not counted, because the pattern needed `]` right after the attribute name. Each `#[test_case(...)]` line is one case; `#[cfg(test)]` still does not count (#222, thanks @200msEthan).
+- **A Rust project no longer loses the 10 Type Safety points.** The check looked only for a TypeScript config, so every Cargo project scored 0 of 10 with "no type config". Rust's compiler checks every type, so a project with a `Cargo.toml` and no `package.json` now gets the full 10.
 
 ## [3.14.14] — 2026-12-23
 

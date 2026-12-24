@@ -429,6 +429,9 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
 export const HEALTH_CHECK_MAX = {
   Governance: 15, "Git Clean": 10, "Test Coverage": 20, README: 10, "CLAUDE.md": 10, "Type Safety": 10, "File Size": 10, Security: 15,
 };
+/** The Type Safety result of a Rust project: there is no config to look for, the compiler checks every type. */
+const RUST_TYPE_SAFETY = { points: 10, status: "pass", note: "Rust, checked by its compiler" };
+
 /**
  * Compute the overall project health score across governance, git, testing, docs, and security dimensions.
  * A check that cannot run has status "not measured", points null and the reason in `note`. It never counts:
@@ -516,6 +519,7 @@ export function getHealthScore(root = process.env.FORGE_PROJECT_ROOT || process.
       }
       return { points: 7, status: "pass", note: "TypeScript (not strict)" };
     }
+    if (metrics.projectType === "rust") return RUST_TYPE_SAFETY;
     if (existsSync(join(appRoot, "jsconfig.json"))) {
       return { points: 4, status: "info", note: "jsconfig only" };
     }
@@ -1386,7 +1390,7 @@ export const GOVERNANCE_SCORE_RUBRIC = {
       { check: "Test Coverage", max: 20, input: "git ls-files density (test/source file ratio)", mode: "density" },
       { check: "README",        max: 10, input: "git ls-files README.md" },
       { check: "CLAUDE.md",     max: 10, input: "git ls-files CLAUDE.md" },
-      { check: "Type Safety",   max: 10, input: "git show HEAD:tsconfig.json compilerOptions" },
+      { check: "Type Safety",   max: 10, input: "git show HEAD:tsconfig.json compilerOptions, or HEAD:Cargo.toml" },
       { check: "File Size",     max: 10, input: "git show HEAD:<src> line count" },
       { check: "Security",      max: 15, input: "git ls-files .env + git grep HEAD (secrets/eval)", note: "npm-audit excluded (env-band)" },
     ],
@@ -1477,7 +1481,7 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
     checks.push({ name: "CLAUDE.md", status: "warn", points: 0, note: "Recommended for AI-assisted development" });
   }
 
-  // ── 5. Type Safety (0-10 pts) — read committed tsconfig / jsconfig ────────────
+  // ── 5. Type Safety (0-10 pts) — read committed tsconfig / jsconfig / Cargo.toml ─
   const tsPath = relApp ? `${relApp}/tsconfig.json` : "tsconfig.json";
   const jsPath = relApp ? `${relApp}/jsconfig.json` : "jsconfig.json";
   const tsTypeSafety = (() => {
@@ -1493,6 +1497,9 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
         return { points: 7, status: "pass", note: "TypeScript (not strict)" };
       } catch { return { points: 7, status: "pass", note: "TypeScript" }; }
     }
+    // The same rule as getCodeMetrics(): a Cargo.toml without a package.json beside it is a Rust project.
+    const committed = (name) => gitQ(`show HEAD:${relApp ? `${relApp}/` : ""}${name}`) !== "";
+    if (committed("Cargo.toml") && !committed("package.json")) return RUST_TYPE_SAFETY;
     if (gitQ(`show HEAD:${jsPath}`)) return { points: 4, status: "info", note: "jsconfig only" };
     return { points: 0, status: "info", note: "no type config" };
   })();

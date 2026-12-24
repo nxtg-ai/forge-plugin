@@ -1,0 +1,56 @@
+// A Rust project has no tsconfig.json, and needs none: its compiler checks every type. The Type Safety
+// check looked for a TypeScript config only, so every Cargo project scored 0 of 10 with "no type config".
+import { describe, it, expect, afterEach } from 'vitest';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
+import { dirname, join } from 'path';
+import { tmpdir } from 'os';
+import { execFileSync } from 'child_process';
+import { getGovernanceScore, getHealthScore } from '../tools.mjs';
+
+const CARGO = '[package]\nname = "demo"\nversion = "0.1.0"\nedition = "2021"\n';
+const LIB = 'pub fn add(a: u32, b: u32) -> u32 { a + b }\n';
+const PKG = '{"name":"demo","version":"0.1.0"}\n';
+
+const dirs = [];
+afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+
+function project(files) {
+  const root = mkdtempSync(join(tmpdir(), 'rust-types-'));
+  dirs.push(root);
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, name)), { recursive: true });
+    writeFileSync(join(root, name), text);
+  }
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: root, stdio: 'pipe' });
+  git('init', '-q');
+  git('add', '.');
+  git('commit', '-qm', 'fixture');
+  return root;
+}
+
+// Both scores: the live one behind forge_get_governance_health, and the committed-tree one.
+const typeSafety = (root) => [getHealthScore(root), getGovernanceScore(root)].map((r) => {
+  const { points, note } = r.checks.find((c) => c.name === 'Type Safety');
+  return { points, note };
+});
+const both = (points, note) => [{ points, note }, { points, note }];
+const RUST = both(10, 'Rust, checked by its compiler');
+
+describe('Type Safety on a Rust project', () => {
+  it('counts a Cargo project as typed', () => {
+    expect(typeSafety(project({ 'Cargo.toml': CARGO, 'src/lib.rs': LIB }))).toEqual(RUST);
+  });
+
+  it('counts a Cargo project one folder down', () => {
+    expect(typeSafety(project({ 'README.md': '# demo\n', 'app/Cargo.toml': CARGO, 'app/src/lib.rs': LIB }))).toEqual(RUST);
+  });
+
+  it('does not count a JavaScript project that has a Cargo.toml beside its package.json', () => {
+    expect(typeSafety(project({ 'package.json': PKG, 'Cargo.toml': CARGO, 'index.js': '1;\n' }))).toEqual(both(0, 'no type config'));
+  });
+
+  it('still scores a tsconfig.json first, and a project with no config 0', () => {
+    expect(typeSafety(project({ 'Cargo.toml': CARGO, 'tsconfig.json': '{"compilerOptions":{}}' }))).toEqual(both(7, 'TypeScript (not strict)'));
+    expect(typeSafety(project({ 'package.json': PKG, 'index.js': '1;\n' }))).toEqual(both(0, 'no type config'));
+  });
+});
