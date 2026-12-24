@@ -81,7 +81,7 @@ last=0
 for f in .forge/feature-requests/F-[0-9][0-9][0-9]*.md; do
   [[ -e "$f" || -L "$f" ]] || continue
   n="${f##*/F-}"; n="${n%%.*}" # F-001.md and its backup F-001.plan-before.md
-  [[ "$n" =~ ^[0-9]+$ ]] || continue
+  [[ "$n" =~ ^[0-9]{3,9}$ ]] || continue
   (( 10#$n > last )) && last=$((10#$n))
 done
 SPEC="$(printf '.forge/feature-requests/F-%03d.md' $((last + 1)))"
@@ -91,7 +91,7 @@ PLAN=.forge/plan.md
 BACKUP=""
 if [[ -f "$PLAN" && -s "$PLAN" ]]; then
   BACKUP="${SPEC%.md}.plan-before.md"
-  no_link "$BACKUP"
+  [[ ! -e "$BACKUP" && ! -L "$BACKUP" ]] || { echo "$ROOT/$BACKUP exists already, so nothing was written." >&2; exit 1; }
   cp -p "$PLAN" "$BACKUP"
 fi
 

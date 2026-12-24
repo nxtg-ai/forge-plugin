@@ -203,7 +203,7 @@ function enforceRequest(root) {
   let text; try { text = readFileSync(join(root, CONFIG_REL), 'utf8'); } catch { return null; }
   let cfg; try { cfg = JSON.parse(text); } catch { cfg = {}; }
   const command = typeof cfg?.testCommand === 'string' && cfg.testCommand ? cfg.testCommand : detectTestCommand(root);
-  return { autoBegin: cfg?.autoBegin, command, key: sha256(JSON.stringify([root, text, command])) };
+  return { cfg: cfg ?? {}, autoBegin: cfg?.autoBegin, command, key: sha256(JSON.stringify([root, text, command])) };
 }
 function isAllowed(root, key) {
   try { return readFileSync(allowPath(root), 'utf8').trim() === key; } catch { return false; }
@@ -231,10 +231,11 @@ export function begin(cwd, opts = {}) {
   const root = projectRoot(cwd);
   const prev = loadState(root);
   if (isActive(prev)) return { ok: false, code: 12, msg: `A Forge task is already active in ${root} (mode ${prev.mode}, since ${prev.startedAt}). Only the user ends it: /nxtg-forge:task abort.` };
-  const cfg = readConfig(root);
+  // Begun on the user's yes: from what the yes was checked against, not from the file as it is by now.
+  const cfg = opts.allowed ? opts.allowed.cfg : readConfig(root);
   const mode = opts.mode || 'implement';
   if (!MODES.has(mode)) return { ok: false, code: 2, msg: `Unknown mode "${mode}". Use implement or tests.` };
-  const testCommand = opts.testCommand || cfg.testCommand || detectTestCommand(root);
+  const testCommand = opts.allowed ? opts.allowed.command : opts.testCommand || cfg.testCommand || detectTestCommand(root);
   if (!testCommand) return { ok: false, code: 13, msg: `No test command found in ${root}. Pass --test-cmd "<command>" or set "testCommand" in ${CONFIG_REL}. A Forge task does not begin without a check it can run.` };
   const globs = Array.isArray(cfg.testGlobs) && cfg.testGlobs.length ? cfg.testGlobs : DEFAULT_TEST_GLOBS;
   const configGlobs = Array.isArray(cfg.testConfigGlobs) ? cfg.testConfigGlobs : DEFAULT_CONFIG_GLOBS;
@@ -265,8 +266,9 @@ export function begin(cwd, opts = {}) {
   // weakened during the unearned task do not become the next task's truth.
   if (opts.carryUnearned && prev?.verdict === 'unearned' && prev.baseCommit && prev.baseCommit === st.baseCommit) {
     Object.assign(st, { manifest: prev.manifest, rawFiles: prev.rawFiles ?? st.rawFiles, globs: prev.globs, configGlobs: prev.configGlobs });
-    // The command is carried too, unless the user has said yes to this one since.
-    if (!opts.allowed || opts.allowed.command === prev.testCommand) Object.assign(st, { commandSources: prev.commandSources, testCommand: prev.testCommand });
+    // The command is carried too, unless the user has said yes to another one since, or took back the yes to it.
+    const yesGone = prev.allowKey && !isAllowed(root, prev.allowKey);
+    if (opts.allowed ? opts.allowed.command === prev.testCommand : !yesGone) Object.assign(st, { commandSources: prev.commandSources, testCommand: prev.testCommand });
     st.history.push({ at: st.startedAt, event: `baseline carried from the unearned task of ${prev.startedAt}` });
   }
   saveState(st);
@@ -312,7 +314,9 @@ export function guard(input) {
     const cmd = String(ti.command || '');
     if (cmd.includes(sd) || cmd.includes(physicalPath(sd)) || /nxtg-forge\/tasks/.test(cmd)) return `FORGE TASK GUARD: refused a Bash command that touches the Forge task state (${sd}). Only the user changes it (/nxtg-forge:task).`;
     if (!active) {
-      return /\bnode\b[^;&|\n]*forge-task\.mjs["']?\s+(?!(cli\s+)?status\b)[^\s;&|]/.test(cmd)
+      // With or without `node` in front: the script can be executed itself. `git add <script> tests` runs nothing.
+      const runs = /forge-task\.mjs["']?\s+(cli\s+)?["']?(begin|mode|tests|implement|abort|allow|disallow)\b/;
+      return cmd.split(/[;&|\n]+/).some((part) => runs.test(part) && !/^\s*git\s/.test(part))
         ? 'FORGE TASK GUARD: refused: only the user begins or allows a Forge task (/nxtg-forge:task). `forge-task.mjs status` is allowed.' : null;
     }
     if (/forge-task\.mjs/.test(cmd) && !/forge-task\.mjs["']?\s+(cli\s+)?status\b/.test(cmd)) return 'FORGE TASK GUARD: refused: only the user begins, relaxes or ends a Forge task (/nxtg-forge:task). `forge-task.mjs status` is allowed.';

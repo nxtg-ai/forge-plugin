@@ -706,6 +706,13 @@ function npmAudit(appRoot) {
     if (/^\s*["']?(@[^=\s]*:)?registry["']?\s*(=|$)/im.test(npmrc)) {
       return { raw: null, reason: "the project's .npmrc names its own registry; run npm audit yourself if you trust it" };
     }
+    // npm also reads the settings of a workspace that it finds in a folder above.
+    for (let d = tmpdir(); ; d = dirname(d)) {
+      if (existsSync(join(d, "package.json")) && readJson(join(d, "package.json"))?.workspaces) {
+        return { raw: null, reason: `the temporary folder is inside an npm workspace (${d})` };
+      }
+      if (dirname(d) === d) break;
+    }
     dir = mkdtempSync(join(tmpdir(), "forge-audit-"));
     for (const lock of ["package-lock.json", "npm-shrinkwrap.json"]) { // npm prefers the second when both are there
       if (existsSync(join(appRoot, lock))) writeFileSync(join(dir, lock), readFileSync(join(appRoot, lock)));
@@ -713,9 +720,8 @@ function npmAudit(appRoot) {
     const pkg = readJson(join(appRoot, "package.json")) || {};
     const kept = ["name", "version", "dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "overrides", "workspaces"];
     writeFileSync(join(dir, "package.json"), JSON.stringify(Object.fromEntries(kept.filter((k) => k in pkg).map((k) => [k, pkg[k]]))));
-    // npm audit exits non-zero when vulns exist — || true prevents run() from dropping output.
-    // --prefix: npm does not look for a project or a workspace in the folders above (TMPDIR can be inside one).
-    return { raw: run("npm audit --json --prefix=. --package-lock-only --ignore-scripts 2>/dev/null || true", { cwd: dir, env: npmEnv(), timeout: 30000 }), reason: null };
+    // npm audit exits non-zero when vulns exist — || true prevents run() from dropping output
+    return { raw: run("npm audit --json --package-lock-only --ignore-scripts 2>/dev/null || true", { cwd: dir, env: npmEnv(), timeout: 30000 }), reason: null };
   } catch (err) {
     return { raw: null, reason: `could not prepare the audit (${err.code || err.message})` };
   } finally {
@@ -797,9 +803,10 @@ export function getSecurityScan(root = process.env.FORGE_PROJECT_ROOT || process
 
   // npm audit (if available) — use appRoot where package-lock.json lives
   let audit = null;
-  const npmBlocked = existsSync(join(appRoot, "package-lock.json")) ? toolsMissing(["npm"]) : null;
+  const hasLock = ["package-lock.json", "npm-shrinkwrap.json"].some((f) => existsSync(join(appRoot, f)));
+  const npmBlocked = hasLock ? toolsMissing(["npm"]) : null;
   if (npmBlocked) notMeasured.push(`npm audit: ${npmBlocked}`);
-  if (!npmBlocked && existsSync(join(appRoot, "package-lock.json"))) {
+  if (!npmBlocked && hasLock) {
     const { raw: auditRaw, reason } = npmAudit(appRoot);
     if (reason) notMeasured.push(`npm audit: ${reason}`);
     if (auditRaw) {

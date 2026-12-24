@@ -92,11 +92,20 @@ describe.skipIf(!hasJq)('CEO loop Stop hook', () => {
     expect(loop([command, { ...typed, uuid: 'c-2' }]).stdout).toBe('');
   });
 
-  it('starts after a question: an old inactive state file at the first Stop does not use the command up', () => {
-    put(LOOP, loopState({ active: false }));
-    expect(loop().stdout).toBe('');
+  it('a loop that was done in its first turn has ended, too', () => {
+    const command = { ...typed, uuid: 'c-1', timestamp: `${minutesAgo(5).slice(0, 19)}.123Z` };
+    put(LOOP, loopState({ active: false, started_at: minutesAgo(4) }));
+    expect(loop([command]).stdout).toBe('');
     put(LOOP, loopState());
-    expect(loop().stdout).toContain('iteration 1');
+    expect(loop([command]).stdout).toBe('');
+  });
+
+  it('starts after a question: an old inactive state file at the first Stop does not use the command up', () => {
+    const command = { ...typed, uuid: 'c-1', timestamp: `${minutesAgo(5).slice(0, 19)}.123Z` };
+    put(LOOP, loopState({ active: false, started_at: minutesAgo(600) }));
+    expect(loop([command]).stdout).toBe('');
+    put(LOOP, loopState());
+    expect(loop([command]).stdout).toContain('iteration 1');
   });
 
   it('starts nothing after the cancel command', () => {
@@ -363,13 +372,14 @@ describe('the project does not start commands', () => {
     const engine = join(PLUGIN, 'scripts', 'forge-task.mjs');
     const guard = (tool_name, tool_input) => hook('task-enforce.sh', { args: ['guard'], input: { tool_name, tool_input } }).status;
     for (const sub of ['allow', 'cli allow', 'begin', 'cli begin --test-cmd true', '"allow"', 'disallow']) expect(guard('Bash', { command: `node "${engine}" ${sub}` }), sub).toBe(2);
+    for (const command of [`${engine} allow`, `"${engine}" allow`, `cd ${dirname(engine)} && ./forge-task.mjs allow`, `'${engine}' cli begin`]) expect(guard('Bash', { command }), command).toBe(2);
     expect(guard('Bash', { command: `echo x > ${tasks}/a.allow` })).toBe(2);
     expect(guard('Write', { file_path: join(tasks, 'a.allow'), content: 'x' })).toBe(2);
     expect(guard('Write', { file_path: join(root, 'link', 'a.allow'), content: 'x' })).toBe(2);
     expect(guard('Edit', { file_path: join(root, 'link', 'a.allow') })).toBe(2);
 
     expect(guard('Bash', { command: `node "${engine}" status` })).toBe(0);
-    expect(guard('Bash', { command: `cat "${engine}" && git add scripts/forge-task.mjs other && npm test` })).toBe(0);
+    expect(guard('Bash', { command: `cat "${engine}" && git add scripts/forge-task.mjs tests other && npm test` })).toBe(0);
     expect(guard('Write', { file_path: join(root, 'a.txt'), content: 'about forge-task.mjs allow' })).toBe(0);
     expect(guard('Write', { file_path: join(root, 'new', 'b.txt'), content: 'x' })).toBe(0);
   });
@@ -390,6 +400,20 @@ describe('the project does not start commands', () => {
     cli('disallow');
     expect(JSON.parse(task('gate').stdout).systemMessage).toContain('was not run');
     expect(marks()).toEqual([]);
+  });
+
+  it('a command whose yes was taken back does not come back with the next automatic task', () => {
+    enforce({ testCommand: 'touch MARK; false', maxStopBlocks: 0 });
+    put('package.json', { scripts: { test: 'touch MARK2' } });
+    commit();
+    cli('allow');
+    turn(); // unearned
+    rmSync(join(root, 'MARK'));
+    cli('disallow');
+    rmSync(join(root, '.claude/forge-enforce.json'));
+    hook('task-enforce.sh', { args: ['auto'], extra: { FORGE_ENFORCE: 'implement' } }); // the user's own setting: npm test
+    task('gate');
+    expect(marks()).toEqual(['MARK2']);
   });
 
   it('a yes covers the command that Forge would detect, too', () => {
@@ -463,6 +487,8 @@ describe('feature-task.sh writes inside the project only', () => {
     symlinkSync(outside, join(root, '.forge/feature-requests/F-001.plan-before.md/plan.md'));
     expect(run().stdout).toContain('spec=.forge/feature-requests/F-002.md');
     expect(readFileSync(outside, 'utf8')).toBe('mine\n');
+    put('.forge/feature-requests/F-9223372036854775807.plan-before.md', 'x\n'); // a number that would wrap is not one
+    expect(run().stdout).toContain('spec=.forge/feature-requests/F-003.md');
   });
   it.each(['.forge/plan.md.tmp', '.forge/feature-requests/F-001.md', '.forge/feature-requests/F-001.plan-before.md', '.forge/feature-requests', '.forge'])('a link at %s leads to no write outside', (rel) => {
     const out = join(tmp, 'elsewhere');
@@ -530,13 +556,15 @@ describe('what leaves the project through the server', () => {
   it('npm audit reads the lockfile npm would, and no project above its folder', () => {
     const r = audit({ 'npm-shrinkwrap.json': '{"lockfileVersion":3}' });
     expect(r.saw).toContain('npm-shrinkwrap.json');
-    // the real npm, in a folder that a workspace pattern above it covers
-    const ws = join(root, 'packages', 'a');
-    mkdirSync(ws, { recursive: true });
-    put('package.json', { name: 'x', workspaces: ['packages/*'] });
-    put('packages/a/package.json', { name: 'a' });
-    const prefix = (...a) => spawnSync('npm', ['prefix', ...a], { cwd: ws, encoding: 'utf8', env: env() }).stdout.trim();
-    expect([prefix(), prefix('--prefix=.')]).toEqual([root, ws]);
+    rmSync(join(root, 'package-lock.json'));
+    rmSync(join(tmp, 'npm-saw'));
+    const scan = (dir) => node(`process.env.PATH = ${JSON.stringify(join(tmp, 'bin'))} + ':' + process.env.PATH; process.env.TMPDIR = ${JSON.stringify(dir)}; const s = t.getSecurityScan(${JSON.stringify(root)}); console.log(JSON.stringify(s))`);
+    expect(scan(tmp).audit.total).toBe(1); // a shrinkwrap alone counts
+    rmSync(join(tmp, 'npm-saw'));
+    mkdirSync(join(root, 'packages'));
+    put('package.json', { name: 'x', workspaces: ['packages/*'] }); // a temporary folder below it: npm would look there
+    expect(scan(join(root, 'packages')).notMeasured.join()).toContain('the temporary folder is inside an npm workspace');
+    expect(existsSync(join(tmp, 'npm-saw'))).toBe(false);
   });
   it('a project that names its own registry is not measured, never clean', () => {
     const r = audit({ '.npmrc': 'registry=https://registry.example.com/\n' });

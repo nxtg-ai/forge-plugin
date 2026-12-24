@@ -115,7 +115,7 @@ After that, a task begins on the next prompt whenever none is active. Every fiel
 
 ## Tips & Gotchas
 
-- **Not a filesystem integrity boundary:** Task state is stored outside the project. The guard refuses edit-tool writes to it and Bash commands that name its directory or the engine's begin, mode, or abort subcommands in plain text. A glob, variable, or script that reaches the state is not caught. Your own filesystem has no integrity boundary against code you let the agent run.
+- **Not a filesystem integrity boundary:** Task state is stored outside the project. The guard refuses edit-tool writes to it and Bash commands that name its directory or the engine's begin, mode, or abort subcommands in plain text. A glob, variable, link, or script that reaches the state is not caught. Your own filesystem has no integrity boundary against code you let the agent run.
 - **Installed runtime changes are not caught:** The gate runs the test command in the working tree. Changes to `node_modules`, site-packages, or PATH are not caught. A new file that shadows a Python standard-library or test-runner module is caught.
 - **Passing tests are not coverage evidence:** The gate does not check that tests cover new behaviour. It checks that they pass without being weakened.
 - **Test changes are an explicit mode choice:** `tests` relaxes the write guard; `implement` makes the current tests the new baseline.

@@ -44,11 +44,14 @@ TRANSCRIPT="$(printf '%s' "$INPUT" | jq -r '.transcript_path // empty | strings'
 STARTED="$(grep -E 'ceo-loop(-cancel)?</command-name>' -- "$TRANSCRIPT" 2>/dev/null | jq -R -r '
     fromjson? | select(.type == "user" and .isMeta != true)
     | ((.uuid // .timestamp // "row") | tostring | gsub("[^A-Za-z0-9:._-]"; "") | .[0:80]) as $id
+    | (.timestamp | if type == "string" then .[0:19] else "" end) as $at
     | .message.content
     | if type == "string" then . elif type == "array" then (.[] | select(.type? == "text") | .text) else empty end
     | strings | capture("^\\s*(<command-message>[^<]*</command-message>\\s*)?<command-name>/?(nxtg-forge:)?ceo-loop(?<cancel>-cancel)?</command-name>")
-    | if .cancel then "cancel" else "id-" + $id end' 2>/dev/null | tail -1)"
+    | if .cancel then "cancel" else "id-" + $id + " " + $at end' 2>/dev/null | tail -1)"
 [[ "$STARTED" == id-* ]] || exit 0
+TYPED_AT="${STARTED#* }"
+STARTED="${STARTED%% *}"
 
 # ── Guard 3: active, and not a loop that has ended ──────────────────────────
 # One typed command is good for one loop. What happened to it is noted outside the project, so a state file that
@@ -60,7 +63,11 @@ noted() { [ "$(cat "$NOTE" 2>/dev/null)" = "$1 $STARTED" ]; }
 note() { mkdir -p "$NOTE_DIR" 2>/dev/null && printf '%s\n' "$1 $STARTED" > "$NOTE" 2>/dev/null; }
 
 if [ "$(jq -r '.active == true' "$LOOP_STATE" 2>/dev/null)" != "true" ]; then
-    noted running && note ended
+    # Ended, when it was seen running or, for a loop that was done in its first turn, when the state file says that
+    # it was started after the command was typed. An older inactive file says nothing about this command.
+    if noted running || [ "$(jq -r --arg at "$TYPED_AT" '$at != "" and (.started_at | strings | .[0:19]) >= $at' "$LOOP_STATE" 2>/dev/null)" = "true" ]; then
+        note ended
+    fi
     exit 0
 fi
 noted ended && exit 0
