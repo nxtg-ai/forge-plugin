@@ -108,7 +108,7 @@ Release Sentinel:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Full documentation auditing, changelog generation, coverage scoring, stale doc detection |
-| **L2 Pro Builder** | + `forge_get_plan` for release-aware documentation updates; `forge_capture_knowledge` records audit findings |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

@@ -131,7 +131,7 @@ Revenue Architect:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Pricing model design, Stripe architecture, open-core strategy, financial modeling, enterprise pricing |
-| **L2 Pro Builder** | + `forge_capture_knowledge` records pricing decisions and financial models for portfolio reference |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

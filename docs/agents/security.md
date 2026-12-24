@@ -114,7 +114,7 @@ Security:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Full OWASP Top 10 scanning. Dependency vulnerability audit. Secrets detection. API and frontend security checks. Severity classification with remediation guidance. |
-| **L2 Pro Builder** | Security findings recorded via `forge_capture_knowledge` for cross-session tracking. Past findings recalled via `forge_get_knowledge` to verify regressions are fixed. |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Common Rationalizations (Don't Fall For These)
 

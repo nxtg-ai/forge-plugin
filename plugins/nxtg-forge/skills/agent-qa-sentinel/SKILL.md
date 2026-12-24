@@ -94,13 +94,12 @@ Real failure modes for this domain — the reasons a "green" suite still ships a
   reports `testFileRatio` (a proxy) when no `coverage-summary.json` is present. A repo can
   show a healthy % while zero lines are actually exercised. Confirm a real coverage report
   exists before quoting the number. (`servers/governance-mcp/tools.mjs`.)
-- **Mock proliferation hides integration breakage.** The Podcast-Pipeline incident: 1,601
-  tests, 77% *claimed* coverage, ~15% real — nothing worked when a human used it, because
-  the suite was mostly mocks testing mocks. The `smoke-test-reminder.sh` Stop hook exists
-  *because* a team wrote 2,326 mock unit tests while the product was broken. Integration and
+- **Mock proliferation hides integration breakage.** A suite can be large and green while the
+  product is broken, because it is mostly mocks testing mocks. The `smoke-test-reminder.sh` Stop
+  hook is there for that reason. Integration and
   E2E must exercise the real dependency; a test that mocks the thing under integration proves
   nothing about the integration.
-- **Test count must never decrease.** ASIF ship-gate: a PR that removes tests to make a suite
+- **Test count must never decrease.** A PR that removes tests to make a suite
   pass is a regression, not a fix. Diff the count against the base branch, not against zero.
 - **A performance/behavioral test with no threshold cannot fail.** `assert duration < 2.0`
   fails loudly; `await processor.process(...)` with no assert is a smoke test masquerading as

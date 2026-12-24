@@ -118,7 +118,7 @@ DevOps:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | GitHub Actions workflow creation. Docker multi-stage builds. Environment variable management. Health endpoint implementation. Structured logging setup. |
-| **L2 Pro Builder** | CI/CD status tracked as part of `forge_get_health` scores. Infrastructure decisions recorded via `forge_capture_knowledge`. |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

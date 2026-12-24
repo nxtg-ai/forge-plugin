@@ -1,6 +1,6 @@
 ---
 description: "Open the NXTG-Forge governance dashboard in your browser"
-allowed-tools: ["mcp__plugin_nxtg_forge_governance_mcp__forge_open_dashboard", "mcp__plugin_nxtg_forge_governance_mcp__forge_get_governance_health"]
+allowed-tools: ["mcp__plugin_nxtg-forge_governance-mcp__forge_open_dashboard", "mcp__plugin_nxtg-forge_governance-mcp__forge_get_governance_health"]
 disable-model-invocation: true
 ---
 

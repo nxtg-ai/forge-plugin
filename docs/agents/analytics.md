@@ -136,7 +136,7 @@ Analytics:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Metrics instrumentation patterns. Structured reporting with targets and trends. Performance, quality, usage, and DX metric categories. Budget-based alerting. |
-| **L2 Pro Builder** | Metrics stored via `forge_capture_knowledge` for cross-session trend analysis. Historical metrics recalled via `forge_get_knowledge`. |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

@@ -13,7 +13,7 @@ execute) → events appended → `forge verify`/health surfaces gaps → `forge 
 
 ## Workspace layout (real, per top-level CLAUDE.md)
 
-`~/projects/NXTG-Forge/` is a **workspace of 3 independent repos** (not a
+`NXTG-Forge/` is a **workspace of 3 independent repos** (not a
 monorepo):
 
 ```

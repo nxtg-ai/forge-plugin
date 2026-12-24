@@ -49,7 +49,7 @@ description: |
   </example>
 model: sonnet
 color: orange
-tools: Glob, Grep, Read, Write, Edit, Bash, TodoWrite, WebSearch, WebFetch
+tools: Glob, Grep, Read, Write, Edit, Bash, TodoWrite, WebSearch, WebFetch, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_capture_knowledge, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_knowledge
 ---
 
 # Forge Scout Agent

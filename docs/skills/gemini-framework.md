@@ -13,7 +13,7 @@
 
 This skill is strictly reference material. Google is moving Gemini CLI users to Antigravity CLI, whose executable is `agy` ([Google's notice](https://github.com/google-gemini/gemini-cli/discussions/27274)). Since 2026-06-18 Gemini CLI no longer serves Google AI Pro, Ultra or free-of-charge use; Gemini Code Assist Standard or Enterprise licences, Google Cloud and paid API keys still work, and Google still maintains the repository. Forge's orchestrator runs `agy` for Google-model agents. The skill documents how Gemini CLI discovers context and loads instructions, so an agent can explain those files in a project that has them. It maps the old client's concepts to their Claude Code equivalents. It does not describe which files `agy` reads.
 
-Without this skill, an agent that finds these files could misread them: the old client's hierarchical context scanning (current directory up to .git root), its `@file.md` import syntax, and the full system prompt override via `.gemini/system.md` all differ from Claude Code.
+Without this skill, an agent that finds these files could misread them: the file names, the settings, and the full system prompt override via `.gemini/system.md` differ from Claude Code.
 
 The knowledge covers Gemini's context discovery mechanism, configuration system, directory structure conventions, memory commands, and the critical differences from Claude Code.
 
@@ -29,11 +29,11 @@ This skill does not load automatically (`disable-model-invocation: true`). Invok
 
 ### Hierarchical Context Discovery
 
-The old client concatenates `GEMINI.md` files from three levels: `~/.gemini/GEMINI.md` (global user instructions), the current directory and all parent directories up to the `.git` root (project instructions), and subdirectories under the current working directory (module-specific instructions). It respects `.gitignore` and `.geminiignore` for filtering. This is fundamentally different from Claude Code's flat CLAUDE.md model -- Gemini inherits context from the directory hierarchy automatically.
+The old client concatenates `GEMINI.md` files from three levels: `~/.gemini/GEMINI.md` (global user instructions), the current directory and all parent directories up to the `.git` root (project instructions), and subdirectories under the current working directory (module-specific instructions). It respects `.gitignore` and `.geminiignore` for filtering. Claude Code does much the same with `CLAUDE.md`: it reads the working directory and the ones above it at the start, and a subdirectory when Claude first works with a file there.
 
 ### Modular Imports
 
-`GEMINI.md` supports `@file.md` imports (relative or absolute paths), enabling modular context: `@.gemini/rules/coding-standards.md` for always-on rules, `@.gemini/playbooks/feature-planning.md` for on-demand skill equivalents. This import mechanism is Gemini's answer to Claude Code's skills system -- playbooks referenced via `@import` serve a similar role to SKILL.md files, but they are explicitly included rather than dynamically discovered.
+`GEMINI.md` supports `@file.md` imports (relative or absolute paths), enabling modular context: `@.gemini/rules/coding-standards.md` for always-on rules, `@.gemini/playbooks/feature-planning.md` for on-demand skill equivalents. Playbooks referenced via `@import` are always loaded; Gemini CLI also has agent skills, which it loads when they fit.
 
 ### System Prompt Override
 
@@ -41,11 +41,11 @@ Setting `GEMINI_SYSTEM_MD=1` in `.gemini/.env` makes the old client fully replac
 
 ### Platform Capability Differences
 
-Six key differences: config file (CLAUDE.md vs GEMINI.md), hierarchical scanning (not native in Claude vs automatic in Gemini), imports (not supported in Claude vs @file.md syntax), skills (plugin SKILL.md with dynamic discovery vs playbooks via explicit import), plugin system (marketplace in Claude vs none in Gemini), system prompt (extend via CLAUDE.md vs full replacement via system.md), hooks (Pre/PostToolUse etc. in Claude vs none documented in Gemini).
+The main differences: config file (CLAUDE.md vs GEMINI.md), skills (plugin SKILL.md vs `.gemini/skills/` or `.agents/skills/`), plugin system (marketplace in Claude vs extensions in Gemini), subagents (plugin `agents/*.md` vs `.gemini/agents/*.md`), system prompt (extend via CLAUDE.md vs full replacement via system.md), hooks (Pre/PostToolUse etc. in Claude vs BeforeTool, AfterTool and others in Gemini, in `settings.json`).
 
 ### Memory Commands
 
-`/memory show` inspects loaded context, `/memory refresh` rescans after edits, `/memory add <text>` appends to global GEMINI.md. These provide runtime visibility into what context Gemini has loaded -- a debugging capability that helps when context is not behaving as expected.
+`/memory list` names the files in use, `/memory show` prints the loaded context, and `/memory refresh` rescans after edits. These provide runtime visibility into what context Gemini has loaded -- a debugging capability that helps when context is not behaving as expected.
 
 ## How to Leverage It
 

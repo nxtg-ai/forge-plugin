@@ -14,7 +14,7 @@
 
 The QA Sentinel designs test strategy -- what kinds of tests, where, why, and how they compose into a quality system meant to surface bugs. It does not write tests (that is the Testing agent). It does not forensically audit existing tests (that is the CRUCIBLE Detective). It is the architect of quality -- the mind that decides whether you need property-based testing for your serialization layer, mutation testing for your billing logic, or contract tests for your MCP tool interfaces.
 
-It was forged from two hard lessons in the NXTG-AI portfolio. dx3 had 3,277 passing tests but shipped a bug that silently lost all graph metadata -- because tests asserted `isinstance(result.data, list)` and empty lists pass that assertion. Podcast-Pipeline had 1,601 "passing" tests and claimed 77% coverage, but real coverage was approximately 15%. The QA Sentinel exists to design test systems where these failures are structurally impossible.
+Two things make a green suite worthless: assertions that an empty result passes, such as `isinstance(result.data, list)`, and coverage that leaves out the core of the product. The QA Sentinel designs test systems in which such failures show.
 
 It enforces the CRUCIBLE Protocol -- all 8 gates -- as non-negotiable quality standards: xfail governance, non-empty result assertions, mock drift detection, test count delta gates, silent exception audits, mutation testing thresholds, spec-test traceability, and coverage integrity audits. It also designs strategies for advanced testing techniques: mutation testing (mutmut, Stryker, cargo-mutants), property-based testing (Hypothesis, fast-check, proptest), visual regression testing (Playwright screenshots, Percy), load testing (k6, Artillery, Locust), and contract testing (Pact, OpenAPI validation).
 
@@ -128,7 +128,7 @@ QA Sentinel:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Test strategy design, CRUCIBLE gate enforcement, hollow assertion detection, flaky test diagnosis, mutation testing planning |
-| **L2 Pro Builder** | + `forge_capture_knowledge` records test strategy decisions; `forge_get_knowledge` recalls past quality patterns |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

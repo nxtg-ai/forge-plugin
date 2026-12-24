@@ -142,7 +142,7 @@ Builder enforces 6 non-negotiable quality rules:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Full Builder capabilities — code generation, refactoring, test spawning, quality rules. Everything works with just the plugin. |
-| **L2 Pro Builder** | Builder reads tasks from forge-orchestrator (`forge_get_tasks`), claims work (`forge_claim_task`), checks past learnings (`forge_get_knowledge`), and records what it learned (`forge_capture_knowledge`). Multi-agent task coordination. |
+| **L2 Pro Builder** | Builder reads its tasks (`forge_get_tasks`) and the plan (`forge_get_plan`) from the orchestrator, checks past learnings (`forge_get_knowledge`), records what it learned (`forge_capture_knowledge`), and marks its task as done (`forge_complete_task`). |
 
 ## Tips & Gotchas
 

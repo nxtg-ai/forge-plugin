@@ -140,7 +140,7 @@ use it as the shape of the bug class, not as a citation.)*
 - **`smoke-test-reminder.sh` (Stop hook)** fires when >3 `*.test.*` files OR any
   `api-server`/`server/` file changed in the session, pointing you at `./scripts/smoke-test.sh`.
   Treat that reminder as the trigger to run the log-monitoring step above.
-- **CRUCIBLE Gate 9 (two-box live-proof)** — the ASIF ship gate that a provider is proven on
+- **CRUCIBLE Gate 9 (two-box live-proof)** — the rule that a provider is proven on
   the *consuming* machine with a live run, not a mocked unit test. Runtime validation is how
   you satisfy it: start the real thing, exercise it, watch the logs.
 

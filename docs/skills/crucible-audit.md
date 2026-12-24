@@ -13,7 +13,7 @@
 
 > **Optional convenience, no accuracy claim.** On forge-done-fixture and forge-done-fixture-2, a plain review prompt found the same defects at roughly a third to a quarter of the cost (fixtures 1 and 2, 24 runs). A clean report is not evidence that nothing is wrong.
 
-The CRUCIBLE Audit skill encodes a forensic test quality protocol born from a real incident: a project with 1,601 tests and 77% claimed coverage that had approximately 15% actual coverage and nothing worked when a human used it. It gives agents a checklist of eight fraud patterns to look for that inflate test metrics without proving software correctness.
+The CRUCIBLE Audit skill is a protocol for reading a test suite critically, not only its numbers. It gives agents a checklist of eight fraud patterns to look for that inflate test metrics without proving software correctness.
 
 Without this skill, agents trust test count and coverage percentage at face value. A project reporting 500 tests and 90% coverage is assumed healthy. With the CRUCIBLE skill, agents know to check whether coverage configuration excludes hard-to-test code, whether assertions are falsifiable, whether mocks replace the components they claim to test, whether "integration" tests actually integrate anything, and whether entry points that users interact with have any coverage at all.
 
@@ -25,7 +25,7 @@ The skill provides detection commands, severity ratings, and remediation guidanc
 - Before any release gate, pre-publish, or pre-deploy quality check
 - When test count increases rapidly (over 100 tests in one sprint is suspicious)
 - When a human finds bugs that tests should have caught
-- During portfolio enrichment cycles for spot audits
+- As a spot audit across several projects
 
 ## The Knowledge Inside
 

@@ -284,7 +284,7 @@ Rules:
 
 ## Anti-Patterns: Words and Phrases to Kill
 
-### ASIF Blacklist (AI-Detectable Text)
+### Words That Read as Machine-Written
 
 These words are statistically overrepresented in AI-generated text. Using them flags your content as machine-written. Kill them on sight.
 
@@ -352,7 +352,7 @@ These mean nothing without evidence. Replace with specifics or delete:
 - Match the subreddit's tone. Read 20 posts before writing.
 - One paragraph for comments. No formatting. Casual register.
 - Lead with the problem or a question, never the product.
-- See ASIF social content rules for full platform protocol.
+- Read the subreddit's own rules on self-promotion before you post.
 
 ### Blog Posts (Dev.to, Medium, company blog)
 - Title is a promise. The post must deliver on it.

@@ -126,7 +126,7 @@ Wordsmith:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Landing pages, READMEs, error messages, blog posts, email sequences, changelogs, CLI help text, social posts |
-| **L2 Pro Builder** | + `forge_capture_knowledge` records voice guidelines and successful copy patterns for reuse |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

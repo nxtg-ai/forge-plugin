@@ -1,6 +1,6 @@
 # Governance Verifier
 
-> The judge that settles governance disputes -- gathering evidence, analyzing code, and delivering verdicts when hooks flag concerns.
+> The judge that settles governance disputes -- gathering evidence, analyzing code, and delivering a verdict on one concern at a time.
 
 | | |
 |---|---|
@@ -12,24 +12,23 @@
 
 ## What It Does
 
-The Governance Verifier is the automated judge in NXTG-Forge's governance system. When a lifecycle hook flags a concern -- a test change without corresponding implementation, a file edit outside the current workstream's scope, a potential breaking change -- this agent gathers evidence, analyzes the situation, and delivers a structured verdict: JUSTIFIED or REVERT RECOMMENDED.
+The Governance Verifier rules on one governance concern: a test change without a matching implementation, an edit outside the scope of the current work, a possible breaking change, or a warning that a Forge hook has printed. It gathers evidence, analyzes the situation, and delivers a structured verdict: JUSTIFIED or REVERT RECOMMENDED.
 
-Without this agent, governance hooks would either block development with false positives (frustrating the developer) or be ignored entirely (defeating the purpose of governance). The Governance Verifier sits between the hook and the developer, providing evidence-based adjudication that keeps development flowing while maintaining guardrails.
+No hook starts it. The `governance-check` hook prints an advisory warning and adds a line to the sentinel log; it never blocks. When you want to know whether such a warning matters, ask Claude for the Governance Verifier.
 
 It is intentionally limited in scope. It does not make changes automatically, does not override user decisions, and does not block indefinitely. It provides evidence and a recommendation, then gets out of the way. The developer makes the final call.
 
 ## When to Use It
 
-- **Hook-triggered concerns**: When a PostToolUse hook blocks with a governance concern about test-implementation mismatch, scope creep, or security implications.
+- **A warning from a hook**: When `governance-check` has printed a warning, for example about an `as any` cast, and you want to know whether the code is justified.
 - **Test-implementation mismatch verification**: When test expectations change and you need to verify that the test change aligns with actual implementation behavior.
 - **Scope validation**: When edits touch files outside the current directive's boundaries and you need a quick ruling on whether the scope expansion is justified.
-- **Manual governance check**: When you want to verify recent changes against governance rules without waiting for a hook to trigger.
 
-Do not use this agent for broad governance audits -- the Oracle handles ongoing strategic alignment. Do not use it for test quality auditing -- that is the CRUCIBLE Detective's domain.
+Do not use this agent for broad governance audits -- the Oracle handles strategic alignment. Do not use it for test quality auditing -- that is the CRUCIBLE Detective's domain.
 
 ## How It Works
 
-1. **Parse the Concern**: Extracts the file(s) involved, the concern type (test-mismatch, scope-creep, security, breaking-change), and the specific claim the hook is making.
+1. **Parse the Concern**: Extracts the file(s) involved, the concern type (test-mismatch, scope-creep, security, breaking-change), and the specific claim.
 2. **Gather Evidence**: Reads the relevant implementation code, test file, type definitions, and git history. For scope concerns, reads `.claude/governance.json` for directive boundaries.
 3. **Analyze and Verdict**: Compares the evidence against the concern. Produces a structured verdict with the evidence chain.
 4. **Report**: Logs the verification result to the sentinel log for audit trail and presents the verdict to the developer.
@@ -55,7 +54,7 @@ Governance Verifier:
 ### Example 2: Scope Creep Flagged and Confirmed
 
 ```
-Hook: "Database file modified during UI refactoring task"
+User: "A database file changed during the UI refactoring. Is that in scope?"
 
 Governance Verifier:
   - Directive: "Refactor UI components for accessibility"
@@ -71,7 +70,7 @@ Governance Verifier:
 ### Example 3: Unjustified Change Caught
 
 ```
-Hook: "Security-sensitive file modified without security review"
+User: "The token validator was changed in this branch. Should it be?"
 
 Governance Verifier:
   - Changed file: src/auth/token-validator.ts
@@ -85,16 +84,16 @@ Governance Verifier:
 
 ## Power Use Cases
 
-**Continuous Governance in Autonomous Mode**: When running agents autonomously (YOLO mode), the Governance Verifier acts as the safety net. Hooks fire automatically, the verifier adjudicates, and development proceeds without human intervention -- but with governance oversight that catches scope creep and unintended changes.
+**After Autonomous Work**: Read the warnings in the sentinel log, and have the Governance Verifier rule on the ones you doubt before you commit.
 
-**Audit Trail for Compliance**: Every verdict is logged to the sentinel log with full evidence. This creates an immutable audit trail showing that governance concerns were evaluated with evidence, not rubber-stamped or ignored. Useful for teams that need to demonstrate process compliance.
+**Audit Trail for Compliance**: Every verdict is logged to the sentinel log with full evidence. This shows that governance concerns were evaluated with evidence. The log is a plain file in your project, so it is a record and not a proof.
 
 ## Combines With
 
 | Feature | Synergy |
 |---------|---------|
 | **Oracle** | Oracle provides strategic alignment; Governance Verifier provides tactical, per-change verification |
-| **PostToolUse hooks** | Hooks flag concerns; Verifier adjudicates them with evidence |
+| **`governance-check` hook** | The hook prints warnings; the Verifier rules on one when you ask |
 | **Guardian agent** | Guardian enforces quality gates; Verifier handles governance disputes |
 | **/nxtg-forge:compliance** | Full compliance check that aggregates Governance Verifier history |
 
@@ -102,12 +101,12 @@ Governance Verifier:
 
 | Level | What You Get |
 |-------|-------------|
-| **L1 Vibe Coder** | Hook-triggered verification, scope validation, test-mismatch analysis, structured verdicts |
-| **L2 Pro Builder** | + `forge_check_drift` for directive-aware scope validation; `forge_get_state` for workstream boundary checks |
+| **L1 Vibe Coder** | Verification of a concern, scope validation, test-mismatch analysis, structured verdicts |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 
-- **Do**: Let the verifier run on hook triggers -- it is designed to be fast and non-blocking.
+- **Do**: Name the concern when you ask: the file, and what seems wrong with it.
 - **Do**: Review REVERT RECOMMENDED verdicts carefully -- they indicate a change that may be out of scope or risky.
 - **Don't**: Treat JUSTIFIED verdicts as rubber stamps -- they mean the evidence supports the change, not that the change is optimal.
 - **Don't**: Expect the verifier to catch architectural issues -- it handles tactical, per-change governance. The Oracle handles strategic alignment.

@@ -127,7 +127,7 @@ Compliance:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | License compatibility auditing. GDPR compliance checklist. WCAG 2.1 AA verification. Coding standards enforcement. Finding classification with remediation actions. |
-| **L2 Pro Builder** | Compliance findings recorded via `forge_capture_knowledge`. Historical compliance state recalled via `forge_get_knowledge` to track improvement over time. |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

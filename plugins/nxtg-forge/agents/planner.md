@@ -32,7 +32,7 @@ description: |
 model: opus
 color: cyan
 skills: nxtg-forge:parallel-execution
-tools: Glob, Grep, Read, Bash, TodoWrite, Task
+tools: Glob, Grep, Read, Bash, TodoWrite, Task, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_plan, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_tasks, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_knowledge, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_check_drift, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_capture_knowledge
 ---
 
 # Forge Planner Agent

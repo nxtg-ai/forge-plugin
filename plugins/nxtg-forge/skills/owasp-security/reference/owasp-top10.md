@@ -42,7 +42,75 @@ def delete_user():
     db.session.delete(User.query.get(user_id))
 ```
 
-## A02:2025 Cryptographic Failures
+### Server-Side Request Forgery (SSRF)
+
+A category of its own until 2021; the 2025 list has no separate entry for it.
+
+Application fetches a user-supplied URL without validation, allowing access to internal services.
+
+**Vulnerable:**
+```typescript
+app.get("/proxy", async (req, res) => {
+  const response = await fetch(req.query.url as string);
+  res.send(await response.text());
+});
+```
+
+**Fixed:**
+```typescript
+const ALLOWED_HOSTS = new Set(["api.github.com", "cdn.example.com"]);
+app.get("/proxy", async (req, res) => {
+  const url = new URL(req.query.url as string);
+  if (!ALLOWED_HOSTS.has(url.hostname)) return res.status(403).json({ error: "Host not allowed" });
+  if (url.protocol !== "https:") return res.status(403).json({ error: "HTTPS required" });
+  const resolved = await dns.resolve4(url.hostname);
+  if (isPrivateIP(resolved[0])) return res.status(403).json({ error: "Internal addresses blocked" });
+  const response = await fetch(url.toString());
+  res.send(await response.text());
+});
+```
+
+## A02:2025 Security Misconfiguration
+
+Default credentials, unnecessary features enabled, overly permissive settings, missing security headers.
+
+**Vulnerable:**
+```typescript
+app.use(cors({ origin: "*" }));                                    // CORS wide open
+app.use(errorHandler({ showStack: true }));                        // debug in prod
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin";      // default cred
+```
+
+**Fixed:**
+```typescript
+app.use(cors({ origin: ["https://app.example.com"], credentials: true }));
+app.use(helmet({
+  contentSecurityPolicy: { directives: { defaultSrc: ["'self'"] } },
+  hsts: { maxAge: 31536000, includeSubDomains: true },
+}));
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+if (!ADMIN_PASSWORD) throw new Error("ADMIN_PASSWORD required");
+```
+
+## A03:2025 Software Supply Chain Failures
+
+Libraries with known vulnerabilities, components that nobody maintains, and anything else that enters the software from outside without a check: build steps, install scripts, CDN files.
+
+**Detect:**
+```bash
+# Node.js: the npm-report.mjs audit command in SKILL.md, "Forge security controls"; then the same script with "outdated"
+pip-audit && safety check                                        # Python
+cargo audit                                                      # Rust
+```
+
+**Vulnerable:**
+```typescript
+exec("curl https://example.com/install.sh | bash");              // unsigned install
+```
+
+**Fix:** pin dependency versions, commit the lockfile, use subresource integrity for CDN files, check signatures or checksums of what you download, automate vulnerability scanning in CI, subscribe to advisories, remove unused dependencies, prefer actively maintained libraries.
+
+## A04:2025 Cryptographic Failures
 
 Weak or missing encryption for data in transit or at rest. Includes hardcoded secrets, weak algorithms, and improper key management.
 
@@ -76,7 +144,7 @@ token = secrets.token_hex(32)
 requests.get("https://api.example.com", verify=True)
 ```
 
-## A03:2025 Injection
+## A05:2025 Injection
 
 Untrusted data sent to an interpreter as part of a command or query. Covers SQL, NoSQL, OS command, LDAP, and template injection.
 
@@ -108,7 +176,7 @@ if user and bcrypt.checkpw(password, user["password_hash"]):
 return render_template("hello.html", name=user_input)  # never render_template_string on user input
 ```
 
-## A04:2025 Insecure Design
+## A06:2025 Insecure Design
 
 Flawed architecture that cannot be fixed by perfect implementation. Missing threat modeling, no abuse case analysis, no security requirements.
 
@@ -116,42 +184,7 @@ Flawed architecture that cannot be fixed by perfect implementation. Missing thre
 
 **Approach:** threat model every new feature (STRIDE or PASTA); define abuse cases alongside use cases; enforce server-side validation for all business rules; design rate limiting and lockout into the architecture; require re-authentication for privilege changes.
 
-## A05:2025 Security Misconfiguration
-
-Default credentials, unnecessary features enabled, overly permissive settings, missing security headers.
-
-**Vulnerable:**
-```typescript
-app.use(cors({ origin: "*" }));                                    // CORS wide open
-app.use(errorHandler({ showStack: true }));                        // debug in prod
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin";      // default cred
-```
-
-**Fixed:**
-```typescript
-app.use(cors({ origin: ["https://app.example.com"], credentials: true }));
-app.use(helmet({
-  contentSecurityPolicy: { directives: { defaultSrc: ["'self'"] } },
-  hsts: { maxAge: 31536000, includeSubDomains: true },
-}));
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
-if (!ADMIN_PASSWORD) throw new Error("ADMIN_PASSWORD required");
-```
-
-## A06:2025 Vulnerable and Outdated Components
-
-Using libraries with known vulnerabilities or components no longer maintained.
-
-**Detect:**
-```bash
-# Node.js: the npm-report.mjs audit command in SKILL.md, "Forge security controls"; then the same script with "outdated"
-pip-audit && safety check                                        # Python
-cargo audit                                                      # Rust
-```
-
-**Fix:** pin dependency versions, automate vulnerability scanning in CI, subscribe to advisories, remove unused dependencies, prefer actively maintained libraries.
-
-## A07:2025 Identification and Authentication Failures
+## A07:2025 Authentication Failures
 
 Weak authentication, credential stuffing exposure, session fixation, missing MFA.
 
@@ -178,15 +211,14 @@ app.use(session({
 app.use("/login", rateLimit({ windowMs: 15 * 60 * 1000, max: 5 }));
 ```
 
-## A08:2025 Software and Data Integrity Failures
+## A08:2025 Software or Data Integrity Failures
 
-Code and infrastructure that does not protect against integrity violations: CI/CD pipeline attacks, unsigned updates, insecure deserialization.
+Code that trusts data or updates without checking them: insecure deserialization, unsigned updates, unchecked webhooks.
 
 **Vulnerable:**
 ```typescript
 const obj = JSON.parse(userInput);
 await processOrder(obj);                                          // no schema validation
-exec("curl https://example.com/install.sh | bash");              // unsigned install
 ```
 ```python
 import pickle
@@ -210,7 +242,7 @@ data = json.loads(request.data)
 validated = OrderSchema(**data)  # Pydantic validation
 ```
 
-## A09:2025 Security Logging and Monitoring Failures
+## A09:2025 Security Logging and Alerting Failures
 
 Insufficient logging of security events, no alerting, logs that leak sensitive data.
 
@@ -230,28 +262,43 @@ app.post("/login", async (req, res) => {
 });
 ```
 
-## A10:2025 Server-Side Request Forgery (SSRF)
+## A10:2025 Mishandling of Exceptional Conditions
 
-Application fetches a user-supplied URL without validation, allowing access to internal services.
+Errors that are swallowed, handled in the wrong place, or that leave the system open: a check that fails must deny, not allow.
 
 **Vulnerable:**
 ```typescript
-app.get("/proxy", async (req, res) => {
-  const response = await fetch(req.query.url as string);
-  res.send(await response.text());
-});
+async function canRefund(user: User, order: Order) {
+  try {
+    return await policy.allows(user, "refund", order);
+  } catch {
+    return true;                                                  // fails open: an outage grants access
+  }
+}
+```
+```python
+def transfer(src, dst, amount):
+    src.withdraw(amount)
+    try:
+        dst.deposit(amount)
+    except Exception:
+        pass                                                       # money is gone, nobody knows
 ```
 
 **Fixed:**
 ```typescript
-const ALLOWED_HOSTS = new Set(["api.github.com", "cdn.example.com"]);
-app.get("/proxy", async (req, res) => {
-  const url = new URL(req.query.url as string);
-  if (!ALLOWED_HOSTS.has(url.hostname)) return res.status(403).json({ error: "Host not allowed" });
-  if (url.protocol !== "https:") return res.status(403).json({ error: "HTTPS required" });
-  const resolved = await dns.resolve4(url.hostname);
-  if (isPrivateIP(resolved[0])) return res.status(403).json({ error: "Internal addresses blocked" });
-  const response = await fetch(url.toString());
-  res.send(await response.text());
-});
+async function canRefund(user: User, order: Order) {
+  try {
+    return await policy.allows(user, "refund", order);
+  } catch (err) {
+    logger.error({ type: "security", action: "refund-check", err });
+    return false;                                                 // fails closed
+  }
+}
+```
+```python
+def transfer(src, dst, amount):
+    with db.transaction():                                         # both steps or neither
+        src.withdraw(amount)
+        dst.deposit(amount)
 ```

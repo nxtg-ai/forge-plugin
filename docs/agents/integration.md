@@ -119,7 +119,7 @@ Integration:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Typed HTTP clients for external services. Retry with exponential backoff. Webhook signature verification. Rate limit tracking. OAuth flow implementation. Error mapping. |
-| **L2 Pro Builder** | Integration patterns recorded via `forge_capture_knowledge`. Service configuration and connection details tracked in orchestrator state. |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

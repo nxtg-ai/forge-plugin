@@ -131,12 +131,12 @@ console = Console()
 @click.option('--dry-run', is_flag=True, help='Show what would be created without creating')
 def init(project_name: str, template: str, framework: str, dry_run: bool):
     """
-    Initialize a new project with NXTG-Forge.
+    Create a new project from a template.
     
     Examples:
-        forge init my-project
-        forge init my-api --framework fastapi --template minimal
-        forge init --dry-run my-app
+        scaffold init my-project
+        scaffold init my-api --framework fastapi --template minimal
+        scaffold init --dry-run my-app
     """
     console.print(f"[bold cyan]Initializing project: {project_name}[/bold cyan]\n")
     

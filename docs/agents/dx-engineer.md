@@ -115,7 +115,7 @@ DX Engineer:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Full 10-point DX audit, TTHW measurement, error message rewriting, API design review, configuration audit |
-| **L2 Pro Builder** | + `forge_capture_knowledge` records DX audit findings and TTHW benchmarks over time |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

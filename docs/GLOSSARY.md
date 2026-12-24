@@ -26,7 +26,7 @@
 
 **Like:** A GPS telling you "you've gone off-route."
 **Definition:** Comparing current work against the original specification to identify deviations — features that weren't planned, approaches that diverge from the architecture.
-**In Forge:** The orchestrator (L2) compares `.forge/state.json` against your `SPEC.md` via the `forge_check_drift` MCP tool. The [Oracle](agents/oracle.md) agent monitors drift in real-time.
+**In Forge:** The orchestrator (L2) compares `.forge/state.json` against your `SPEC.md` via the `forge_check_drift` MCP tool. The [Oracle](agents/oracle.md) agent checks your changes for drift when you ask for it.
 
 ## Forge-Orchestrator
 

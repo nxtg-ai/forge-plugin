@@ -12,7 +12,7 @@
 
 ## What It Does
 
-The CRUCIBLE Detective performs forensic audits on test suites to find the gap between claimed quality and actual quality. It was born from a real incident: a project with 1,601 "passing" tests and 77% "claimed coverage" that turned out to have approximately 15% actual coverage, 439 mocks, 66+ hollow assertions, and core engines excluded from measurement. The founder tried to use the product and nothing worked. This agent is a checklist for looking for that pattern, and it can miss cases.
+The CRUCIBLE Detective performs forensic audits on test suites to find the gap between claimed quality and actual quality. A suite can report many passing tests and high coverage while the product does not work, because core code is left out of the measurement and the tests mock what they should check. This agent is a checklist for looking for that pattern, and it can miss cases.
 
 It hunts eight specific fraud patterns: coverage omit gaming (excluding code to inflate percentages), hollow assertions (assertions that cannot fail when the code is broken), mock proliferation (mocking internal components instead of testing real behavior), dead test infrastructure (tests gated by env vars that are never set), mock-heavy integration tests (tests labeled "integration" that mock everything they should integrate), untested entry points (user-facing code with zero coverage), no output quality verification (tests that check "it ran" but not "it produced correct output"), and README badge fraud (badges showing different numbers than reality).
 
@@ -23,7 +23,7 @@ This agent does not fix code, does not generate tests, and does not soften findi
 - **Test counts seem too good to be true**: When a project reports 1,500 tests or 90% coverage but users still find bugs that tests should have caught.
 - **Rapid test count increases**: When hundreds of tests were added in a single sprint -- a red flag for hollow test generation.
 - **Pre-release gate**: Before publishing to npm, PyPI, or any package registry, verify that test quality matches test quantity.
-- **Portfolio spot audit**: When the CoS or team lead wants an independent verification of a project's test health claims.
+- **Spot audit**: When a team lead wants an independent verification of a project's test health claims.
 - **Post-bug-report investigation**: When a bug is found in production that existing tests should have caught, audit why the tests failed to protect.
 
 Do not use this agent to write or fix tests -- hand off to the testing agent for that. Do not use it for test strategy design -- that is the QA Sentinel's role.
@@ -45,17 +45,17 @@ The audit runs in four phases.
 ### Example 1: Post-Incident Test Audit
 
 ```
-User: "We have 1,500 tests but nothing works when I use it"
+User: "We have 500 tests but nothing works when I use it"
 
 CRUCIBLE Detective:
-  - Phase 1: 439 mocks, 66 hollow assertions, 12 coverage omits
-  - Phase 2: Integration tests mock TTS, ASR, and ffmpeg -- the
-    three things this pipeline exists to do
-  - Phase 3: Estimated real passing without mocks: ~220 of 1,500
+  - Phase 1: 140 mocks, 30 hollow assertions, 4 coverage omits
+  - Phase 2: Integration tests mock the database, the payment
+    service and the mailer -- what this shop exists to do
+  - Phase 3: Estimated real passing without mocks: ~90 of 500
   - Phase 4: CRITICAL FAIL
-    - Claimed coverage: 77%. Real coverage: ~15%.
-    - Fraud margin: 62 percentage points.
-    - Top finding: tests/integration/test_pipeline.py mocks
+    - Claimed coverage: 80%. Real coverage: 35%.
+    - Fraud margin: 45 percentage points.
+    - Top finding: tests/integration/test_checkout.py mocks
       every dependency it claims to integrate.
 ```
 
@@ -95,7 +95,7 @@ CRUCIBLE Detective:
 
 **Gate 8 Enforcement**: The CRUCIBLE Detective implements Gate 8 (Coverage Integrity Audit) from the CRUCIBLE Protocol. It calculates the real coverage delta -- coverage measured after removing unjustified omits. If removing omits drops coverage by more than 10 percentage points, that is a P0 finding that blocks release.
 
-**Cross-Project Audit Standardization**: Run the same eight-pattern scan across every project in a portfolio to establish a consistent quality baseline. Projects that pass a CRUCIBLE audit have earned trust; projects that fail know exactly what to fix.
+**Cross-Project Audit Standardization**: Run the same eight-pattern scan across all your projects to establish a consistent quality baseline. Projects that pass a CRUCIBLE audit have earned trust; projects that fail know exactly what to fix.
 
 **Test Suite Archaeology**: When inheriting a legacy codebase, run a CRUCIBLE audit before trusting any existing test metrics. The audit reveals which tests are real assets and which are technical debt disguised as quality.
 
@@ -113,7 +113,7 @@ CRUCIBLE Detective:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Full 8-pattern forensic audit, fraud margin calculation, evidence-backed verdicts |
-| **L2 Pro Builder** | + `forge_capture_knowledge` records audit findings; `forge_check_drift` compares the project against its spec between audits (needs a configured model) |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

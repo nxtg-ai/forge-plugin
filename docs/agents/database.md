@@ -121,7 +121,7 @@ Database:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Schema design with normalization. Zod validation schema generation. Safe reversible migrations. Index strategy design. Query optimization analysis. |
-| **L2 Pro Builder** | Schema decisions recorded via `forge_capture_knowledge` (category: "decisions"). Past data patterns recalled via `forge_get_knowledge` to inform new schema design. |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

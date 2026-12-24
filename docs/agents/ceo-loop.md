@@ -106,7 +106,7 @@ The ORBIT loop cycles through five phases per iteration:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | ORBIT loop, 4-tier decision matrix, decision journal, trust calibration, retrograde analysis |
-| **L2 Pro Builder** | + `forge_get_tasks` for task-aware prioritization; `forge_get_plan` for plan-aligned decision-making |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

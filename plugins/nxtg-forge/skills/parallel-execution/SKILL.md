@@ -178,8 +178,8 @@ route code-writing to them.
 | analytics | sonnet | Metrics, KPI tracking, dashboards |
 | compliance | sonnet | License audit, GDPR, WCAG |
 | learning | sonnet | Pattern capture, preference persistence |
-| governance-verifier | sonnet | Resolve a hook-flagged scope/quality concern |
-| oracle | sonnet | Non-blocking drift/scope validation in autonomous mode |
+| governance-verifier | sonnet | Rule on one scope/quality concern; no hook starts it |
+| oracle | sonnet | Non-blocking drift/scope check of a diff; no hook starts it |
 | scout | sonnet | Web research / external-source gathering (read+web, no Task) |
 | wordsmith | sonnet | Copy, naming, prose polish |
 | crucible-detective | sonnet | Test-suite quality audit — **read-only** |

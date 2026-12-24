@@ -38,7 +38,7 @@ come later in the concatenation, so they refine rather than override.
 
 Rough Claude Code analogues (not 1:1 — see Gotchas):
 - `CLAUDE.md` ↔ `AGENTS.md` (repo-wide instruction file)
-- `.claude/agents/*.md` ↔ persona/role blocks written inline in `AGENTS.md`
+- `.claude/agents/*.md` ↔ `.codex/agents/*.toml` (project) and `~/.codex/agents/*.toml` (personal)
 - `.claude/skills/*/SKILL.md` ↔ `.agents/skills/*/SKILL.md`
 
 ## How Codex discovers skills
@@ -89,12 +89,13 @@ duplicate, the Forge plugin.
 | Aspect | Claude Code (Forge) | Codex CLI |
 |--------|---------------------|-----------|
 | Instruction file | `CLAUDE.md` (imports, memory) | `AGENTS.md` (concatenated home + project chain) |
-| Agent definitions | Plugin `agents/*.md` | Inline persona blocks in `AGENTS.md` |
+| Agent definitions | Plugin `agents/*.md` | One TOML file per agent in `.codex/agents/` or `~/.codex/agents/`, with `name`, `description` and `developer_instructions` |
 | Skills | Plugin `skills/*/SKILL.md` | `.agents/skills/*/SKILL.md` (scanned up-tree) |
 | Skill loading | Progressive (name/desc first) | Progressive (name/desc/path first) |
 | Project config | `CLAUDE.md` + `governance.json` | `AGENTS.md` + `config.toml` |
-| Plugin/marketplace | Yes | No (repo/user/admin/system dirs) |
-| Multi-agent | Agent Teams (Task tool) | Sequential |
+| Plugin/marketplace | Yes | Yes: `/plugins` in Codex CLI; a plugin can hold skills, MCP servers, browser extensions and hooks |
+| Multi-agent | Subagents (Task tool), in parallel | Subagents, in parallel; on by default |
+| Hooks | `hooks/hooks.json`, `settings.json` | `.codex/hooks.json` or `~/.codex/hooks.json`, or `[hooks]` in `config.toml`; PreToolUse, PostToolUse, UserPromptSubmit, Stop, SubagentStart and others; on by default |
 
 ## Gotchas
 
@@ -104,9 +105,10 @@ duplicate, the Forge plugin.
 - **`AGENT.md` (singular) is NOT a Codex default.** The Codex override file is `AGENTS.override.md`;
   singular `AGENT.md` only works if added to `project_doc_fallback_filenames`. Prior versions of this
   skill listed `AGENT.md` as a first-class location — that was wrong.
-- **The analogy to Claude Code is loose.** `AGENTS.md` maps to `CLAUDE.md` in role only. Claude's
-  `.claude/agents/*.md` are separately-dispatchable subagents; Codex has no equivalent — its
-  "agents" are prose personas inside one instruction chain. Don't promise Task-style parallelism.
+- **Similar, not the same.** Codex has subagents, plugins and hooks as Claude Code does, but the files
+  differ: an agent is TOML and not Markdown, and event names overlap only in part. A Forge agent or hook
+  does not run in Codex unchanged. Codex starts a subagent when the user asks for it, or when `AGENTS.md`
+  or a skill asks for delegation.
 - **Never create Codex files as a side effect.** This skill's whole warning exists because the
   natural next action after reading it is to scaffold `AGENTS.md`. Only do so on an explicit request.
 - **Codex skill descriptions are routing rules too.** Because Codex loads only name/description up
@@ -114,6 +116,14 @@ duplicate, the Forge plugin.
   "what it does + when to use" discipline into any `.agents/skills/*/SKILL.md` you author.
 
 ## Additional resources
+
+Read on 2026-12-24 for the comparison table:
+
+- [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)
+- [Plugins](https://learn.chatgpt.com/docs/plugins)
+- [Hooks](https://learn.chatgpt.com/docs/hooks)
+
+Older:
 
 - [Custom instructions with AGENTS.md](https://developers.openai.com/codex/guides/agents-md)
 - [Codex customization / discovery precedence](https://developers.openai.com/codex/concepts/customization)

@@ -109,8 +109,6 @@ Body (comment by poster):
 
 ### Reddit
 
-**CRITICAL: Read the social content lessons first.** Check `~/ASIF/learning/2026-03-04-social-content-lessons-learned.md` for hard-won rules about AI-detectable text, platform norms, and the 3-version failure progression.
-
 **What works:**
 - Genuine participation in subreddit communities for weeks BEFORE any self-promotion
 - Comments that help people solve problems (mention your tool only if directly relevant)

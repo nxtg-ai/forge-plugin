@@ -100,7 +100,7 @@ Learning agent:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Preference capture, session history analysis, recommendation improvement |
-| **L2 Pro Builder** | + `forge_capture_knowledge` stores preferences as orchestrator knowledge, shared across agent team |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

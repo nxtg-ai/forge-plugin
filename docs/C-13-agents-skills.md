@@ -45,8 +45,8 @@ Forge agents are autonomous AI specialists. Each handles a specific domain. Clau
 |-------|-------|------------|
 | **release-sentinel** | opus | Documentation auditing after code changes, release preparation, changelog generation, stale section detection. |
 | **crucible-detective** | sonnet | Test-quality review (optional, no accuracy claim). Looks for hollow assertions, coverage gaming, mock proliferation, dead tests. Use before release gates or during spot audits. |
-| **governance-verifier** | sonnet | Automated verification for governance concerns flagged by hooks. Responds to quality check results. |
-| **oracle** | sonnet | Proactive governance sentinel for autonomous development. Monitors changes against project scope and architectural constraints. |
+| **governance-verifier** | sonnet | Checks one governance concern against the evidence and gives a verdict. Started by you or by Claude, not by a hook. |
+| **oracle** | sonnet | Checks changes against project scope and architectural constraints. Started by you or by Claude, not by a hook. |
 
 ### Executive Agent
 

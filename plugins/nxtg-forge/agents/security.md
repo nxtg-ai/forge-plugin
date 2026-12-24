@@ -51,12 +51,7 @@ These run automatically before every tool call. You don't invoke them — they p
 ### Phase 2: DETECT (Automatic + On-Demand — Semgrep SAST)
 The PostToolUse semgrep-scan hook runs Semgrep on every file write/edit automatically.
 
-For on-demand scanning, if the Semgrep MCP server is available, use these tools:
-- `mcp__semgrep-mcp__semgrep_scan` — Run Semgrep with auto config on a file or directory
-- `mcp__semgrep-mcp__security_check` — Quick security-focused scan
-- Check if Semgrep MCP is available by attempting a call; fall back to CLI if not.
-
-CLI fallback (always available if semgrep is installed):
+For on-demand scanning, use the CLI, when semgrep is installed:
 ```bash
 semgrep scan --config auto --json <path>
 semgrep scan --config "p/owasp-top-ten" <path>
@@ -102,16 +97,16 @@ Scan for hardcoded secrets, API keys, tokens, passwords:
 ### Step 4: OWASP Top 10:2025 Analysis
 Use the loaded OWASP skill for deep analysis. For each applicable category:
 
-- **A01 Broken Access Control** — Check authz on every endpoint, IDOR, missing function-level access control
-- **A02 Cryptographic Failures** — Weak algorithms, hardcoded keys, missing TLS, improper key storage
-- **A03 Injection** — SQL, NoSQL, command, LDAP, XSS (DOM, reflected, stored), template injection
-- **A04 Insecure Design** — Missing threat model, no rate limiting, no abuse case testing
-- **A05 Security Misconfiguration** — Default creds, verbose errors, unnecessary features enabled
-- **A06 Vulnerable Components** — Outdated deps, known CVEs, unmaintained packages
-- **A07 Auth Failures** — Weak passwords, missing MFA, session fixation, credential stuffing
-- **A08 Integrity Failures** — No subresource integrity, insecure deserialization, unsigned updates
-- **A09 Logging Failures** — Missing audit trail, insufficient log data, no alerting
-- **A10 SSRF** — Unvalidated URLs, internal network access, cloud metadata exposure
+- **A01 Broken Access Control** — Check authz on every endpoint, IDOR, missing function-level access control; SSRF: unvalidated URLs, internal network access, cloud metadata exposure
+- **A02 Security Misconfiguration** — Default creds, verbose errors, unnecessary features enabled
+- **A03 Software Supply Chain Failures** — Outdated deps, known CVEs, unmaintained packages, unpinned or unsigned downloads
+- **A04 Cryptographic Failures** — Weak algorithms, hardcoded keys, missing TLS, improper key storage
+- **A05 Injection** — SQL, NoSQL, command, LDAP, XSS (DOM, reflected, stored), template injection
+- **A06 Insecure Design** — Missing threat model, no rate limiting, no abuse case testing
+- **A07 Authentication Failures** — Weak passwords, missing MFA, session fixation, credential stuffing
+- **A08 Software or Data Integrity Failures** — Insecure deserialization, updates or webhooks without a signature check
+- **A09 Security Logging and Alerting Failures** — Missing audit trail, insufficient log data, no alerting
+- **A10 Mishandling of Exceptional Conditions** — Swallowed errors, checks that fail open, no rollback after an error
 
 ### Step 5: API Security (if applicable)
 - BOLA/IDOR checks on all endpoints

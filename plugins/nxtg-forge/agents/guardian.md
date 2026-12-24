@@ -41,7 +41,7 @@ description: |
 model: sonnet
 color: orange
 skills: nxtg-forge:parallel-execution
-tools: Glob, Grep, Read, Write, Edit, Bash, TodoWrite, Task
+tools: Glob, Grep, Read, Write, Edit, Bash, TodoWrite, Task, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_tasks, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_knowledge, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_capture_knowledge, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_complete_task
 ---
 
 # Forge Guardian Agent

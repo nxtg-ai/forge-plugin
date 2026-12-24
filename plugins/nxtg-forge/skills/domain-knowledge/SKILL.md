@@ -75,7 +75,7 @@ init · plan · status · run · start · sync · mcp · dashboard · verify · 
 Worked lifecycle:
 
 ```bash
-forge init my-app        # scaffold + create .forge/state.json
+forge init --name my-app # scaffold + create .forge/state.json
 # author SPEC.md
 forge plan --generate    # spec → task plan
 forge run                # agents execute planned tasks
