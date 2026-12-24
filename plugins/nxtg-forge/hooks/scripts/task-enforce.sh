@@ -40,25 +40,61 @@ touches_state() {
     case "$dir/" in "$(CDPATH= cd -P -- "$SD" && pwd)"/*) return 0 ;; esac
     return 1
 }
-# The state file of this project, as forge-task.mjs names it. Fails when it cannot be told.
-state_file() {
-    local at root id
-    source "$(dirname "${BASH_SOURCE[0]}")/security-lib-json.sh"
-    at="$(security_json_field "$INPUT" cwd)" || return 1
-    root="$(CDPATH= cd -P -- "${at:-.}" 2>/dev/null && { git -c safe.bareRepository=explicit rev-parse --show-toplevel 2>/dev/null || pwd; })" || return 1
-    root="$(CDPATH= cd -P -- "$root" 2>/dev/null && pwd)" || return 1
-    id="$(printf '%s' "$root" | { sha256sum 2>/dev/null || shasum -a 256 2>/dev/null; })"
-    [ "${#id}" -gt 16 ] || return 1
-    printf '%s/%s.json' "$SD" "${id:0:16}"
-}
-# The check could not be made ($1 says why): never an allow for that reason alone. Only a project that has no state is
-# let through. A blocked stop cannot be counted here, so nobody is held for ever: when the turn already goes on because
-# of a Stop hook, the stop is allowed, and the user is told that nothing was checked. The Node twin is unchecked().
-could_not_check() {
+# Is this a whole state (its last line is the closing brace) that says that its task ended? Never opens a pipe.
+whole() { [ -f "$1" ] && [ -r "$1" ] && [ "$(tail -n 1 "$1" 2>/dev/null)" = "}" ]; }
+ended() { whole "$1" && grep -q '^  "status": "ended",$' "$1" 2>/dev/null; }
+
+# Fast path: there is no state, or every one is whole and says that its task ended -> nothing to enforce. In all other
+# cases the engine finds out which project a task belongs to: a path can look different here and there.
+nothing_active() {
     local file
-    if [ "$MODE" != "guard" ] || ! touches_state; then
-        if [ -r "$SD" ] && [ -x "$SD" ] && file="$(state_file)" && [ ! -e "$file" ] && [ ! -L "$file" ]; then exit 0; fi
-    fi
+    [ -d "$SD" ] || return 0
+    [ -r "$SD" ] && [ -x "$SD" ] || return 1
+    set -- "$SD"/*.json
+    [ -e "$1" ] || [ -L "$1" ] || return 0
+    for file in "$@"; do [ -f "$file" ] && [ -r "$file" ] || return 1; done
+    [ "$(tail -n 1 "$@" 2>/dev/null | grep -c '^}$')" -eq "$#" ] &&
+        [ "$(grep -ls '^  "status": "ended",$' "$@" 2>/dev/null | wc -l)" -eq "$#" ]
+}
+
+# Only for a node that cannot answer: is every task certainly the one of another project? True only when each state that
+# has not ended is whole and names a plain absolute path that is not above the folder where Claude is, the one where the
+# session started, the repository of a worktree, or the file that is edited. In doubt: false.
+all_elsewhere() {
+    local at here file root git
+    [ -r "$SD" ] && [ -x "$SD" ] || return 1
+    source "$(dirname "${BASH_SOURCE[0]}")/security-lib-json.sh"
+    at="$(security_json_field "$INPUT" cwd)" && [ -n "$at" ] || return 1
+    git="$(git -c safe.bareRepository=explicit -C "$at" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+    file="$(security_json_field "$INPUT" tool_input.file_path)" || return 1
+    [ -n "$file" ] || file="$(security_json_field "$INPUT" tool_input.notebook_path)" || return 1
+    set --
+    for at in "$at" "${CLAUDE_PROJECT_DIR:-}" "$git" "$file"; do
+        [ -n "$at" ] || continue
+        case "$at" in /*) ;; *) return 1 ;; esac
+        [ ! -L "$at" ] || [ -d "$at" ] || return 1
+        while [ ! -d "$at" ]; do at="${at%/*}"; [ -n "$at" ] || at=/; done
+        here="$(CDPATH= cd -P -- "$at" 2>/dev/null && pwd)" || return 1
+        set -- "$@" "$here"
+    done
+    for file in "$SD"/*.json; do
+        ended "$file" && continue
+        whole "$file" || return 1
+        root="$(sed -n 's/^  "root": "\(.*\)",$/\1/p' "$file")"
+        case "$root" in *\\*) return 1 ;; /*) ;; *) return 1 ;; esac
+        for here in "$@"; do
+            printf '%s' "$root$here" | LC_ALL=C grep -q '[^ -~]' && return 1
+            case "$(printf '%s/' "${here%/}" | tr 'A-Z' 'a-z')" in "$(printf '%s/' "${root%/}" | tr 'A-Z' 'a-z')"*) return 1 ;; esac
+        done
+    done
+    return 0
+}
+
+# The check could not be made ($1 says why): never an allow for that reason alone. A blocked stop cannot be counted
+# here, so nobody is held for ever: when the turn already goes on because of a Stop hook, the stop is allowed, and the
+# user is told that nothing was checked. The Node twin is unchecked().
+could_not_check() {
+    if [ "$MODE" != "guard" ] || ! touches_state; then ! all_elsewhere || exit 0; fi
     if [ "$MODE" = "guard" ]; then
         echo "FORGE TASK GUARD: $1, so the guard cannot check this call. Refused. The user can end the task with /nxtg-forge:task abort." >&2
         exit 2
@@ -71,18 +107,6 @@ could_not_check() {
     exit 0
 }
 
-# Fast path: this project has no state, or a whole one (its last line is the closing brace) that says that the task
-# ended -> nothing to enforce. Everything else goes to the engine. The states of other projects are not opened.
-nothing_active() {
-    local file
-    [ -d "$SD" ] || return 0
-    [ -r "$SD" ] && [ -x "$SD" ] || return 1
-    set -- "$SD"/*.json
-    [ -e "$1" ] || [ -L "$1" ] || return 0
-    file="$(state_file)" || return 1
-    [ -e "$file" ] || [ -L "$file" ] || return 0
-    [ -f "$file" ] && [ -r "$file" ] && [ "$(tail -n 1 "$file" 2>/dev/null)" = "}" ] && grep -q '^  "status": "ended",$' "$file" 2>/dev/null
-}
 if nothing_active; then
     [ "$MODE" = "guard" ] && touches_state || exit 0
 fi

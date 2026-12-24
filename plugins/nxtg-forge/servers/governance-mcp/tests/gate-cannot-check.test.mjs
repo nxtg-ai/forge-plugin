@@ -38,11 +38,11 @@ function fakeNode(body) {
 function hooks(root, { plugin = PLUGIN, PATH = process.env.PATH, ...more } = {}) {
   const env = { PATH, HOME: tmp, FORGE_TASK_STATE_DIR: state, ...more };
   const hook = (mode, input) => spawnSync('bash', [join(plugin, 'hooks', 'scripts', 'task-enforce.sh'), mode], { cwd: root, input: JSON.stringify({ cwd: root, ...input }), encoding: 'utf8', env, timeout: 60000 });
-  const cli = (...a) => spawnSync(process.execPath, [join(plugin, 'scripts', 'forge-task.mjs'), 'cli', ...a], { cwd: root, encoding: 'utf8', env });
+  const cli = (...a) => { const at = typeof a.at(-1) === 'object' ? a.pop().cwd : root; return spawnSync(process.execPath, [join(plugin, 'scripts', 'forge-task.mjs'), 'cli', ...a], { cwd: at, encoding: 'utf8', env }); };
   return {
     cli, auto: () => hook('auto', { prompt: 'go' }),
     begin: (...a) => expect(cli('begin', '--test-cmd', 'false', ...a)).toMatchObject({ status: 0 }),
-    guard: (file) => hook('guard', { tool_name: 'Edit', tool_input: { file_path: join(root, file) } }),
+    guard: (file, { cwd = root, root: base = root } = {}) => hook('guard', { cwd, tool_name: 'Edit', tool_input: { file_path: join(base, file) } }),
     gate: (extra = {}) => {
       const r = hook('gate', { hook_event_name: 'Stop', stop_hook_active: false, ...extra });
       expect(r.status, r.stderr).toBe(0); // any other exit but 2 lets Claude stop
@@ -165,6 +165,100 @@ describe('a node that dies', () => {
     hooks(project('one')).begin();
     const other = hooks(project('two'), { PATH: fakeNode('exit 1') });
     expect(other.guard(`../state/x.json`).status).toBe(2);
+  });
+});
+
+describe('a task holds for its project wherever Claude is', () => {
+  const git = (cwd, ...a) => expect(spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'protocol.file.allow=always', ...a], { cwd, encoding: 'utf8' }), a.join(' ')).toMatchObject({ status: 0 });
+  // [where Claude is, how it comes there, without git]
+  const PLACES = [
+    ['a subfolder', (r) => join(r, 'tests')],
+    ['a subfolder of a project without git', (r) => join(r, 'tests'), true],
+    ['a repository inside the project', (r) => { mkdirSync(join(r, 'sub')); git(join(r, 'sub'), 'init', '-q'); return join(r, 'sub'); }],
+    ['a submodule', (r) => { git(r, 'submodule', '--quiet', 'add', project('lib'), 'lib'); return join(r, 'lib'); }],
+    ['a git worktree beside it', (r) => { git(r, 'worktree', 'add', '-q', join(tmp, 'wt')); return join(tmp, 'wt'); }],
+    ['a folder that is gone', (r) => join(r, 'gone', 'deeper')],
+  ];
+  it.each(PLACES)('%s: the gate blocks, the guard keeps the test file, abort finds the task', (_, go, noGit) => {
+    const root = project();
+    if (noGit) rmSync(join(root, '.git'), { recursive: true });
+    const h = hooks(root); h.begin();
+    const place = go(root);
+    expect(h.gate({ cwd: place })).toMatchObject({ blocked: true, text: expect.stringContaining(root) });
+    expect(h.guard('tests/a.test.js', { cwd: place })).toMatchObject({ status: 2, stderr: expect.stringContaining('it is a test file') });
+    expect(h.guard('a.js', { cwd: place }).status).toBe(0);
+    const dead = hooks(root, { PATH: fakeNode('exit 1') });
+    expect(dead.gate({ cwd: place }).blocked).toBe(true);
+    if (existsSync(place)) expect(h.cli('abort', { cwd: place })).toMatchObject({ status: 0, stdout: expect.stringContaining(root) });
+  });
+
+  it('a folder outside the project, in a session that started in it', () => {
+    const root = project(), other = project('other'); hooks(root).begin();
+    for (const PATH of [process.env.PATH, fakeNode('exit 1')]) {
+      expect(hooks(root, { CLAUDE_PROJECT_DIR: root, PATH }).gate({ cwd: other }).blocked).toBe(true);
+      expect(hooks(other, { CLAUDE_PROJECT_DIR: other, PATH }).gate()).toEqual({ blocked: false, text: '' });
+    }
+    expect(hooks(other, { CLAUDE_PROJECT_DIR: other }).guard('tests/a.test.js', { root }).status).toBe(2); // the guard goes by the file
+  });
+
+  it('a project beside it, also one whose name only begins the same, stays free', () => {
+    hooks(project('app')).begin();
+    for (const name of ['app2', 'ap']) for (const PATH of [process.env.PATH, fakeNode('exit 1')]) {
+      const h = hooks(existsSync(join(tmp, name)) ? join(tmp, name) : project(name), { PATH });
+      expect(h.gate()).toEqual({ blocked: false, text: '' });
+      expect(h.guard('tests/a.test.js').status).toBe(0);
+    }
+  });
+
+  it('a repository inside it with a task of its own: both hold', () => {
+    const outer = project(), inner = join(outer, 'inner');
+    write(inner, 'tests/b.test.js', 'x'); git(inner, 'init', '-q'); git(inner, 'add', '-A'); git(inner, 'commit', '-qm', 'x');
+    const h = hooks(inner);
+    expect(hooks(outer).cli('begin', '--test-cmd', 'ls | grep -q ^ok$').status).toBe(0);
+    expect(h.cli('begin', '--test-cmd', 'ls | grep -q ^ok$').status).toBe(0);
+    const both = h.gate();
+    expect(both.blocked).toBe(true);
+    expect(both.text.match(/FORGE TASK GATE/g)).toHaveLength(2);
+    expect(h.guard('tests/b.test.js').status).toBe(2);
+    expect(h.guard('../tests/a.test.js').status).toBe(2);
+    write(inner, 'ok', ''); // the inner task passes and ends, the outer one still holds
+    expect(h.gate()).toMatchObject({ blocked: true, text: expect.stringContaining(`Its project: ${outer}\n`) });
+    expect(hooks(outer).cli('status').stdout).toContain('active');
+    write(outer, 'ok', '');
+    expect(h.gate()).toMatchObject({ blocked: false, text: expect.stringContaining('Task ended: passed') });
+  });
+
+  it('auto begins no second task in a subfolder without git', () => {
+    const root = project(); rmSync(join(root, '.git'), { recursive: true });
+    write(root, 'tests/Makefile', 'test:\n\tfalse\n'); hooks(root).begin();
+    expect(hooks(join(root, 'tests'), { FORGE_ENFORCE: 'implement' }).auto().stdout).toBe('');
+    expect(readdirSync(state).filter((f) => f.endsWith('.json'))).toHaveLength(1);
+  });
+
+  it.each([['trailing space '], ['trailing newline\n'], ['quote" $(touch hit) back\\slash'], ['ünï']])('a folder with the name %j', (name) => {
+    const h = hooks(project(name)); h.begin();
+    expect(h.gate().blocked).toBe(true);
+    expect(h.guard('tests/a.test.js').status).toBe(2);
+    expect(hooks(project(name === 'ünï' ? 'x' : 'ünï')).gate()).toEqual({ blocked: false, text: '' });
+  });
+
+  // On Windows a path in the shell looks different from the one in node, so the shell must not decide by a path.
+  it('the shell passes over a call only when every state is whole and ended; else it asks the engine', () => {
+    const root = project(); hooks(root).begin(); hooks(root).cli('abort');
+    const asked = join(tmp, 'asked'), h = hooks(project('b'), { PATH: fakeNode(`touch ${asked}; exec ${process.execPath} "$@"`) });
+    h.gate(); h.guard('a.js');
+    expect(existsSync(asked)).toBe(false);
+    const f = stateFile(), text = readFileSync(f, 'utf8'), st = JSON.parse(text);
+    for (const change of [JSON.stringify({ ...st, status: 'active' }, null, 2), text.slice(0, -2), text.trimEnd().slice(0, -1), '']) {
+      writeFileSync(f, change); rmSync(asked, { force: true }); h.gate();
+      expect(existsSync(asked), change.slice(-40)).toBe(true);
+    }
+  });
+
+  it('with a node that cannot answer, a root in the way of Windows is never taken for another project', () => {
+    hooks(project()).begin();
+    writeFileSync(stateFile(), readFileSync(stateFile(), 'utf8').replace(/"root": ".*"/, '"root": "C:\\\\Users\\\\me\\\\p"'));
+    expect(hooks(project('b'), { PATH: fakeNode('exit 1') }).gate().blocked).toBe(true);
   });
 });
 

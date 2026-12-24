@@ -45,7 +45,7 @@ The user can also explicitly end the task without a check using `abort`.
 |----------------|---------|
 | `--mode implement\|tests` | Select implementation or test-writing mode. |
 | `--test-cmd "<command>"` | Specify the project's test command instead of relying on detection. |
-| `--max-blocks N` | Configure the blocked-stop limit (default 5). |
+| `--max-blocks N` | Configure the blocked-stop limit (default 5). Claude Code itself ends a turn after eight blocked stops in a row without a tool call, so more than 8 holds Claude no longer within one turn. |
 | `--timeout S` | Set the test-command timeout in seconds. |
 
 The command runs the task engine as part of the slash-command invocation. While a task is active, only the user begins, relaxes, or ends it; the agent should report the command's output rather than invoke the engine itself.

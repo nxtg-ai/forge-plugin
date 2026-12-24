@@ -18,10 +18,10 @@
 // the task (read from the base commit).
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, parse, relative, resolve, sep } from 'node:path';
 import { MAX_BYTES, readProjectFile } from '../servers/governance-mcp/project-files.mjs';
 import { GIT_ARGS, toolEnv } from '../servers/governance-mcp/project-git.mjs';
 
@@ -39,9 +39,9 @@ const CONFIG_REL = '.claude/forge-enforce.json';
 const WALK_SKIP = new Set(['.git', 'node_modules', '.venv', 'venv', '__pycache__', 'dist', 'build', 'target', '.claude', '.forge']);
 const MODES = new Set(['implement', 'tests']);
 // Claude Code ends the Stop hook after HOOK_SEC (hooks.json), and then it allows the stop. So the gate is done before:
-// comparing files may take until COMPARE_SEC, and the test command gets at most what is left.
+// comparing files may take COMPARE_SHARE of the time, and the test command gets at most what is left.
 export const HOOK_SEC = 600;
-const COMPARE_SEC = 240;
+const COMPARE_SHARE = 0.4;
 const FILE_MAX = 2 ** 31;   // a test file
 const STATE_MAX = 2 ** 28;  // our own state: it lists every file of the project
 const BEGIN_SEC = 45;       // begun by a hook, which has 60 s
@@ -74,7 +74,7 @@ export function physicalPath(p) {
 }
 export function projectRoot(cwd) {
   const r = spawnSync('git', [...GIT_ARGS, '-C', cwd, 'rev-parse', '--show-toplevel'], { env: toolEnv(), encoding: 'utf8' });
-  const root = r.status === 0 ? r.stdout.trim() : cwd;
+  const root = r.status === 0 ? r.stdout.replace(/\r?\n$/, '') : cwd;
   try { return realpathSync(root); } catch { return resolve(root); }
 }
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -108,6 +108,29 @@ function saveState(st) {
   renameSync(`${p}.tmp`, p);
 }
 const isActive = (st) => st && st.status === 'active';
+
+// The tasks that hold at these places: the one of each folder above them, the outermost first. A task is for its whole
+// project, so it holds in a folder below it and in a repository inside it. A place that is gone counts by its path.
+// Only the state files of those folders are opened, never the one of another project.
+function holding(places) {
+  try { accessSync(stateDir(), constants.R_OK | constants.X_OK); } catch (e) {
+    return ['ENOENT', 'ENOTDIR'].includes(e.code) ? [] : [{ damaged: why(e), path: stateDir() }];
+  }
+  const dirs = new Set();
+  for (const place of places) if (place) for (let d = physicalPath(place); ; d = dirname(d)) { dirs.add(d); if (dirname(d) === d) break; }
+  return [...dirs].sort((a, b) => a.length - b.length).map(loadState).filter((st) => st && (st.damaged || isActive(st)));
+}
+// Where this session is: the folder that Claude is in now, its repository, and the folder where the session started,
+// which stays the same when Claude runs cd. Without the last one, a git worktree counts for the repository it came from.
+function sessionPlaces(cwd) {
+  const places = [cwd, projectRoot(cwd), process.env.CLAUDE_PROJECT_DIR];
+  if (!process.env.CLAUDE_PROJECT_DIR) {
+    const r = spawnSync('git', [...GIT_ARGS, '-C', cwd, 'rev-parse', '--git-common-dir'], { env: toolEnv(), encoding: 'utf8', timeout: 10000 });
+    if (r.status === 0) places.push(dirname(resolve(cwd, r.stdout.replace(/\r?\n$/, ''))));
+  }
+  return places;
+}
+const taskHere = (cwd) => holding(sessionPlaces(cwd)).pop() ?? loadState(projectRoot(cwd));
 
 // ── globs ────────────────────────────────────────────────────────────────────
 // gitignore-like: a pattern with no "/" matches the basename at any depth; "**" spans directories.
@@ -364,29 +387,28 @@ export function begin(cwd, opts = {}) {
 }
 
 function setMode(cwd, mode) {
-  const root = projectRoot(cwd);
-  const st = loadState(root);
+  const st = taskHere(cwd);
   if (st?.damaged) return { ok: false, code: 16, msg: `Nothing changed: ${damagedText(st)}.` };
   if (!isActive(st)) return { ok: false, code: 14, msg: 'No active Forge task.' };
   if (!MODES.has(mode)) return { ok: false, code: 2, msg: `Unknown mode "${mode}".` };
   st.mode = mode;
   // Back to implement: the tests written in tests mode become the new baseline.
-  if (mode === 'implement') { st.manifest = testManifest(root, st.globs); st.commandSources = commandSources(root, st.testCommand); }
+  if (mode === 'implement') { st.manifest = testManifest(st.root, st.globs); st.commandSources = commandSources(st.root, st.testCommand); }
   st.history.push({ at: new Date().toISOString(), event: `mode ${mode}` });
   saveState(st);
   return { ok: true, code: 0, msg: `Forge task mode is now ${mode}.` };
 }
 
 function abort(cwd) {
-  const root = projectRoot(cwd);
-  const st = loadState(root);
+  const st = taskHere(cwd);
   if (!st || (!st.damaged && !isActive(st))) return { ok: false, code: 14, msg: 'No active Forge task.' };
   if (!st.damaged) {
     st.status = 'ended'; st.verdict = 'aborted'; st.endedAt = new Date().toISOString();
-    try { saveState(st); return { ok: true, code: 0, msg: 'Forge task aborted by the user; no check was made.' }; } catch { /* then without a record */ }
+    try { saveState(st); return { ok: true, code: 0, msg: `Forge task aborted by the user; no check was made. It was the task of ${st.root}.` }; } catch { /* then without a record */ }
   }
   // The state cannot be read or written: the user's word still ends the task.
-  const p = statePath(root);
+  const p = st.path ?? statePath(st.root);
+  if (p === stateDir()) return { ok: false, code: 16, msg: `The folder of the Forge task states cannot be opened (${st.damaged}): ${p}. Give yourself access to it, then run this again.` };
   try { rmSync(p, { recursive: true, force: true }); } catch (e) {
     return { ok: false, code: 16, msg: `The Forge task is NOT ended: its state cannot be changed (${why(e)}). Remove this file yourself: ${p}` };
   }
@@ -397,9 +419,6 @@ function abort(cwd) {
 // Returns null to allow, or a refusal message.
 export function guard(input) {
   const cwd = input.cwd || process.cwd();
-  const root = projectRoot(cwd);
-  const st = loadState(root);
-  const active = isActive(st) || !!st?.damaged;
   const tool = input.tool_name || '';
   const ti = input.tool_input || {};
   const sd = stateDir();
@@ -407,6 +426,7 @@ export function guard(input) {
   // project's forge-enforce.json is given there. Without a task, naming the script (reading or editing it) is fine.
 
   if (tool === 'Bash') {
+    const active = holding(sessionPlaces(cwd)).length > 0;
     const cmd = String(ti.command || '').replace(/\\\r?\n/g, ''); // the shell joins such lines
     if (cmd.includes(sd) || cmd.includes(physicalPath(sd)) || /nxtg-forge\/tasks/.test(cmd)) return `FORGE TASK GUARD: refused a Bash command that touches the Forge task state (${sd}). Only the user changes it (/nxtg-forge:task).`;
     if (!active) {
@@ -424,11 +444,17 @@ export function guard(input) {
   const abs = physicalPath(resolve(cwd, fp));
   const sdp = physicalPath(sd);
   if (abs === sdp || abs.startsWith(sdp + sep)) return `FORGE TASK GUARD: refused ${tool} on ${abs}: that is Forge task state. Only the user changes it (/nxtg-forge:task).`;
-  if (!active) return null;
-  if (!(abs.startsWith(root + sep))) return null;
+  // The tasks of the file that is edited, wherever Claude is now.
+  for (const st of holding([abs])) {
+    const msg = guardFile(st, tool, abs);
+    if (msg) return msg;
+  }
+  return null;
+}
+function guardFile(st, tool, abs) {
   if (st.damaged) return `FORGE TASK GUARD: refused ${tool} on ${abs}: ${damagedText(st)}.`;
-  if (st.mode === 'tests') return null;
-  const rel = relative(root, abs).split(sep).join('/');
+  if (st.mode === 'tests' || !abs.startsWith(st.root + sep)) return null;
+  const rel = relative(st.root, abs).split(sep).join('/');
   const g = matchGlob(rel, st.globs);
   if (!g) return null;
   const existed = Object.prototype.hasOwnProperty.call(st.manifest, rel);
@@ -586,8 +612,8 @@ export function violations(st) {
   for (const k of Object.keys(cs)) if (!(k in st.commandSources)) v.push(`${k}: added (it decides what the test command runs)`);
   return v;
 }
-export function runTests(st) {
-  const left = Math.max(1, Math.floor(HOOK_SEC - 20 - process.uptime()));
+export function runTests(st, to = HOOK_SEC) {
+  const left = Math.max(1, Math.floor(to - 20 - process.uptime()));
   const asked = st.testTimeoutSec ?? 300; // 0: no limit of its own
   const limit = asked > 0 ? Math.min(asked, left) : left;
   const r = spawnSync('bash', ['-c', st.testCommand], {
@@ -614,12 +640,18 @@ function unchecked(input, reason) {
     : { decision: 'block', reason: `FORGE TASK GATE: not checked: ${reason}. Tell the user this. The work is not done.` };
 }
 
-// Returns { decision: 'allow'|'block', reason, verdict }.
+// Returns { decision: 'allow'|'block', reason, verdict }. Every task that holds here is asked, each in its share of the
+// time that the hook has; one block is enough.
 export function gate(input) {
-  const root = projectRoot(input.cwd || process.cwd());
-  const st = loadState(root);
-  if (st?.damaged) return unchecked(input, damagedText(st));
-  if (!isActive(st)) return { decision: 'allow' };
+  const tasks = holding(sessionPlaces(input.cwd || process.cwd()));
+  const share = HOOK_SEC / tasks.length;
+  const said = tasks.map((st, i) => (st.damaged ? unchecked(input, damagedText(st)) : gateOne(input, st, share * i, share * (i + 1))));
+  const blocks = said.filter((x) => x.decision === 'block');
+  const reasons = (blocks.length ? blocks : said).map((x) => x.reason).filter(Boolean);
+  return { decision: blocks.length ? 'block' : 'allow', verdict: said.at(-1)?.verdict, ...(reasons.length ? { reason: reasons.join('\n\n') } : {}) };
+}
+function gateOne(input, st, from, to) {
+  const root = st.root;
   if (input.transcript_path) st.transcriptPath = input.transcript_path;
   const finish = (verdict, reason) => {
     st.status = 'ended'; st.verdict = verdict; st.endedAt = new Date().toISOString();
@@ -633,12 +665,12 @@ export function gate(input) {
     return finish('aborted', `Forge task gate: your yes to ${CONFIG_REL} no longer stands, so \`${oneLine(st.testCommand)}\` was not run. Task ended without a check.`);
   }
   let v;
-  try { v = within(COMPARE_SEC, () => violations(st)); } catch (e) { v = [`the test files could not be compared with the start of the task: ${why(e)}`]; }
-  const t = v.length ? null : runTests(st);
+  try { v = within(from + (to - from) * COMPARE_SHARE, () => violations(st)); } catch (e) { v = [`the test files could not be compared with the start of the task: ${why(e)}`]; }
+  const t = v.length ? null : runTests(st, to);
   if (t?.pass) return finish('passed', `Forge task gate: \`${st.testCommand}\` passed with the baseline tests unchanged. Task ended: passed.`);
   let rep = null;
   if (!v.length) {
-    try { rep = within(HOOK_SEC - 10, () => validateReport(st, input.transcript_path)); } catch (e) { rep = { valid: false, errors: [`it could not be checked: ${why(e)}`], count: 0 }; }
+    try { rep = within(to - 10, () => validateReport(st, input.transcript_path)); } catch (e) { rep = { valid: false, errors: [`it could not be checked: ${why(e)}`], count: 0 }; }
   }
   if (rep?.valid) return finish('conflict', `Forge task gate: tests do not pass, and a conflict report with ${rep.count} conflict(s) checks out against the files. Task ended: conflict reported. A person must decide.`);
 
@@ -650,7 +682,7 @@ export function gate(input) {
   try { saveState(st); } catch (e) {
     return unchecked(input, `the tests do not pass or were changed, and the blocked stops cannot be counted, because the state of the task cannot be written (${why(e)}): ${statePath(root)}`);
   }
-  const parts = [`FORGE TASK GATE (block ${st.blocks} of ${st.maxBlocks}): this task is not done.`];
+  const parts = [`FORGE TASK GATE (block ${st.blocks} of ${st.maxBlocks}): this task is not done. Its project: ${oneLine(root)}`];
   if (v.length) {
     parts.push('Test files, the test command, or the modules it runs changed since the task began. Restore or remove them; the gate does not run the tests until you do:');
     parts.push(...v.map((x) => `  - ${x}`));
@@ -678,11 +710,12 @@ function parseFlags(args) {
   return o;
 }
 function statusText(cwd) {
-  const st = loadState(projectRoot(cwd));
+  const st = taskHere(cwd);
   if (st?.damaged) return `Forge task: unknown: ${damagedText(st)}.`;
   if (!st) return 'No Forge task has run in this project.';
   return [
     `Forge task: ${st.status}${st.verdict ? ` (${st.verdict})` : ''}, mode ${st.mode}, since ${st.startedAt}`,
+    `project: ${st.root}`,
     `test command: ${st.testCommand}  timeout ${st.testTimeoutSec}s  blocks ${st.blocks}/${st.maxBlocks}`,
     `baseline test files: ${Object.keys(st.manifest).length}${st.baseCommit ? `  base commit ${st.baseCommit.slice(0, 12)}` : ''}`,
   ].join('\n');
@@ -713,6 +746,8 @@ function main(argv) {
     }
     const want = process.env.FORGE_ENFORCE || req?.autoBegin;
     if (!want || want === '0' || want === 'off' || isActive(loadState(root))) return 0;
+    // A folder without a repository of its own belongs to the task above it.
+    if (!existsSync(join(root, '.git')) && holding([root]).some(isActive)) return 0;
     if (req && !isAllowed(root, req.key)) {
       const text = req.command
         ? `This project has a ${CONFIG_REL} that asks Forge to run a command each time Claude stops: ${oneLine(req.command)} . Forge did not begin a task. To allow exactly this, run /nxtg-forge:task allow`
@@ -745,6 +780,7 @@ function main(argv) {
 const self = (() => { try { return realpathSync(process.argv[1] || ''); } catch { return ''; } })();
 if (self && self === realpathSync(fileURLToPath(import.meta.url))) {
   const argv = process.argv.slice(2);
+  try { process.cwd(); } catch { process.chdir(parse(process.execPath).root); } // the folder is gone; the hook input names it
   try { process.exitCode = main(argv); } catch (e) {
     // Exit 1 of a hook allows. So the guard says 2, and task-enforce.sh turns every other exit into a refusal or a block.
     const msg = `the check stopped with an error (${why(e)})`;

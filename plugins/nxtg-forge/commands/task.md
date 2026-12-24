@@ -18,7 +18,8 @@ Report that output to the user in one or two lines. Do not run `forge-task.mjs` 
 While a task is active in this project:
 
 - **Write guard (PreToolUse).** Edits to a test file that existed when the task began, and to test-runner config (`conftest.py`, `pytest.ini`, `jest.config.*`, and similar), are refused, with the file and the reason. New test files are allowed. In `tests` mode nothing is refused.
-- **Stop gate (Stop).** Stopping is blocked until the test command recorded at `begin` passes, with the baseline tests and the test command unchanged. Alternatively, it ends when `.claude/forge-conflict-report.json` shows that a test contradicts the spec, and every cited line checks out against the files. After the configured number of blocked stops (default 5), the task ends as **unearned**, which means not done.
+- **Stop gate (Stop).** Stopping is blocked until the test command recorded at `begin` passes, with the baseline tests and the test command unchanged. Alternatively, it ends when `.claude/forge-conflict-report.json` shows that a test contradicts the spec, and every cited line checks out against the files. After the configured number of blocked stops (default 5), the task ends as **unearned**, which means not done. Claude Code itself ends a turn after eight blocked stops in a row without a tool call, so more than 8 holds Claude no longer within one turn.
+- **Where it holds.** For the whole project, wherever Claude is: a subfolder, a repository inside it, a git worktree of it, or a folder that is gone.
 - **What it does not check:** that the tests cover the new behaviour. It checks only that the project's own tests pass without being weakened.
 
 ## Subcommands
