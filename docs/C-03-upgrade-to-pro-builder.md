@@ -26,7 +26,7 @@ Or via Homebrew:
 brew install nxtg-ai/tap/forge
 ```
 
-**Use forge 1.8.7 or later.** With an earlier version, a project that someone else made can lead forge to read or overwrite a file outside that project ([GHSA-pgjh-24vm-gv4p](https://github.com/nxtg-ai/forge-orchestrator/security/advisories/GHSA-pgjh-24vm-gv4p)). If `forge --version` prints an older one, get the newest from the [releases page](https://github.com/nxtg-ai/forge-orchestrator/releases/latest).
+**Use forge 1.8.8 or later.** With an earlier version, a project that someone else made can make a program that forge starts run code from that project ([v1.8.8 release notes](https://github.com/nxtg-ai/forge-orchestrator/releases/tag/v1.8.8)). If `forge --version` prints an older one, run `brew update && brew upgrade forge` or get the newest from the [releases page](https://github.com/nxtg-ai/forge-orchestrator/releases/latest), then restart Claude Code.
 
 ## Quick Demo
 
