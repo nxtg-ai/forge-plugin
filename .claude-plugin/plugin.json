@@ -1,6 +1,6 @@
 {
   "name": "nxtg-forge",
-  "version": "3.14.15",
+  "version": "3.14.16",
   "description": "AI-powered development governance \u2014 automated quality gates, agent orchestration, and project health monitoring for Claude Code (alpha)",
   "author": {
     "name": "NXTG AI",

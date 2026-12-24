@@ -3,7 +3,7 @@
 # NXTG-Forge enforced task: hook entry for scripts/forge-task.mjs (DIRECTIVE-NXTG-20261013-16 A).
 #   task-enforce.sh guard   PreToolUse  (Write|Edit|MultiEdit|NotebookEdit|Bash)  exit 2 = refused
 #   task-enforce.sh gate    Stop        prints {"decision":"block",...} while the task is not done
-#   task-enforce.sh auto    UserPromptSubmit  begins a task when FORGE_ENFORCE or .claude/forge-enforce.json asks
+#   task-enforce.sh auto    UserPromptSubmit  begins a task when FORGE_ENFORCE asks, or an allowed .claude/forge-enforce.json
 #
 # A strict no-op, without starting node, unless a Forge task is active (or, for auto, requested).
 # With a task active and no node, the guard refuses and the gate blocks: it never allows because it

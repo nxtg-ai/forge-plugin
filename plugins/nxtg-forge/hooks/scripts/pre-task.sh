@@ -36,7 +36,7 @@ fi
 # 3. Update last session info
 if [ -n "$TASK_ID" ] && has_command jq && [ -f "$PROJECT_STATE_FILE" ]; then
     CURRENT_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-    jq --arg id "$TASK_ID" \
+    UPDATED="$(jq --arg id "$TASK_ID" \
        --arg time "$CURRENT_TIME" \
        --arg task "${TASK_DESCRIPTION:-Unknown task}" \
        --arg agent "${AGENT_TYPE:-general}" \
@@ -46,9 +46,10 @@ if [ -n "$TASK_ID" ] && has_command jq && [ -f "$PROJECT_STATE_FILE" ]; then
         .last_session.agent = $agent |
         .last_session.status = "in_progress" |
         .project.last_updated = $time' \
-       "$PROJECT_STATE_FILE" > "$PROJECT_STATE_FILE.tmp" && mv "$PROJECT_STATE_FILE.tmp" "$PROJECT_STATE_FILE"
-
-    log_success "Updated project.json with task info"
+       "$PROJECT_STATE_FILE" 2>/dev/null)" || UPDATED=""
+    if [ -n "$UPDATED" ] && printf '%s\n' "$UPDATED" | write_state_file "$PROJECT_STATE_FILE"; then
+        log_success "Updated project.json with task info"
+    fi
 fi
 
 # 4. Check for uncommitted changes — advisory fires only on meaningful staleness
@@ -108,6 +109,9 @@ if [ "$SESSION_ID" = "unknown" ] || [ "$MARK_OK" = 0 ] || [ ! -e "$NOTICE_MARK" 
         echo -e "${BLUE}[Info]${NC} Optional orchestrator (L2) not installed: curl -fsSL https://forge.nxtg.ai/install.sh | sh, then start a new Claude Code session."
     elif [ -f "$FIND_FORGE" ] && ! forge_companion_installed; then
         echo -e "${BLUE}[Info]${NC} Optional orchestrator (L2) tools are off: forge is installed, but its Claude Code plugin is not. Run: claude plugin install nxtg-forge-orchestrator@nxtg-forge, then start a new Claude Code session."
+    fi
+    if is_git_repo && ! project_git_ok; then
+        log_warning "Forge does not run git status here: this project's git settings start a program ($(printf '%s' "$_FORGE_GIT_PROGRAM" | tr -cd '[:alnum:]._ -' | cut -c1-80)). If you set it up yourself, put it in your global git config."
     fi
     if ! has_command semgrep-mcp && ! has_command uvx; then
         log_info "Optional Semgrep MCP tools are off: install uv (https://docs.astral.sh/uv/) or pip install semgrep-mcp."

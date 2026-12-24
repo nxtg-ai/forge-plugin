@@ -17,8 +17,8 @@ source "$SCRIPT_DIR/lib.sh"
 require_git
 
 # Check if test files were modified in this session
-MODIFIED_TEST_FILES=$(git diff --name-only 2>/dev/null | grep -c '\.test\.' || true)
-MODIFIED_SERVER_FILES=$(git diff --name-only 2>/dev/null | grep -c 'api-server\|server/' || true)
+MODIFIED_TEST_FILES=$(changed_files | grep -c '\.test\.' || true)
+MODIFIED_SERVER_FILES=$(changed_files | grep -c 'api-server\|server/' || true)
 
 if [ "$MODIFIED_TEST_FILES" -gt 3 ] || [ "$MODIFIED_SERVER_FILES" -gt 0 ]; then
   echo ""

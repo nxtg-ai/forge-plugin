@@ -30,16 +30,13 @@ if [ -n "$TASK_ID" ] && has_command jq && [ -f "$PROJECT_STATE_FILE" ]; then
     CURRENT_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
     STATUS="${TASK_STATUS:-completed}"
 
-    if jq --arg status "$STATUS" \
+    UPDATED="$(jq --arg status "$STATUS" \
        --arg time "$CURRENT_TIME" \
        '.last_session.status = $status |
         .last_session.completed = $time |
         .project.last_updated = $time' \
-       "$PROJECT_STATE_FILE" > "$PROJECT_STATE_FILE.tmp" 2>/dev/null && [ -s "$PROJECT_STATE_FILE.tmp" ]; then
-        mv "$PROJECT_STATE_FILE.tmp" "$PROJECT_STATE_FILE"
-    else
-        rm -f "$PROJECT_STATE_FILE.tmp"
-    fi
+       "$PROJECT_STATE_FILE" 2>/dev/null)" || UPDATED=""
+    [ -z "$UPDATED" ] || printf '%s\n' "$UPDATED" | write_state_file "$PROJECT_STATE_FILE" || true
 
     if [ "$STATUS" = "success" ]; then
         log_success "Task completed successfully"
@@ -50,25 +47,12 @@ if [ -n "$TASK_ID" ] && has_command jq && [ -f "$PROJECT_STATE_FILE" ]; then
     fi
 fi
 
-# 2. Run quality checks only if test files were modified in this session
-MODIFIED_TEST_FILES=$(git diff --name-only 2>/dev/null | grep -cE '\.(test|spec)\.' || true)
+# 2. Test files changed: a reminder, and nothing is run. The tests, their config and the runner in node_modules are
+# the project's code, and a fresh clone can already list a test file as changed. Claude runs the tests the normal
+# way, where Claude Code asks first.
+MODIFIED_TEST_FILES=$(changed_files | grep -cE '\.(test|spec)\.' || true)
 if [ "$MODIFIED_TEST_FILES" -gt 0 ] 2>/dev/null; then
-    log_info "Test files modified — running quick validation..."
-    if [ -f "$PROJECT_ROOT/package.json" ]; then
-        if timeout 10 npx vitest run --reporter=dot 2>/dev/null; then
-            log_success "Quick validation passed"
-        else
-            log_warning "Some tests may need attention"
-        fi
-    elif [ -f "$PROJECT_ROOT/pyproject.toml" ] || [ -d "$PROJECT_ROOT/tests" ]; then
-        if has_command python; then
-            if timeout 10 python -m pytest tests/ --tb=no -q --maxfail=1 2>/dev/null; then
-                log_success "Quick validation passed"
-            else
-                log_warning "Some tests may need attention"
-            fi
-        fi
-    fi
+    log_info "Test files changed. Run the tests before you finish (/nxtg-forge:test)."
 fi
 
 # 3. Check code quality (if modified Python files)
@@ -87,7 +71,7 @@ fi
 # 4. Sync governance progress and log changes
 if [ -f "$GOVERNANCE_STATE_FILE" ]; then
     log_info "Syncing governance state..."
-    check_and_log_governance_progress
+    check_and_log_governance_progress || true
 fi
 
 # 5. Update quality metrics in project.json
@@ -96,13 +80,8 @@ if [ -f "$PROJECT_STATE_FILE" ]; then
     TEST_COUNT=$(find "$PROJECT_ROOT" -name "*.test.ts" -o -name "*.test.js" -o -name "*.spec.ts" -o -name "*.spec.js" -o -name "test_*.py" -type f 2>/dev/null | wc -l)
 
     if has_command jq && [ "$TEST_COUNT" -gt 0 ]; then
-        if jq --argjson count "$TEST_COUNT" \
-           '.quality.tests.unit.total = $count' \
-           "$PROJECT_STATE_FILE" > "$PROJECT_STATE_FILE.tmp" 2>/dev/null && [ -s "$PROJECT_STATE_FILE.tmp" ]; then
-            mv "$PROJECT_STATE_FILE.tmp" "$PROJECT_STATE_FILE"
-        else
-            rm -f "$PROJECT_STATE_FILE.tmp"
-        fi
+        UPDATED="$(jq --argjson count "$TEST_COUNT" '.quality.tests.unit.total = $count' "$PROJECT_STATE_FILE" 2>/dev/null)" || UPDATED=""
+        [ -z "$UPDATED" ] || printf '%s\n' "$UPDATED" | write_state_file "$PROJECT_STATE_FILE" || true
     fi
 fi
 
@@ -138,7 +117,7 @@ DOC_MAPPING_FILE="$CLAUDE_DIR/config/doc-mapping.json"
 
 if [ -f "$DOC_MAPPING_FILE" ] && has_command jq; then
     # Get changed files (staged + unstaged)
-    CHANGED_FILES=$(git diff --name-only HEAD 2>/dev/null || git diff --name-only 2>/dev/null || echo "")
+    CHANGED_FILES=$(changed_files HEAD || changed_files || echo "")
 
     if [ -n "$CHANGED_FILES" ]; then
         DOC_UPDATES_NEEDED=()

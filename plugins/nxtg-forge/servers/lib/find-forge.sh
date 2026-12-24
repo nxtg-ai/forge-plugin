@@ -23,7 +23,9 @@ is_nxtg_forge() {
     mkdir -m 700 "$dir" 2>/dev/null || return 1
     out="$dir/out"
   fi
-  "$1" --version >"$out" 2>/dev/null </dev/null &
+  # From "/", not from the project the session is in: forge up to 1.8.7 loads the .env of the folder it starts in.
+  case "$1" in /*) ;; *) set -- "$PWD/$1" ;; esac
+  (cd / && exec "$1" --version) >"$out" 2>/dev/null </dev/null &
   pid=$!
   start=$SECONDS
   for ((i = 0; i < ${FORGE_PROBE_TICKS:-40}; i++)); do

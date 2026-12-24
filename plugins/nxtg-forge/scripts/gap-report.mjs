@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GIT_ARGS, toolEnv } from '../servers/governance-mcp/project-git.mjs';
 
 export const BEGIN = '<!-- forge-required: gap-analysis v1 -->';
 export const END = '<!-- /forge-required -->';
@@ -32,7 +33,7 @@ const stem = (p) => basename(p).replace(/\.[^.]+$/, '').replace(/\.(test|spec)$/
 // Every file the project tracks (git), or a bounded walk when it is not a git repo.
 export function listFiles(root) {
   try {
-    const out = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024, timeout: 15000 });
+    const out = execFileSync('git', [...GIT_ARGS, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, env: toolEnv(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024, timeout: 15000 });
     return out.split('\0').filter((p) => p && !p.split('/').some((s) => EXCLUDED.has(s))).slice(0, MAX_FILES);
   } catch { /* not a git repo */ }
   const files = [];

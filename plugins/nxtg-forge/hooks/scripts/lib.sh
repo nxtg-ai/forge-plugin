@@ -11,6 +11,50 @@ else
     HOOKS_DIR="$(cd "$(dirname "$0")" && pwd)"
 fi
 
+# How the hooks run git. The project may come from someone else, and git starts programs that the config of the
+# repository it runs in names. A clone cannot bring that config; an archive, a copied folder or a bare repository
+# inside a clone can. So: no file monitor, no hooks, no signature check, no bare repository that git found by itself,
+# no write to the index (which would fire a hook), no fetch of missing objects. The filters, which git runs on changed
+# files, cannot be switched off without naming each one: see git_status_program.
+# The Node twin is servers/governance-mcp/project-git.mjs.
+git() {
+    GIT_ALLOW_PROTOCOL=none GIT_NO_LAZY_FETCH=1 GIT_TERMINAL_PROMPT=0 command git --no-optional-locks \
+        -c core.fsmonitor=false -c core.hooksPath=/dev/null -c log.showSignature=false -c safe.bareRepository=explicit "$@"
+}
+
+# Prints the setting of the project's own git config that would make `git status` or `git diff` start a program, and
+# returns 0; returns 1 when there is none. A filter that the user's global or system config names the same way is the
+# user's, and so is git-lfs as its own installer writes it. Reading the config starts nothing.
+git_status_program() {
+    local scope entry key value
+    for scope in --local --worktree; do
+        while IFS= read -r -d '' entry; do
+            key="${entry%%$'\n'*}"
+            if [ "$key" != "$entry" ]; then
+                value="${entry#*$'\n'}"
+                [ -n "$value" ] || continue # an empty value switches the filter off
+                case "$key=$value" in
+                    "filter.lfs.clean=git-lfs clean -- %f"|"filter.lfs.process=git-lfs filter-process") continue ;;
+                esac
+                if { git config --global --includes --get-all "$key"; git config --system --includes --get-all "$key"; } 2>/dev/null \
+                    | grep -Fxq -- "$value"; then continue; fi
+            fi
+            printf '%s\n' "$key"
+            return 0
+        done < <(git config "$scope" --includes -z --get-regexp '^(filter\..*\.(clean|process)|lfs\.extension\..*\.(clean|smudge))$' 2>/dev/null)
+    done
+    return 1
+}
+
+# 0 when git status and git diff may run here. Asked once per hook.
+project_git_ok() {
+    if [ -z "${_FORGE_GIT_OK:-}" ]; then
+        _FORGE_GIT_OK=yes
+        if _FORGE_GIT_PROGRAM="$(git_status_program)"; then _FORGE_GIT_OK=no; fi
+    fi
+    [ "$_FORGE_GIT_OK" = yes ]
+}
+
 # In plugin mode, Claude Code sets cwd to the user's project
 export PROJECT_ROOT="$(pwd)"
 export CLAUDE_DIR="$PROJECT_ROOT/.claude"
@@ -166,6 +210,22 @@ log_debug() {
 # State Management Functions
 # ===================================================================
 
+# Replace an existing file directly in $CLAUDE_DIR with stdin. The project may come from someone else, so a
+# link in it can lead out of the project: nothing is written when the folder or the file is a link, and the
+# temporary file gets a new random name (mktemp refuses an existing path), never a fixed one that a project could
+# bring as a link. The file keeps its mode. Returns 1 and leaves the file alone when anything fails.
+write_state_file() {
+    local file="$1" dir tmp
+    dir="$(dirname "$file")"
+    if [ -L "$dir" ] || [ -L "$file" ] || [ ! -f "$file" ]; then return 1; fi
+    tmp="$(mktemp "$dir/.forge-write.XXXXXX" 2>/dev/null)" || return 1
+    if cp -p "$file" "$tmp" 2>/dev/null && cat > "$tmp" && [ -s "$tmp" ] && mv -f "$tmp" "$file"; then
+        return 0
+    fi
+    rm -f "$tmp"
+    return 1
+}
+
 # Update state.json field
 update_state() {
     local jq_filter="$1"
@@ -181,8 +241,9 @@ update_state() {
     fi
 
     local timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-    jq "$jq_filter | .project.last_updated = \"$timestamp\"" \
-        "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE"
+    local updated
+    updated="$(jq "$jq_filter | .project.last_updated = \"$timestamp\"" "$STATE_FILE")" || return 1
+    printf '%s\n' "$updated" | write_state_file "$STATE_FILE"
 }
 
 # Get state value
@@ -220,7 +281,8 @@ sync_governance_progress() {
     fi
 
     # Calculate progress for each workstream based on completed tasks
-    jq '
+    local synced
+    synced="$(jq '
         .workstreams = [.workstreams[] |
             . as $ws |
             ($ws.tasks | map(select(.status == "completed")) | length) as $completed |
@@ -231,14 +293,15 @@ sync_governance_progress() {
             .metrics.tasksCompleted = $completed |
             .metrics.totalTasks = $total
         ]
-    ' "$GOVERNANCE_STATE_FILE" > "$GOVERNANCE_STATE_FILE.tmp" 2>/dev/null
+    ' "$GOVERNANCE_STATE_FILE" 2>/dev/null)" || synced=""
 
-    # Size guard: only replace if jq produced valid non-empty output
-    if [ -s "$GOVERNANCE_STATE_FILE.tmp" ] && jq empty "$GOVERNANCE_STATE_FILE.tmp" 2>/dev/null; then
-        mv "$GOVERNANCE_STATE_FILE.tmp" "$GOVERNANCE_STATE_FILE"
+    # Only replace if jq produced output
+    if [ -n "$synced" ] && printf '%s\n' "$synced" | write_state_file "$GOVERNANCE_STATE_FILE"; then
         log_success "Synced governance workstream progress"
+    elif [ -n "$synced" ]; then
+        log_warning "Governance state not saved: .claude or governance.json is a link, or cannot be written"
+        return 1
     else
-        rm -f "$GOVERNANCE_STATE_FILE.tmp"
         log_warning "Governance sync produced invalid JSON, preserving original"
         return 1
     fi
@@ -262,8 +325,8 @@ append_sentinel_log() {
     local timestamp=$(date +%s)000
     local log_id="oracle-${timestamp}-$$"
 
-    local tmp_file="$GOVERNANCE_STATE_FILE.tmp"
-    if jq --arg id "$log_id" \
+    local updated
+    updated="$(jq --arg id "$log_id" \
        --argjson ts "$timestamp" \
        --arg type "$log_type" \
        --arg sev "$severity" \
@@ -279,17 +342,9 @@ append_sentinel_log() {
            "message": $msg,
            "context": {},
            "actionRequired": false
-       }]' "$GOVERNANCE_STATE_FILE" > "$tmp_file" 2>/dev/null; then
-        # Only replace if jq produced valid non-empty output
-        if [ -s "$tmp_file" ] && jq empty "$tmp_file" 2>/dev/null; then
-            mv "$tmp_file" "$GOVERNANCE_STATE_FILE"
-        else
-            rm -f "$tmp_file"
-            log_warning "Governance state update produced invalid JSON, skipping"
-        fi
-    else
-        rm -f "$tmp_file"
-    fi
+       }]' "$GOVERNANCE_STATE_FILE" 2>/dev/null)" || return 1
+    [ -n "$updated" ] || return 1
+    printf '%s\n' "$updated" | write_state_file "$GOVERNANCE_STATE_FILE"
 }
 
 # Get governance workstream summary
@@ -318,7 +373,9 @@ check_and_log_governance_progress() {
     local after=$(jq '[.workstreams[].progress] | add / length | floor' "$GOVERNANCE_STATE_FILE" 2>/dev/null)
 
     # If progress changed significantly (>= 5%), log it
-    if [ -n "$before" ] && [ -n "$after" ]; then
+    # Both come from the project's file: only plain whole numbers go into the arithmetic.
+    if [[ "$before" =~ ^[0-9]{1,9}$ && "$after" =~ ^[0-9]{1,9}$ ]]; then
+        before=$((10#$before)) after=$((10#$after))
         local diff=$((after - before))
         if [ "$diff" -ge 5 ] || [ "$diff" -le -5 ]; then
             local summary=$(get_governance_summary)
@@ -457,6 +514,12 @@ require_git() {
     fi
 }
 
+# Names of the changed files, or nothing when git diff may not run here
+changed_files() {
+    project_git_ok || return 0
+    git diff --name-only --no-ext-diff --no-textconv --ignore-submodules=dirty "$@" 2>/dev/null
+}
+
 # Get current branch
 get_current_branch() {
     if is_git_repo; then
@@ -468,8 +531,8 @@ get_current_branch() {
 
 # Check for uncommitted changes
 has_uncommitted_changes() {
-    if is_git_repo; then
-        ! git diff-index --quiet HEAD -- 2>/dev/null
+    if is_git_repo && project_git_ok; then
+        ! git diff-index --quiet --no-ext-diff --no-textconv --ignore-submodules=dirty HEAD -- 2>/dev/null
     else
         return 1
     fi
@@ -477,8 +540,10 @@ has_uncommitted_changes() {
 
 # Count uncommitted files
 count_uncommitted_files() {
-    if is_git_repo; then
-        git status --porcelain 2>/dev/null | wc -l
+    if is_git_repo && ! project_git_ok; then
+        echo "not measured:"
+    elif is_git_repo; then
+        git status --porcelain --ignore-submodules=dirty 2>/dev/null | wc -l
     else
         echo "0"
     fi
@@ -488,12 +553,12 @@ count_uncommitted_files() {
 # >10 dirty files OR any modified tracked file is >30 min old.
 # Below both thresholds the working tree is transient ASIF-sync noise.
 has_meaningful_uncommitted_changes() {
-    if ! is_git_repo; then
+    if ! is_git_repo || ! project_git_ok; then
         return 1
     fi
 
     local dirty_files
-    dirty_files=$(git status --porcelain 2>/dev/null)
+    dirty_files=$(git status --porcelain --ignore-submodules=dirty 2>/dev/null)
     [ -z "$dirty_files" ] && return 1
 
     # Threshold 1: more than 10 dirty entries
@@ -510,7 +575,8 @@ has_meaningful_uncommitted_changes() {
         local file="${line:3}"
         # Skip untracked entries — they may never be committed
         [[ "$status" == "??"* ]] && continue
-        if [ -f "$file" ] && find "$file" -mmin +30 2>/dev/null | grep -q .; then
+        # "./": without it a tracked file named like a find option (-delete, for one) would be read as that option.
+        if [ -f "./$file" ] && find "./$file" -mmin +30 2>/dev/null | grep -q .; then
             return 0
         fi
     done <<< "$dirty_files"
@@ -677,6 +743,7 @@ export -f log_success
 export -f log_warning
 export -f log_error
 export -f log_debug
+export -f write_state_file
 export -f update_state
 export -f get_state
 export -f validate_json
@@ -686,6 +753,10 @@ export -f is_test_file
 export -f get_file_extension
 export -f has_command
 export -f check_python_tools
+export -f git
+export -f git_status_program
+export -f project_git_ok
+export -f changed_files
 export -f is_git_repo
 export -f require_git
 export -f get_current_branch

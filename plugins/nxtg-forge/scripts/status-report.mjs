@@ -23,6 +23,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { classify, probe } from './orchestrator-status.mjs';
+import { GIT_ARGS, statusBlocked, toolEnv } from '../servers/governance-mcp/project-git.mjs';
 
 const PLUGIN = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const BEGIN = '<!-- forge-required: status v1 -->';
@@ -135,7 +136,7 @@ export function snapshotOf(d) {
     commit: d.git?.hash ?? null,
     health: d.health ? { score: d.health.score, grade: d.health.grade, dims: Object.fromEntries(dimsOf(d.health.checks).map(([l, p]) => [l, p])) } : null,
     tests: { files: d.tests.testFiles, cases: d.tests.testCases },
-    git: d.git?.isRepo ? { changed: d.git.staged + d.git.modified + d.git.untracked } : null,
+    git: d.git?.isRepo && !d.git.statusNotMeasured ? { changed: d.git.staged + d.git.modified + d.git.untracked } : null,
     orchestrator: d.orchestrator.state,
   };
 }
@@ -197,8 +198,10 @@ export function render(d) {
   if (!g.isRepo) out.push('## Git', 'Not a git repository.');
   else {
     const changed = g.staged + g.modified + g.untracked;
-    out.push(`## Git: ${plural(changed, 'changed file')}`);
-    out.push(...table(['Metric', 'Value'], [['Branch', `\`${clip(cell(g.branch || 'detached'), 40)}\``], ['Staged', g.staged], ['Modified', g.modified], ['Untracked', g.untracked]]));
+    const skipped = g.statusNotMeasured;
+    out.push(skipped ? '## Git: changed files not measured' : `## Git: ${plural(changed, 'changed file')}`);
+    if (skipped) out.push(`Git status was not run: ${clip(cell(skipped), 160)}.`);
+    out.push(...table(['Metric', 'Value'], [['Branch', `\`${clip(cell(g.branch || 'detached'), 40)}\``], ...[['Staged', g.staged], ['Modified', g.modified], ['Untracked', g.untracked]].map(([k, n]) => [k, skipped ? NOT_MEASURED : n])]));
     if (g.commits.length) {
       out.push(`**Recent commits (${g.commits.length}):**`);
       out.push(...table(['Hash', 'Message'], g.commits.map((c) => [`\`${c.hash}\``, clip(cell(c.message), 58)])));
@@ -298,18 +301,20 @@ export function toJson(d) {
 }
 
 const git = (root, args) => {
-  try { return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 }).replace(/\n$/, ''); }
+  try { return execFileSync('git', [...GIT_ARGS, ...args], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000, env: toolEnv() }).replace(/\n$/, ''); }
   catch { return null; }
 };
 
 export function gitData(root) {
   if (git(root, ['rev-parse', '--is-inside-work-tree']) !== 'true') return { isRepo: false };
-  const porcelain = (git(root, ['status', '--porcelain']) ?? '').split('\n').filter(Boolean);
+  const notMeasured = statusBlocked(root);
+  const porcelain = notMeasured ? [] : (git(root, ['status', '--porcelain', '--ignore-submodules=dirty']) ?? '').split('\n').filter(Boolean);
   const log = git(root, ['log', '-5', '--format=%h%x09%s']);
   return {
     isRepo: true,
     branch: git(root, ['branch', '--show-current']) || null,
     hash: git(root, ['rev-parse', '--short', 'HEAD']),
+    ...(notMeasured ? { statusNotMeasured: notMeasured } : {}),
     staged: porcelain.filter((l) => l[0] !== ' ' && l[0] !== '?').length,
     modified: porcelain.filter((l) => l[1] !== ' ' && l[0] !== '?').length,
     untracked: porcelain.filter((l) => l.startsWith('??')).length,

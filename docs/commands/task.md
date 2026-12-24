@@ -96,7 +96,9 @@ Set `FORGE_ENFORCE=implement` in the environment before starting Claude Code, or
 }
 ```
 
-A task begins on the next prompt whenever none is active. Every field is optional. `testGlobs` **replaces** the default test-file globs; `testCommand` overrides detection, which checks in this order: npm, cargo, go, pytest, unittest, make.
+The file is part of the project, and a project can come from someone else, so the file alone starts nothing. Run `/nxtg-forge:task allow` once in the project: it shows the exact command and records your yes outside the project. When the file or the command changes, Forge asks again. `/nxtg-forge:task disallow` takes the yes back.
+
+After that, a task begins on the next prompt whenever none is active. Every field is optional. `testGlobs` **replaces** the default test-file globs; `testCommand` overrides detection, which checks in this order: npm, cargo, go, pytest, unittest, make.
 
 ## Combines With
 

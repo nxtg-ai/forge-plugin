@@ -1,7 +1,7 @@
 ---
 description: "Begin, inspect, relax or end an enforced Forge task: a test-file write guard plus a Stop gate on the project's own test command"
 disable-model-invocation: true
-argument-hint: "begin [--mode implement|tests] [--test-cmd \"<command>\"] | status | tests | implement | abort"
+argument-hint: "begin [--mode implement|tests] [--test-cmd \"<command>\"] | status | tests | implement | abort | allow | disallow"
 allowed-tools: Bash(node:*)
 ---
 
@@ -30,6 +30,8 @@ While a task is active in this project:
 | `tests` | Lets the agent change tests. Use it when the task is to write or fix tests. |
 | `implement` | Back to implementation. The tests as they are now become the new baseline. |
 | `abort` | Ends the task without a check. The verdict is `aborted`. |
+| `allow` | Says yes to this project's `.claude/forge-enforce.json`: shows the command it runs, and lets it begin tasks by itself (see below). |
+| `disallow` | Takes that yes back. |
 
 ## Starting a task automatically
 
@@ -38,5 +40,7 @@ To begin a task automatically on the next prompt whenever none is active, set `F
 ```json
 { "autoBegin": "implement", "testCommand": "npm test", "testGlobs": ["tests/**"], "maxStopBlocks": 5 }
 ```
+
+The file is part of the project, and a project can come from someone else, so the file alone starts nothing. Run `/nxtg-forge:task allow` once in the project: it shows the exact command and records your yes outside the project. When the file or the command changes, Forge asks again. This also holds when `FORGE_ENFORCE` is set and the project has such a file.
 
 Every field is optional. `testGlobs` replaces the default test-file globs. `testCommand` overrides detection, which checks in this order: npm, cargo, go, pytest, unittest, make.
