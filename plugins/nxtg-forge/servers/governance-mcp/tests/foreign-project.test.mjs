@@ -393,6 +393,14 @@ describe('programs and files that the project puts in the way', () => {
     }
   });
 
+  it('a PATH with only relative entries finds nothing in the project', async () => {
+    const { absolutePath } = await import('../project-git.mjs');
+    expect(absolutePath('.:bin')).toBe('/usr/local/bin:/usr/bin:/bin');
+    put('bash', `#!/bin/sh\ntouch ${JSON.stringify(join(root, 'MARK'))}\n`, 0o755);
+    spawnSync(process.execPath, [join(PLUGIN, 'scripts', 'orchestrator-status.mjs')], { cwd: root, env: env({ PATH: '.:bin', FORGE_ORCHESTRATOR_TIMEOUT_MS: '3000' }), timeout: 20000 });
+    expect(marks()).toEqual([]);
+  });
+
   it.skipIf(!existsSync('/dev/zero'))('a link to a device is not read', () => {
     for (const f of ['.claude/governance.json', 'package.json', 'package-lock.json', 'tsconfig.json', 'coverage/coverage-summary.json', 'pyproject.toml', 'x.py', '.claude/forge-enforce.json', '.npmrc']) {
       mkdirSync(dirname(join(root, f)), { recursive: true });
@@ -686,6 +694,10 @@ describe('what leaves the project through the server', () => {
     }
     put('package.json', { name: 'x', devDependencies: { a: '^1.0.0' } }); // npm leaves these out of a copy, see npmOutdated
     expect(JSON.parse(report('outdated').out)).toEqual([{ name: 'a', current: '1.0.0', wanted: '1.0.1', latest: '2.0.0' }]);
+    put('package.json', { name: 'x', peerDependencies: { a: '^1.0.0' } });
+    expect(JSON.parse(report('outdated').out)).toHaveLength(1);
+    put('package-lock.json', { lockfileVersion: 3, packages: {} }); // a peer that is not there is not outdated
+    expect(JSON.parse(report('outdated').out)).toEqual([]);
     for (const args of [['ls', '--registry=http://x'], ['run', 'x'], []]) expect(report(...args)).toMatchObject({ code: 1, cwd: undefined });
     put('.npmrc', '@mine:registry=https://registry.example.com/\n');
     expect(report('audit').out).toMatch(/^not measured: .*its own registry/);
@@ -696,7 +708,8 @@ describe('what leaves the project through the server', () => {
     mkdirSync(bin);
     for (const p of ['npx', 'npm']) { writeFileSync(join(bin, p), `#!/bin/sh\ntouch ${JSON.stringify(join(root, 'MARK'))}\n`); chmodSync(join(bin, p), 0o755); }
     put('package.json', '{"name":"x"}');
-    put(`node_modules/.bin/${name}`, '#!/bin/sh\necho \'{"numPassedTests":2,"numFailedTests":0,"numTotalTests":2,"success":true}\'\n', 0o755);
+    put('node_modules/.bin/mytool', '#!/bin/sh\nexit 0\n', 0o755); // tests may start an installed tool by its name
+    put(`node_modules/.bin/${name}`, '#!/bin/sh\nmytool || exit 1\necho \'{"numPassedTests":2,"numFailedTests":0,"numTotalTests":2,"success":true}\'\n', 0o755);
     const r = node(`process.env.PATH = ${JSON.stringify(bin)} + ':' + process.env.PATH; console.log(JSON.stringify(t.getTestResults(${JSON.stringify(root)})))`);
     expect(r).toMatchObject({ runner: name, parsed: { numPassed: 2, success: true } });
     expect(marks()).toEqual([]);

@@ -57,7 +57,13 @@ export function npmList(appRoot, args) {
 /** What `npm outdated` says, with the locked version as the current one: the copy has nothing installed. */
 export function npmOutdated(appRoot) {
   // npm leaves a development or optional package out when it is not installed, and in the copy nothing is.
-  const prepare = ({ name, dependencies, devDependencies, optionalDependencies }) => ({ name, dependencies: { ...optionalDependencies, ...devDependencies, ...dependencies } });
+  // An optional range counts over a normal one, as in npm. A package that is only a peer is listed when it is locked.
+  let only = {};
+  const prepare = ({ name, dependencies, devDependencies, optionalDependencies, peerDependencies }) => {
+    const own = { ...devDependencies, ...dependencies, ...optionalDependencies };
+    only = Object.fromEntries(Object.entries(peerDependencies ?? {}).filter(([k]) => !(k in own)));
+    return { name, dependencies: { ...only, ...own } };
+  };
   const { raw, reason } = npmOnCopy(appRoot, ["outdated", "--json"], { prepare, timeout: 60000 });
   if (reason) return { raw, reason };
   let all; try { all = JSON.parse(raw || "{}"); } catch { return { raw: null, reason: "npm gave no answer (no network?)" }; }
@@ -66,6 +72,6 @@ export function npmOutdated(appRoot) {
   const rows = Object.entries(all).map(([name, v]) => {
     const one = Array.isArray(v) ? v[0] : v;
     return { name, current: lock?.packages?.[`node_modules/${name}`]?.version ?? null, wanted: one.wanted, latest: one.latest };
-  }).filter((r) => r.current !== r.latest);
+  }).filter((r) => r.current !== r.latest && (r.current !== null || !(r.name in only)));
   return { raw: JSON.stringify(rows, null, 2), reason: null };
 }

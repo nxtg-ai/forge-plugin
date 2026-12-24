@@ -19,8 +19,11 @@ export const GIT_ARGS = ["--no-optional-locks", "-c", "core.fsmonitor=", "-c", "
 export const GIT = `git ${GIT_ARGS.join(" ")}`;
 
 const KEEP = /^(PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TMP|TEMP|TZ|LANG|LANGUAGE|LC_\w+|XDG_\w+|LD_LIBRARY_PATH|DYLD_\w+|SYSTEMROOT|GIT_CONFIG_\w+|GIT_EXEC_PATH|GIT_DIR|GIT_WORK_TREE|GIT_CEILING_DIRECTORIES|GIT_DISCOVERY_ACROSS_FILESYSTEM)$/i;
-/** PATH without its relative entries: through one of them a program in the project would be found as git or npm. */
-export const absolutePath = (path = "") => path.split(delimiter).filter((d) => isAbsolute(d)).join(delimiter);
+/**
+ * PATH without its relative entries: through one of them a program in the project would be found as git or npm. With
+ * nothing left it is the usual system folders, because an empty PATH means the current folder.
+ */
+export const absolutePath = (path = "") => path.split(delimiter).filter((d) => isAbsolute(d)).join(delimiter) || "/usr/local/bin:/usr/bin:/bin";
 const pick = (env, test) => Object.fromEntries(Object.entries(env).filter(([k]) => test(k)).map(([k, v]) => [k, k.toUpperCase() === "PATH" ? absolutePath(v) : v]));
 
 /** The environment for git and the text tools: only what they need. git may not fetch, so a missing object stays missing. */

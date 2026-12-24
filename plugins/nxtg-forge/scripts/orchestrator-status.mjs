@@ -54,7 +54,7 @@ export function toolResult(reply) {
 export function probe({ root, launcher, timeoutMs = Number(process.env.FORGE_ORCHESTRATOR_TIMEOUT_MS) || 8000 }) {
   return new Promise((done) => {
     // Only absolute entries: through "." a program named bash in the project would be started.
-    const absolute = (process.env.PATH ?? '').split(delimiter).filter((d) => isAbsolute(d)).join(delimiter);
+    const absolute = (process.env.PATH ?? '').split(delimiter).filter((d) => isAbsolute(d)).join(delimiter) || '/usr/local/bin:/usr/bin:/bin';
     const child = spawn('bash', [launcher], { cwd: root, env: { ...process.env, PATH: absolute, FORGE_PROJECT_ROOT: root }, stdio: ['pipe', 'pipe', 'ignore'] });
     const replies = new Map();
     let buf = '';

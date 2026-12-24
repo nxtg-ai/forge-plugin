@@ -625,7 +625,8 @@ export function getHealthScore(root = process.env.FORGE_PROJECT_ROOT || process.
  */
 export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.cwd()) {
   const appRoot = findApplicationRoot(root);
-  const testEnv = { ...process.env, PATH: absolutePath(process.env.PATH) }; // the project's own tests get the whole environment
+  // The project's own tests get the whole environment, and its installed tools by name, as npx and npm test give them.
+  const testEnv = { ...process.env, PATH: [join(appRoot, "node_modules", ".bin"), absolutePath(process.env.PATH)].join(delimiter) };
   const hasVitest = existsSync(join(appRoot, "node_modules", ".bin", "vitest"));
   const hasJest = existsSync(join(appRoot, "node_modules", ".bin", "jest"));
   const hasPytest = existsSync(join(appRoot, ".venv", "bin", "pytest")) ||

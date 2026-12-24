@@ -113,8 +113,12 @@ function listFiles(root) {
   walk(root);
   return out;
 }
-// A test file can be of any size; a link to a device or a pipe has no content to compare.
-const hashFile = (abs) => (statSync(abs).isFile() ? sha256(readFileSync(abs)) : 'not a regular file');
+// A test file can be of any size; a link to a device or a pipe has no content to compare. Opened once, so what is
+// checked is what is read.
+function hashFile(abs) {
+  const fd = openSync(abs, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+  try { return fstatSync(fd).isFile() ? sha256(readFileSync(fd)) : 'not a regular file'; } finally { closeSync(fd); }
+}
 // Every path under the root, with NO ignore or exclude rules (.gitignore, .git/info/exclude and
 // core.excludesFile can all be written by the agent). Skips only .git and node_modules. A symlink is listed
 // as itself; a symlink to a directory is listed as <link>/__init__.py when the target is a package.
