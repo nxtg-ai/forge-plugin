@@ -9,8 +9,8 @@ description: >
 when_to_use: >
   Trigger phrases: "verify governance", "verify this concern", "is this test change
   justified", "did I break scope", "governance violation", "as any flagged", "test
-  expects X but code returns Y", "justify or revert". Also fires after governance-check.sh
-  emits an advisory warning during Edit/Write.
+  expects X but code returns Y", "justify or revert". Also after the governance-check hook
+  has given a note after an edit.
 user-invocable: true
 allowed-tools: Read, Grep, Glob, Bash(grep:*), Bash(jq:*), Bash(git:*), Bash(cat:*), Bash(curl:*)
 ---
