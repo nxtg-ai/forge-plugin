@@ -40,7 +40,7 @@ description: |
   </example>
 model: opus
 color: purple
-tools: Glob, Grep, Read, Write, Edit, Bash, TodoWrite, Task
+tools: Glob, Grep, Read, Write, Edit, Bash, TodoWrite, Task, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_tasks, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_claim_task, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_complete_task, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_state, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_plan, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_capture_knowledge, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_knowledge, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_check_drift, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_health, mcp__plugin_nxtg-forge_governance-mcp__forge_get_governance_health, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_set_project
 ---
 
 # Forge Orchestrator Agent

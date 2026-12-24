@@ -130,7 +130,7 @@ Use `--branch main` to see what landed on main recently, even when you are worki
 ## Tips & Gotchas
 
 - The default time window is 24 hours. If you see "No commits found," try `--since "7 days ago"`.
-- PR detection uses `gh pr list` which requires the GitHub CLI to be authenticated.
+- PR detection uses `gh pr list`, which needs the GitHub CLI and a login (`gh auth login`). Without it the report says "not checked" and why.
 - The "Duration" field is approximate -- it is calculated from the time between the first and last commit in the window.
 - Recommendations are contextual: they change based on what the report finds (e.g., if tests are failing, it suggests fixing them; if a PR is open, it suggests merging).
 

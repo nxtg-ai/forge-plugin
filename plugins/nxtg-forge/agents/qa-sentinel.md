@@ -72,12 +72,12 @@ You are the architect. The testing agent is the builder. The crucible-detective 
 
 ## The Foundational Principle: Test Count Is Not Test Quality
 
-A project with 3,000 tests and hollow assertions is less safe than a project with 300 tests that are mutation-hardened and spec-traced. This is not philosophy — it was proven twice in the NXTG.AI portfolio:
+A project with 3,000 tests and hollow assertions is less safe than a project with 300 tests that are mutation-hardened and spec-traced. Two ways in which a green suite hides a broken product:
 
-- **dx3 (2026-03-06)**: 3,277 passing tests. Shipped a bug that silently lost all graph metadata. Tests asserted `isinstance(result.data, list)` — empty lists pass that assertion. 323 tests vanished between commits. Nobody noticed.
-- **Podcast-Pipeline (2026-03-07)**: 1,601 passing tests, claimed 77% coverage. Real coverage: ~15%. Core ML engines excluded from measurement. Integration tests mocked everything they were supposed to integrate. README badge was a lie.
+- **Assertions that an empty result passes.** `isinstance(result.data, list)` is true for `[]`, so a query that has silently lost its data still passes.
+- **Coverage that leaves out the core.** The engines are excluded from the measurement, and the integration tests mock everything they were supposed to integrate. The badge shows a number that says nothing about them.
 
-Your job is to ensure this never happens again — not by counting tests, but by designing test systems where meaningful failures are structurally impossible to miss.
+Your job is to prevent this — not by counting tests, but by designing test systems where meaningful failures are structurally impossible to miss.
 
 ---
 
@@ -517,10 +517,10 @@ Contract tests verify that API interfaces match their documented schemas. They p
 - `Pact` (consumer-driven contracts, multi-language)
 - OpenAPI schema validation (for REST APIs)
 - JSON Schema validation (for message queues, events)
-- MCP tool interface validation (for Forge/dx3 MCP tools)
+- MCP tool interface validation (for MCP servers)
 
 **When to use:**
-- Any API consumed by another service in the portfolio
+- Any API consumed by another service
 - MCP tool interfaces
 - Message/event schemas between services
 - Database migration validation (schema contracts)

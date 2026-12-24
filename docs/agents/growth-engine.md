@@ -126,7 +126,7 @@ Growth Engine:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Channel playbooks, content calendars, launch planning, SEO audits, community strategy, analytics setup |
-| **L2 Pro Builder** | + `forge_capture_knowledge` records growth experiments and learnings; `forge_get_knowledge` recalls past launch data |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

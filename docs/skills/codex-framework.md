@@ -20,7 +20,7 @@ The knowledge is deliberately narrow -- it teaches agents what Codex expects, no
 ## When It Activates
 
 - When a project needs to support both Claude Code and Codex CLI
-- When an agent encounters `AGENTS.md`, `AGENT.md`, or `.agents/` directories
+- When an agent encounters `AGENTS.md`, `.codex/` or `.agents/` directories
 - When discussing cross-platform AI coding tool compatibility
 
 This skill does not load automatically (`disable-model-invocation: true`). Invoke it as `/nxtg-forge:codex-framework`.
@@ -29,11 +29,11 @@ This skill does not load automatically (`disable-model-invocation: true`). Invok
 
 ### Codex Agent Discovery
 
-Codex reads agent instructions from `AGENTS.md` (primary) or `AGENT.md` (alternative) in the repo root, plus `.agents/skills/*/SKILL.md` for skill modules. This is analogous to Claude Code's `CLAUDE.md`, `.claude/agents/*.md`, and `.claude/skills/*/SKILL.md`. A typical `AGENTS.md` defines role, prime directive, stack assumptions, output contract, quality gates, and collaboration rules -- similar in spirit to a Claude Code agent's YAML frontmatter and system prompt, but in a single file.
+Codex reads project instructions from `AGENTS.md`, from the project root down to the current directory, plus `.agents/skills/*/SKILL.md` for skill modules. These match Claude Code's `CLAUDE.md` and `.claude/skills/*/SKILL.md`. Agents have files of their own, `.codex/agents/*.toml`. A typical `AGENTS.md` defines stack assumptions, output contract, quality gates, and collaboration rules.
 
 ### Platform Capability Differences
 
-The skill maps six dimensions where the platforms diverge: agent definitions (plugin agents vs repo-root AGENTS.md), skills (plugin SKILL.md vs .agents/skills/), project config (CLAUDE.md + governance.json vs AGENTS.md), plugin system (marketplace vs none), multi-agent support (Task tool for parallel agents vs sequential only), and hooks (Pre/PostToolUse, Stop vs pre/post-commit hooks). These differences mean agents cannot be mechanically translated between platforms -- they must be rewritten to leverage each platform's strengths.
+The skill maps where the platforms differ: agent definitions (plugin `agents/*.md` vs TOML files in `.codex/agents/`), skills (plugin SKILL.md vs .agents/skills/), project config (CLAUDE.md + governance.json vs AGENTS.md), plugins (both have them, in formats of their own), and hooks (both have PreToolUse, PostToolUse and Stop, in different files). Both run subagents in parallel. The formats differ, so an agent or a hook has to be rewritten and cannot be copied.
 
 ### Interoperability Pattern
 
@@ -68,7 +68,7 @@ The key insight is the "no duplication" principle. When teams use multiple AI co
 
 ## Tips
 
-- This is reference-only. Do NOT create AGENTS.md, AGENT.md, or .agents/ directories unless the user explicitly asks for Codex support.
+- This is reference-only. Do NOT create AGENTS.md, .codex/ or .agents/ directories unless the user explicitly asks for Codex support.
 - Codex agents and Claude Code agents should never be copies of each other -- they serve different runtimes with different capabilities.
 
 ---

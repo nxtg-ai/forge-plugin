@@ -34,9 +34,9 @@ asserting behavior, because earlier docs invented CLI that never shipped (see Go
 These are the ONLY real subcommands (source: `forge-orchestrator/src/main.rs`, `src/cli/`):
 
 ```bash
-forge init [name]      # Initialize .forge/, detect AI tools on PATH, write state.json
+forge init [--name N]  # Initialize .forge/, detect AI tools on PATH, write state.json
 forge plan             # Generate task plan from SPEC.md
-forge status [--events]# Task board / project state (zero-context-friendly recovery view)
+forge status [--events N]  # Task board / project state (zero-context-friendly recovery view)
 forge run              # Execute planned tasks autonomously
 forge start            # Interactive/guided run
 forge verify           # Run verification gate

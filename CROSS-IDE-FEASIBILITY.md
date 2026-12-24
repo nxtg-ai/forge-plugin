@@ -2,6 +2,8 @@
 
 > DIRECTIVE-CLX9-20260326-03, Item 7 | Author: forge-plugin team | Date: 2026-03-30
 
+> **Out of date (note of 2026-12-24).** This study shows the state of March 2026. The parts on Gemini and Codex no longer hold: Gemini CLI documents extensions, hooks, custom commands, subagents, skills and MCP servers, and Google is replacing it with Antigravity CLI (`agy`); Codex documents subagents, plugins and hooks. The component counts are from then as well. For the current state see the skills [codex-framework](docs/skills/codex-framework.md) and [gemini-framework](docs/skills/gemini-framework.md).
+
 ## Executive Summary
 
 Forge currently ships as a Claude Code plugin (33 agents, 33 skills, 23 commands, 13 hooks, 3 MCP servers). Analysis of Superpowers' proven 5-platform approach and each platform's plugin spec shows that **~70% of Forge content is IDE-agnostic** (skills, agent system prompts, MCP servers) and can be shared across platforms with minimal adaptation. Hooks and commands require platform-specific rewrites. A Cursor port is the lowest-effort, highest-value first target.

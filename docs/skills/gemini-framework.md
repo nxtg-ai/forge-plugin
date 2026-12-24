@@ -33,7 +33,7 @@ The old client concatenates `GEMINI.md` files from three levels: `~/.gemini/GEMI
 
 ### Modular Imports
 
-`GEMINI.md` supports `@file.md` imports (relative or absolute paths), enabling modular context: `@.gemini/rules/coding-standards.md` for always-on rules, `@.gemini/playbooks/feature-planning.md` for on-demand skill equivalents. This import mechanism is Gemini's answer to Claude Code's skills system -- playbooks referenced via `@import` serve a similar role to SKILL.md files, but they are explicitly included rather than dynamically discovered.
+`GEMINI.md` supports `@file.md` imports (relative or absolute paths), enabling modular context: `@.gemini/rules/coding-standards.md` for always-on rules, `@.gemini/playbooks/feature-planning.md` for on-demand skill equivalents. Playbooks referenced via `@import` are always loaded; Gemini CLI also has agent skills, which it loads when they fit.
 
 ### System Prompt Override
 
@@ -41,7 +41,7 @@ Setting `GEMINI_SYSTEM_MD=1` in `.gemini/.env` makes the old client fully replac
 
 ### Platform Capability Differences
 
-Six key differences: config file (CLAUDE.md vs GEMINI.md), hierarchical scanning (not native in Claude vs automatic in Gemini), imports (not supported in Claude vs @file.md syntax), skills (plugin SKILL.md with dynamic discovery vs playbooks via explicit import), plugin system (marketplace in Claude vs none in Gemini), system prompt (extend via CLAUDE.md vs full replacement via system.md), hooks (Pre/PostToolUse etc. in Claude vs none documented in Gemini).
+The main differences: config file (CLAUDE.md vs GEMINI.md), hierarchical scanning (not native in Claude vs automatic in Gemini), imports (not supported in Claude vs @file.md syntax), skills (plugin SKILL.md vs `.gemini/skills/` or `.agents/skills/`), plugin system (marketplace in Claude vs extensions in Gemini), subagents (plugin `agents/*.md` vs `.gemini/agents/*.md`), system prompt (extend via CLAUDE.md vs full replacement via system.md), hooks (Pre/PostToolUse etc. in Claude vs BeforeTool, AfterTool and others in Gemini, in `settings.json`).
 
 ### Memory Commands
 

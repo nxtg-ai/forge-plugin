@@ -42,7 +42,7 @@ model: sonnet
 color: blue
 background: true
 skills: nxtg-forge:parallel-execution
-tools: Glob, Grep, Read, Bash, WebSearch, TodoWrite, Task
+tools: Glob, Grep, Read, Bash, WebSearch, TodoWrite, Task, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_health, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_tasks, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_knowledge, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_check_drift, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_capture_knowledge, mcp__plugin_nxtg-forge_governance-mcp__forge_get_governance_health
 ---
 
 # Forge Detective Agent

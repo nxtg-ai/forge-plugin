@@ -12,7 +12,7 @@ ship · config · uninstall`.
 ## Workflow 1: New project
 
 ```bash
-forge init my-app          # scaffold + create .forge/state.json
+forge init --name my-app   # scaffold + create .forge/state.json
 # author SPEC.md (or PRD.md / REQUIREMENTS.md / README.md)
 forge plan --generate      # generate a task plan from the spec
 forge status               # task board

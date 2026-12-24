@@ -129,7 +129,7 @@ Testing:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Test generation for components, services, and utilities. Coverage gap analysis. Flaky test diagnosis. MOCK_SHAPE_SYNC, TYPECHECK_ZERO_TOLERANCE, NEW_FILE_NEW_TEST, and AUTH_E2E_GUARD enforcement rules. Worktree isolation for parallel execution. |
-| **L2 Pro Builder** | Test results correlated with orchestrator tasks. Coverage tracked as part of task completion criteria via `forge_complete_task`. |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

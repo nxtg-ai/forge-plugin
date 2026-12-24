@@ -55,7 +55,7 @@ Automated abuse of business features: bulk account creation, ticket scalping, co
 
 ## API7: Server Side Request Forgery
 
-Same as A10:2025 but through API parameters. Particularly dangerous in microservices where internal services trust each other.
+The same flaw as SSRF under A01:2025, but through API parameters. Particularly dangerous in microservices where internal services trust each other.
 
 **Fix:** allowlist external hosts; block RFC 1918 addresses; use a dedicated egress proxy for outbound requests.
 

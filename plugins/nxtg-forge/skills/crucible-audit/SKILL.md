@@ -20,8 +20,6 @@ allowed-tools: Read, Grep, Glob, Bash
 
 The CRUCIBLE Audit skill provides a checklist for reviewing test suites. It looks for **test fraud** — the pattern where test count and coverage numbers look healthy but the tests prove nothing about whether the software actually works.
 
-**Origin**: Wolf's forensic audit of Podcast-Pipeline (2026-03-07). 1,601 tests, 77% claimed coverage — actual coverage ~15%, nothing worked when a human used it.
-
 ## Language Matrix (read this BEFORE running any detection command)
 
 The detection greps below are **Python/pytest-shaped** (`tests/`, `def test_`, `assert x is not None`). Run them unchanged against a JS/TS or Rust repo and every pattern returns **0 → a false CLEAN verdict**. Always translate to the stack first. NXTG-Forge's own three repos are all non-Python.
@@ -191,20 +189,20 @@ python -m pytest --cov=src --cov-report=term 2>&1 | grep TOTAL
 - When a Human Oracle finds issues that tests should have caught
 - During CRUCIBLE Protocol enforcement
 - When test count increases rapidly (>100 tests in one sprint = suspicious)
-- During portfolio enrichment cycles (spot audits)
+- As a spot audit across several projects
 
-## Worked Example (Podcast-Pipeline, the origin audit)
+## Worked Example (made up, to show the steps)
 
 ```bash
 # Stack detect → Python. Path = ./ (the whole repo).
 grep -A20 '\[tool.coverage.run\]' pyproject.toml | grep -i omit
-#   omit = ["src/engines/*", "src/ml/*", "src/api/*"]   ← core product excluded  → Pattern 1, P0
-MOCKS=$(grep -rn "@patch\|MagicMock\|Mock()" tests/ | wc -l)   # 439
-TESTS=$(grep -rn "def test_" tests/ | wc -l)                   # 1601
-# ratio 27% overall, BUT: test_pipeline_e2e.py mocks TTS + ASR + ffmpeg  → Pattern 5, CRITICAL
-grep -rn "assert.*is not None\|\.exists()\|assert len.*>= 1$" tests/ | wc -l   # 153  → Pattern 2, HIGH
+#   omit = ["src/engine/*", "src/api/*"]   ← core product excluded  → Pattern 1, P0
+MOCKS=$(grep -rn "@patch\|MagicMock\|Mock()" tests/ | wc -l)   # 60
+TESTS=$(grep -rn "def test_" tests/ | wc -l)                   # 200
+# ratio 30% overall, BUT: test_checkout_e2e.py mocks database + payment + mail  → Pattern 5, CRITICAL
+grep -rn "assert.*is not None\|\.exists()\|assert len.*>= 1$" tests/ | wc -l   # 40  → Pattern 2, HIGH
 ```
-Reported: **1,601 tests, 77% coverage**. After removing unjustified omits and re-running: **~15% real coverage**. Verdict: **CRITICAL FAIL** — fraud margin 62 points. The three things the pipeline exists to do (TTS/ASR/ffmpeg) were all mocked in the one test named `e2e`.
+Reported: 200 tests, 80% coverage. Take the unjustified omits out and run again; say it is 35% then. Verdict: **CRITICAL FAIL**, with a gap of 45 points between the reported and the real number, and the three things that the product exists to do are all mocked in the one test named `e2e`.
 
 ## Gotchas
 
@@ -214,7 +212,7 @@ Reported: **1,601 tests, 77% coverage**. After removing unjustified omits and re
 - **`bc` may be absent** (minimal containers, some CI images) — the mock-ratio one-liner then prints nothing. Fall back to integer math or `awk`.
 - **Check 8.5 mutates config — this is the one write in a read-only audit.** To get the real coverage number you temporarily strip `omit`/`exclude` and re-run. RESTORE the config afterward (or edit a copy). The "read-only" rule is about not touching *source/tests*, not about never running the suite.
 - **Running the suite has side effects.** `pytest --cov` / `vitest --coverage` executes code — it can hit a DB, write coverage artifacts, or run migrations. On an unknown repo, prefer static greps first; only run the suite when you understand what it touches.
-- **A green suite is not evidence of correctness** — that is the whole premise. dx3 (FP-006) had 3,277 passing tests while graph queries silently returned empty. Never let "all tests pass" close a Pattern-7 finding.
+- **A green suite is not evidence of correctness** — that is the whole premise. With swallowed errors (FP-006), every test can pass while queries silently return empty. Never let "all tests pass" close a Pattern-7 finding.
 
 ## The Fundamental Test
 
@@ -224,4 +222,4 @@ That number is the REAL test count. Everything above it is scaffolding. Scaffold
 
 ## Additional resources
 
-- **Full fraud-pattern catalog** (FP-001…FP-008, with TS/Node signatures, git-log detection, and the dx3 silent-exception + test-count-inflation + mock-tautology patterns not covered above): [references/forensic-patterns.md](references/forensic-patterns.md). Extend it — assign the next `FP-NNN` — whenever a new pattern surfaces in a portfolio audit.
+- **Full fraud-pattern catalog** (FP-001…FP-008, with TS/Node signatures, git-log detection, and the silent-exception + test-count-inflation + mock-tautology patterns not covered above): [references/forensic-patterns.md](references/forensic-patterns.md). Extend it — assign the next `FP-NNN` — whenever a new pattern surfaces in an audit.

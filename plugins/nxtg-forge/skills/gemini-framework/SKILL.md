@@ -91,10 +91,12 @@ When a project uses Forge and still carries files from the old client:
 | Config file | `CLAUDE.md` | `GEMINI.md` (name configurable) |
 | Hierarchical scan | `@import` chain, no auto parent-scan | Yes — scans parents to `.git` root |
 | Imports | `@path` in CLAUDE.md | `@file.md` in GEMINI.md |
-| Skills | Plugin `skills/*/SKILL.md` | Playbooks via `@import` |
-| Plugin/marketplace | Yes | No |
+| Skills | Plugin `skills/*/SKILL.md` | Agent skills in `.gemini/skills/` or `.agents/skills/`, and the same folders under `~`; playbooks via `@import` |
+| Commands | Plugin `commands/*.md` | `.gemini/commands/*.toml` |
+| Subagents | Plugin `agents/*.md` | `.gemini/agents/*.md`; on by default |
+| Plugin/marketplace | Yes | Extensions, with a gallery: they bundle prompts, MCP servers, commands, themes, hooks, subagents and skills (`gemini extensions install <GitHub URL>`) |
 | System prompt | Fixed; extend via CLAUDE.md | Full replacement via `system.md` |
-| Hooks | Pre/PostToolUse, Stop, etc. | None documented |
+| Hooks | Pre/PostToolUse, Stop, etc. | In `settings.json`: BeforeTool, AfterTool, BeforeAgent, AfterAgent, BeforeModel, AfterModel, BeforeToolSelection, SessionStart, SessionEnd, PreCompress, Notification. A hook can deny a tool call |
 | MCP servers | `.mcp.json` | `mcpServers` in settings.json |
 
 ## Gotchas
@@ -107,6 +109,8 @@ When a project uses Forge and still carries files from the old client:
 - **`.geminiignore` filters context, not just tool access.** A `GEMINI.md` (or `@import` target) under an ignored path won't load, so context can silently go missing without an error.
 
 ## Sources
+
+Read on 2026-12-24 for the comparison table: https://geminicli.com/docs/extensions, https://geminicli.com/docs/hooks, https://geminicli.com/docs/cli/skills/, https://geminicli.com/docs/core/subagents/, https://geminicli.com/docs/cli/custom-commands/
 
 - Google's notice, "Transitioning Gemini CLI to Antigravity CLI" — https://github.com/google-gemini/gemini-cli/discussions/27274
 - Gemini CLI configuration reference — https://geminicli.com/docs/reference/configuration/

@@ -117,7 +117,7 @@ Refactor:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Full refactoring safety protocol. Extract Function, Extract Hook, Replace Conditional with Polymorphism, Early Returns. Complexity thresholds. Import verification. Step-by-step test validation. |
-| **L2 Pro Builder** | Refactoring decisions recorded via `forge_capture_knowledge`. Past patterns recalled via `forge_get_knowledge` to maintain consistency across refactoring sessions. |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

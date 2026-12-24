@@ -115,7 +115,7 @@ UI:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | React 19 component creation with TypeScript interfaces. Tailwind-only styling. WCAG 2.1 AA accessibility. Mobile-first responsive design. data-testid hooks. Framer Motion animation guidance. |
-| **L2 Pro Builder** | Component decisions recorded via `forge_capture_knowledge`. Design patterns recalled via `forge_get_knowledge` for consistency across sessions. |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

@@ -122,7 +122,7 @@ Performance:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Bundle analysis and size optimization. React render profiling. Memory leak detection. API latency checking. Performance budget enforcement with concrete thresholds. |
-| **L2 Pro Builder** | Performance metrics tracked as task metadata via orchestrator. Budget violations surfaced in `forge_get_health` scores. |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

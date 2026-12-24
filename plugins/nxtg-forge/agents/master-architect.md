@@ -40,7 +40,7 @@ description: |
   </example>
 model: opus
 color: blue
-tools: Glob, Grep, Read, Write, Edit, Bash, TodoWrite, WebSearch, WebFetch, Task
+tools: Glob, Grep, Read, Write, Edit, Bash, TodoWrite, WebSearch, WebFetch, Task, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_plan, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_tasks, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_get_knowledge, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_capture_knowledge, mcp__plugin_nxtg-forge-orchestrator_orchestrator-mcp__forge_check_drift
 ---
 
 # Master Architect

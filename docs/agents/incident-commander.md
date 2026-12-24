@@ -131,7 +131,7 @@ Incident Commander:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | SEV classification, incident response framework, post-mortem facilitation, blast radius analysis, runbook generation, alert tuning |
-| **L2 Pro Builder** | + `forge_capture_knowledge` records incident learnings; `forge_get_knowledge` recalls past incident patterns and resolutions |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

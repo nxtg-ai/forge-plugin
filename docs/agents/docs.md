@@ -140,7 +140,7 @@ Docs:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | TSDoc/JSDoc generation with parameter descriptions and examples. Changelog generation from conventional commits. Documentation audit with coverage metrics. README accuracy checking. |
-| **L2 Pro Builder** | Documentation coverage tracked in `forge_get_health` scores. Documentation decisions recorded via `forge_capture_knowledge`. |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 

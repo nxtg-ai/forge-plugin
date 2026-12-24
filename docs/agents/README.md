@@ -28,7 +28,7 @@ graph TD
     DET -.->|spawns| SEC & T & PERF
 ```
 
-Every agent runs at **L1** (plugin only). Some gain enhanced capabilities at L2 (orchestrator) and L3 (dashboard).
+Every agent runs at **L1** (plugin only). Nine of them can do more at L2 (orchestrator): see [What Agents Gain at Each Level](#what-agents-gain-at-each-level).
 
 ---
 
@@ -151,7 +151,7 @@ All 33 agents work at L1. They read your codebase, use Claude Code's tools (Read
 
 ### L2: Pro Builder (+ Orchestrator)
 
-Agents that reference orchestrator MCP tools gain coordination capabilities:
+Nine agents have tools of the orchestrator: `builder`, `design-vanguard`, `detective`, `guardian`, `master-architect`, `orchestrator`, `planner`, `product-strategist` and `scout`. They need the companion plugin `nxtg-forge-orchestrator` and the `forge` program; without them they work with your files only. All others are the same at every level. The nine bring:
 - **Task awareness**: Agents check what's been assigned, what's in progress, what's blocked
 - **Knowledge persistence**: Learnings from one session inform the next (`forge_capture_knowledge` / `forge_get_knowledge`)
 - **Drift detection**: Work stays aligned with your project vision (`forge_check_drift`)

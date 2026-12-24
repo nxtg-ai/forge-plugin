@@ -20,6 +20,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Fixed
 
 - **A Go project no longer loses the 10 Type Safety points.** The check looked only for a TypeScript config, but Go's compiler checks every type (#245, thanks @jay23606).
+- **Nine agents can use the orchestrator, as their instructions always said.** `builder`, `design-vanguard`, `detective`, `guardian`, `master-architect`, `orchestrator`, `planner`, `product-strategist` and `scout` were told to use its tasks, plan and knowledge, and their list of tools did not allow it. With the companion plugin and the `forge` program they have those tools now; without them nothing changes. The pages of the other agents no longer promise such tools.
+- **`/nxtg-forge:report` asks for the pull request of your branch and its checks in a way that works.** Its command named a field that does not exist and hid the error, so it was up to Claude to notice. When it cannot ask, it says "not checked" and why.
+- `/nxtg-forge:agent-assign` knows all 33 agents, not 22, and `/nxtg-forge:dashboard` names its two tools as Claude Code does.
+- **The OWASP skill and the `security` agent use the 2025 list.** They had the title of 2025 over the list of 2021.
+- `oracle` and `governance-verifier` say how they start: you or Claude start them, no hook does. `forge init` takes the name as `--name`.
+- The reference skills on Codex and Gemini CLI name their subagents, hooks, and plugins or extensions, which both have by now.
 
 ## [3.14.18] — 2026-12-24
 

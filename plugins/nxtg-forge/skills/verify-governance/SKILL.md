@@ -20,8 +20,7 @@ allowed-tools: Read, Grep, Glob, Bash(grep:*), Bash(jq:*), Bash(git:*), Bash(cat
 Adjudicates a governance concern by reading the **actual** source, comparing it to what was
 flagged, and returning an evidence-backed verdict: **JUSTIFIED** (proceed) or **REVERT**.
 
-This is the manual/adjudication front end for the same concern class the `governance-verifier`
-agent handles automatically. Use this skill for a quick in-session ruling; delegate to the
+The `governance-verifier` agent handles the same kind of concern in a context of its own; no hook starts it. Use this skill for a quick in-session ruling; delegate to the
 agent when the concern needs its own isolated context.
 
 ## When to Use
@@ -201,7 +200,7 @@ The `toBeNull()` assertion matches the contract.
 
 ## Related
 
-- **`governance-verifier` agent** — the isolated-context automation for this same concern class.
+- **`governance-verifier` agent** — the same check in a context of its own; no hook starts it.
 - **`hooks/scripts/governance-check.sh`** — the advisory source of `code-quality` flags.
 - **`crucible-audit` skill** — for auditing whether the *test suite itself* catches real bugs
   (a superset concern), when the question is test quality rather than one flagged change.

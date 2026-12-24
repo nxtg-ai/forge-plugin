@@ -45,9 +45,15 @@ git diff --shortstat main...HEAD 2>/dev/null || git diff --shortstat HEAD~5..HEA
 ### 2. PR Status (if applicable)
 
 ```bash
-# Check for open PRs from current branch
-gh pr list --head "$(git branch --show-current)" --json number,title,state,url,checks 2>/dev/null
+# Open pull request of the current branch, with its checks
+gh pr list --head "$(git branch --show-current)" --json number,title,state,url,statusCheckRollup
 ```
+
+An empty list means that the branch has no open pull request. An error does not: when `gh` is not installed, is not
+logged in, or fails, write "not checked" with the reason in place of the pull request, never "None".
+
+For the checks, count the entries of `statusCheckRollup` by result (`conclusion`, or `state` where an entry has no
+`conclusion`): how many passed, failed, are skipped, or still run.
 
 ### 3. Test Status
 
@@ -76,7 +82,7 @@ NXTG-Forge Session Summary
 Branch: {branch}
 Commits: {count} | Files changed: {count} | +{insertions}/-{deletions}
 Tests: {test_file_count} test files
-PR: {pr_status or "None"}
+PR: {pr_status, or "None", or "not checked: {reason}"}
 Last commit: {hash} {message} ({time_ago})
 ```
 
@@ -110,7 +116,11 @@ PULL REQUEST
   #{number}: {title}
   URL: {url}
   Status: {state}
-  Checks: {check_status}
+  Checks: {passed} passed, {failed} failed, {running} running
+{/if}
+{if gh failed}
+PULL REQUEST
+  Not checked: {reason}
 {/if}
 
 TESTS

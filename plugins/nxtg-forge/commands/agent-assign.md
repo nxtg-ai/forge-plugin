@@ -32,29 +32,40 @@ This connects the plugin's agent system to the orchestrator's task management.
 **Available agents (from NXTG-Forge plugin):**
 The following agents are available via the Task tool. They don't need to be in `.claude/agents/` -- they're loaded from the plugin automatically.
 
-Built-in agents (22):
+Built-in agents (33):
 - **builder** - Code implementation and feature building
 - **planner** - Architecture and planning
-- **guardian** - Quality gate and governance enforcement
-- **detective** - Bug investigation and root cause analysis
-- **security** - Security auditing and vulnerability scanning
-- **api** - API design and implementation
-- **analytics** - Data analysis and metrics
-- **compliance** - Compliance verification
-- **database** - Database design and queries
-- **devops** - CI/CD and deployment
-- **docs** - Documentation writing
-- **governance-verifier** - Governance validation
-- **integration** - Service integration
-- **learning** - Knowledge extraction and learning
+- **master-architect** - System design and architecture review
 - **orchestrator** - Multi-agent orchestration
+- **nxtg-ceo-loop** - Autonomous CEO decision mode
+- **guardian** - Quality gate and governance enforcement
+- **testing** - Test writing and coverage
+- **qa-sentinel** - Test strategy and quality architecture
+- **crucible-detective** - Review of test quality
+- **security** - Security auditing and vulnerability scanning
+- **compliance** - Compliance verification
+- **governance-verifier** - Verdict on one governance concern
+- **oracle** - Check of changes against directive and scope
+- **detective** - Bug investigation and root cause analysis
+- **incident-commander** - Production incident response
 - **performance** - Performance optimization
 - **refactor** - Code refactoring
-- **release-sentinel** - Release readiness checking
-- **testing** - Test writing and coverage
-- **ui** - UI/UX implementation
-- **oracle** - Strategic analysis and advice
-- **nxtg-ceo-loop** - Autonomous CEO decision mode
+- **api** - API design and implementation
+- **database** - Database design and queries
+- **integration** - Service integration
+- **devops** - CI/CD and deployment
+- **ui** - UI component implementation
+- **design-vanguard** - UI/UX design and design systems
+- **dx-engineer** - Developer experience
+- **docs** - Documentation writing
+- **wordsmith** - Copy, rewriting and editing
+- **release-sentinel** - Release documentation and readiness
+- **analytics** - Data analysis and metrics
+- **learning** - Knowledge extraction and learning
+- **scout** - Competitive and market research
+- **product-strategist** - Product strategy and prioritization
+- **growth-engine** - Growth, launch and SEO
+- **revenue-architect** - Pricing and monetization
 
 ## Step 2: List Agents (`--list`)
 
@@ -85,13 +96,16 @@ Analyze the task description to determine:
 - **Key skills needed**: based on keywords
 
 ### Keyword Mapping
-- Architecture/design/refactor/pattern -> architect agents
-- API/backend/database/auth -> backend agents
-- UI/frontend/component/style -> frontend agents
-- Test/coverage/QA/quality -> testing agents
-- Deploy/docker/CI/pipeline -> devops agents
-- Security/audit/vulnerability -> security agents
-- Docs/readme/changelog -> documentation agents
+- Architecture/system design -> master-architect, planner
+- Refactor/pattern/cleanup -> refactor
+- API/backend/auth -> api, builder
+- Database/schema/query -> database
+- UI/frontend/component/style -> ui, design-vanguard
+- Test/coverage -> testing; QA/test strategy -> qa-sentinel
+- Deploy/docker/CI/pipeline -> devops; outage/incident -> incident-commander
+- Security/audit/vulnerability -> security
+- Docs/readme -> docs; changelog/release -> release-sentinel; copy/landing page -> wordsmith
+- Market/competitor -> scout; pricing -> revenue-architect; roadmap -> product-strategist; launch -> growth-engine
 
 ## Step 4: Agent Selection
 

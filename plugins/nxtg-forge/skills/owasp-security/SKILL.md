@@ -47,16 +47,16 @@ Full vulnerable→fixed code: [reference/owasp-top10.md](reference/owasp-top10.m
 
 | ID | Category | Grep for |
 |----|----------|----------|
-| A01 | Broken Access Control | routes without auth middleware; queries using user IDs with no ownership filter; missing role checks; `origin: "*"` |
-| A02 | Cryptographic Failures | `secret\|password\|key\|token` literals in source (not env); MD5/SHA1 on passwords; `Math.random()`/`random.random()` for security; `verify=False`; `rejectUnauthorized: false` |
-| A03 | Injection | string concatenation in queries; `exec()`/`eval()` with user input; `render_template_string()`; `$where` in Mongo; unsanitized `innerHTML` |
-| A04 | Insecure Design | no rate limit on auth; predictable reset tokens; client-only validation; no lockout; no re-auth on privilege change |
-| A05 | Security Misconfiguration | `origin: "*"`; missing `helmet()`/headers; `DEBUG=true` in prod; stack traces in responses; directory listing |
-| A06 | Vulnerable Components | run the audit command under "Forge security controls" below (Node.js), `pip-audit` or `cargo audit`; unpinned or unmaintained deps |
-| A07 | Auth Failures | password min length < 8; sessions in URLs; no rate limit on `/login`/`/register`; plaintext passwords; missing `httpOnly`/`secure` cookie flags |
-| A08 | Integrity Failures | `pickle.loads()`; `yaml.load()` without `SafeLoader`; `eval()`; `curl … \| bash`; missing CDN subresource integrity |
-| A09 | Logging Failures | no logging middleware; `console.log`-only; secrets/tokens in log output; no alerting on repeated auth failures |
-| A10 | SSRF | `fetch()`/`axios()`/`requests.get()` with user-supplied URL; no hostname allowlist; no protocol restriction; no private-IP block |
+| A01 | Broken Access Control | routes without auth middleware; queries using user IDs with no ownership filter; missing role checks; `origin: "*"`. Also SSRF, which had an entry of its own until 2021: `fetch()`/`axios()`/`requests.get()` with user-supplied URL; no hostname allowlist; no protocol restriction; no private-IP block |
+| A02 | Security Misconfiguration | `origin: "*"`; missing `helmet()`/headers; `DEBUG=true` in prod; stack traces in responses; directory listing |
+| A03 | Software Supply Chain Failures | run the audit command under "Forge security controls" below (Node.js), `pip-audit` or `cargo audit`; unpinned or unmaintained deps; `curl … \| bash`; missing CDN subresource integrity; build steps that fetch unpinned code |
+| A04 | Cryptographic Failures | `secret\|password\|key\|token` literals in source (not env); MD5/SHA1 on passwords; `Math.random()`/`random.random()` for security; `verify=False`; `rejectUnauthorized: false` |
+| A05 | Injection | string concatenation in queries; `exec()`/`eval()` with user input; `render_template_string()`; `$where` in Mongo; unsanitized `innerHTML` |
+| A06 | Insecure Design | no rate limit on auth; predictable reset tokens; client-only validation; no lockout; no re-auth on privilege change |
+| A07 | Authentication Failures | password min length < 8; sessions in URLs; no rate limit on `/login`/`/register`; plaintext passwords; missing `httpOnly`/`secure` cookie flags |
+| A08 | Software or Data Integrity Failures | `pickle.loads()`; `yaml.load()` without `SafeLoader`; `eval()` on received data; updates or webhooks accepted without a signature check |
+| A09 | Security Logging and Alerting Failures | no logging middleware; `console.log`-only; secrets/tokens in log output; no alerting on repeated auth failures |
+| A10 | Mishandling of Exceptional Conditions | empty `catch {}` or `except: pass` around auth, payment or validation; a `catch` that returns `true` or continues (fails open); no rollback after an error; unhandled promise rejections; `unwrap()` on input from outside |
 
 ## API Security Top 10 — detection signals
 

@@ -115,7 +115,7 @@ API:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | REST endpoint design and implementation. Zod validation schemas. Structured error handling. WebSocket protocol design. OpenAPI spec generation. Express middleware patterns. |
-| **L2 Pro Builder** | API endpoints integrate with orchestrator task tracking. Endpoint metrics captured via `forge_capture_knowledge`. |
+| **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas
 
