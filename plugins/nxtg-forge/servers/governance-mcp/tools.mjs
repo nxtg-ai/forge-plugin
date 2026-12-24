@@ -9,6 +9,7 @@
  */
 
 import { execFileSync, execSync, spawn } from "child_process";
+import { spawnTied } from "./child.mjs";
 import { writeFileSync, existsSync, readdirSync, statSync, lstatSync, mkdtempSync, accessSync, constants as fsConstants } from "fs";
 import { join, dirname, delimiter, isAbsolute } from "path";
 import { fileURLToPath } from "url";
@@ -26,14 +27,21 @@ import { hasLock, npmOnCopy } from "./project-npm.mjs";
 /**
  * Run a shell command and return trimmed stdout, or null on failure.
  * @param {string} cmd - Shell command to execute
- * @param {object} [opts] - execSync options override (cwd, timeout, shell, etc.)
+ * The command and everything it started have ended when this returns, also after a timeout.
+ * @param {object} [opts] - spawnSync options override (cwd, timeout, shell, etc.)
  * @returns {string|null} Trimmed stdout, or null if the command exits non-zero or throws
  */
 export function run(cmd, opts = {}) {
   try {
     // stderr is captured, not inherited: /nxtg-forge:status runs these from a `!` step, whose output
     // includes stderr, so a git "not a repository" message would land in the command body.
-    return execSync(cmd, { encoding: "utf-8", timeout: 15000, stdio: ["pipe", "pipe", "pipe"], env: toolEnv(), ...opts }).trim();
+    const { shell = "/bin/sh", ...rest } = opts;
+    const all = { encoding: "utf-8", timeout: 15000, stdio: ["ignore", "pipe", "pipe"], env: toolEnv(), ...rest };
+    if (process.platform === "win32") return execSync(cmd, { ...all, ...opts }).trim();
+    const r = spawnTied(shell, ["-c", cmd], all);
+    if (r.error) throw r.error;
+    if (r.status !== 0) throw new Error(`exit ${r.signal ?? r.status}${r.stderr ? `: ${r.stderr.trim()}` : ""}`);
+    return r.stdout.trim();
   } catch (err) {
     console.error('[governance-mcp] run() failed:', cmd, err.message || err);
     return null;
@@ -119,8 +127,12 @@ const NO_NEWLINE_PATHS = `-type f -not -path $'*\\n*'`;
 export const BUILD_ARTIFACT_EXCLUDES = [...EXCLUDED_DIRS.map((d) => `-not -path "*/${d}/*"`), NO_NEWLINE_PATHS].join(" ");
 // `-not -path` only filters what find prints: find still walks every file under target/ or node_modules, which
 // took over 15 s per command on a large Rust or Node project, so the health tool never answered (DIRECTIVE-NXTG-20261201-05).
-// Every find starts with this: an excluded directory is pruned, never entered. GNU and BSD find both support it.
+// Every find for a count starts with this: an excluded directory is pruned, never entered. GNU and BSD find both support it.
 export const PRUNE_EXCLUDED = `\\( -type d \\( ${EXCLUDED_DIRS.map((d) => `-name "${d}"`).join(" -o ")} \\) -prune \\) -o`;
+// What the secret scan leaves out: dependencies and build output, not Forge's own folders. A folder whose name only
+// contains "dist" or "node_modules" is left out as well, because the scan drops every line with these words.
+const UNFINISHED = "it failed or took over 15 s"; // not "nothing found"
+const PRUNE_UNSCANNED = `\\( -type d \\( ${[...EXCLUDED_DIRS.filter((d) => ![".nxtg-forge", ".claude", ".forge"].includes(d)), "*node_modules*", "*dist*"].map((d) => `-name "${d}"`).join(" -o ")} \\) -prune \\) -o`;
 // A test file, by its name: JS/TS *.test.* / *.spec.* / *.cy.* / __tests__/, Python test_*, *_test.py and tests.py,
 // Go *_test.go, and Rust integration tests (*.rs under a tests/ folder).
 // Rust and Python also keep tests in files with any name, most often beside the code (Rust's #[cfg(test)] module).
@@ -726,7 +738,7 @@ export function getSecurityScan(root = process.env.FORGE_PROJECT_ROOT || process
   if (isEmptyDir(root)) {
     return { findings, audit: null, totalFindings: 0, notMeasured: ["the project directory is empty"] };
   }
-  const grepBlocked = toolsMissing(["grep", "head", "wc"]);
+  const grepBlocked = toolsMissing(["find", "grep", "head", "wc"], "/bin/bash");
   if (grepBlocked) notMeasured.push(`secret and eval() scan: ${grepBlocked}`);
 
   // Check for hardcoded secrets
@@ -738,9 +750,10 @@ export function getSecurityScan(root = process.env.FORGE_PROJECT_ROOT || process
 
   for (const { pattern, label } of grepBlocked ? [] : secretPatterns) {
     const matches = run(
-      `grep -rnI "${pattern}" --include="*.ts" --include="*.js" --include="*.py" . 2>/dev/null | grep -v node_modules | grep -v dist | head -5`,
-      { cwd: appRoot }
+      `find . ${PRUNE_UNSCANNED} \\( \\( -name "*.ts" -o -name "*.js" -o -name "*.py" \\) ${NO_NEWLINE_PATHS} \\) -exec grep -HnI "${pattern}" {} + 2>/dev/null | grep -v node_modules | grep -v dist | head -5`,
+      { cwd: appRoot, shell: "/bin/bash" }
     );
+    if (matches === null) notMeasured.push(`${label.toLowerCase()} scan: ${UNFINISHED}`);
     if (matches) {
       findings.push({
         severity: "high",
@@ -754,9 +767,10 @@ export function getSecurityScan(root = process.env.FORGE_PROJECT_ROOT || process
 
   // Check for eval
   const evalMatches = grepBlocked ? null : run(
-    `grep -rn "eval(" --include="*.ts" --include="*.js" . 2>/dev/null | grep -v node_modules | grep -v dist | wc -l`,
-    { cwd: appRoot }
+    `find . ${PRUNE_UNSCANNED} \\( \\( -name "*.ts" -o -name "*.js" \\) ${NO_NEWLINE_PATHS} \\) -exec grep -Hn "eval(" {} + 2>/dev/null | grep -v node_modules | grep -v dist | wc -l`,
+    { cwd: appRoot, shell: "/bin/bash" }
   );
+  if (evalMatches === null && !grepBlocked) notMeasured.push(`eval() scan: ${UNFINISHED}`);
   if (parseInt(evalMatches) > 0) {
     findings.push({
       severity: "high",
