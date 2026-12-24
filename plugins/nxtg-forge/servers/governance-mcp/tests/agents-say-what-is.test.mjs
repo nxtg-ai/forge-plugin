@@ -39,9 +39,18 @@ describe.each(agents.map((a) => [a.name, a]))('%s', (_, a) => {
   });
 });
 
-it('agent-assign lists every agent once', () => {
-  const list = [...read(PLUGIN, 'commands/agent-assign.md').matchAll(/^- \*\*([a-z-]+)\*\* - /gm)].map((m) => m[1]);
+it('agent-assign lists every agent once, and every number of agents in it is right', () => {
+  const text = read(PLUGIN, 'commands/agent-assign.md');
+  const list = [...text.matchAll(/^- \*\*([a-z-]+)\*\* - /gm)].map((m) => m[1]);
   expect(list.sort()).toEqual(agents.map((a) => a.name).sort());
+  const numbers = [/agents \((\d+)\)/g, /\b(\d+) [a-z -]*agents\b/g].flatMap((re) => [...text.matchAll(re)].map((m) => Number(m[1])));
+  expect(numbers).toEqual([agents.length, agents.length]);
+});
+
+it('no agent, command or skill sends a user to our own machines or house rules', () => {
+  for (const dir of ['agents', 'commands', 'skills']) {
+    for (const f of readdirSync(join(PLUGIN, dir), { recursive: true }).filter((p) => p.endsWith('.md'))) expect(read(PLUGIN, dir, f), join(dir, f)).not.toMatch(/ASIF|~\/projects\//);
+  }
 });
 
 it('a command allows Forge tools under names that exist', () => {

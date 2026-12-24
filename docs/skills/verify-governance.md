@@ -11,16 +11,15 @@
 
 ## What It Provides
 
-Verify Governance encodes the investigation protocol for resolving governance concerns flagged by NXTG-Forge's hook system. When a PostToolUse hook detects a test assertion inconsistency, a scope violation, or a suspicious code change, it blocks continuation and raises a concern. This skill teaches agents how to gather evidence, analyze the concern, and produce a structured verdict with a clear recommendation.
+Verify Governance encodes the investigation protocol for ruling on one governance concern: a warning from the `governance-check` hook, a test that does not match its implementation, or a change that may be out of scope. The hook is advisory: it prints a warning and adds a line to the sentinel log, and never blocks. This skill teaches agents how to gather evidence, analyze the concern, and produce a structured verdict with a clear recommendation.
 
 Without this skill, agents either blindly accept hook warnings (reverting valid changes) or blindly dismiss them (ignoring real problems). With it, agents follow a four-step forensic protocol: identify the concern, gather evidence from implementation files, produce a verdict with cited line numbers, and optionally log the result to the governance sentinel.
 
-The skill is invocable directly via `/verify-governance` and can analyze specific files, the most recent concern, or all pending concerns in batch.
+The skill is invocable directly via `/nxtg-forge:verify-governance` and can analyze specific files, the most recent concern, or all pending concerns in batch.
 
 ## When It Activates
 
-- When a PostToolUse hook blocks with a governance concern
-- When you see "test assertion inconsistency detected" or "scope violation" messages
+- When the `governance-check` hook has printed a "GOVERNANCE: N violation(s)" warning
 - When verifying that a test change aligns with the actual implementation behavior
 - When checking whether a code change is within the current project scope
 
@@ -28,7 +27,7 @@ The skill is invocable directly via `/verify-governance` and can analyze specifi
 
 ### The Four-Step Protocol
 
-Every governance investigation follows the same structure. **Step 1 -- Identify**: extract the concern details from the hook message (file, line, expected vs. actual behavior, hook recommendation). **Step 2 -- Gather Evidence**: read the implementation files to find the actual behavior, checking return types, function signatures, and recent git history. **Step 3 -- Produce Verdict**: output a structured report with evidence table, verdict (JUSTIFIED or REVERT RECOMMENDED), reasoning citing specific line numbers, and recommended action. **Step 4 -- Log**: optionally post the verification result to the governance sentinel API.
+Every governance investigation follows the same structure. **Step 1 -- Identify**: extract the details of the concern (file, line, expected vs. actual behavior). **Step 2 -- Gather Evidence**: read the implementation files to find the actual behavior, checking return types, function signatures, and recent git history. **Step 3 -- Produce Verdict**: output a structured report with evidence table, verdict (JUSTIFIED or REVERT RECOMMENDED), reasoning citing specific line numbers, and recommended action. **Step 4 -- Log**: optionally post the verification result to the governance sentinel API.
 
 ### Evidence Gathering Patterns
 
@@ -40,11 +39,11 @@ Every verdict includes: the concern summary, source (which hook or check), an ev
 
 ### Integration Points
 
-This skill coordinates with three other components: the oracle agent (shares governance analysis patterns), the guardian agent (coordinates on quality concerns), and PostToolUse hooks (responds to their block signals). Understanding these integration points helps agents know when verify-governance is the right tool vs. when to defer to another component.
+This skill coordinates with three other components: the oracle agent (shares governance analysis patterns), the guardian agent (coordinates on quality concerns), and the `governance-check` hook (rules on its warnings). Understanding these integration points helps agents know when verify-governance is the right tool vs. when to defer to another component.
 
 ## How to Leverage It
 
-Invoke `/verify-governance` after any hook block, or ask the agent to verify a specific governance concern. Provide the file path for targeted analysis.
+Invoke `/nxtg-forge:verify-governance` after a warning, or ask the agent to verify a specific governance concern. Provide the file path for targeted analysis.
 
 ### Example: Test Assertion Mismatch
 ```

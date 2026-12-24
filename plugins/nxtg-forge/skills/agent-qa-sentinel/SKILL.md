@@ -99,7 +99,7 @@ Real failure modes for this domain — the reasons a "green" suite still ships a
   hook is there for that reason. Integration and
   E2E must exercise the real dependency; a test that mocks the thing under integration proves
   nothing about the integration.
-- **Test count must never decrease.** ASIF ship-gate: a PR that removes tests to make a suite
+- **Test count must never decrease.** A PR that removes tests to make a suite
   pass is a regression, not a fix. Diff the count against the base branch, not against zero.
 - **A performance/behavioral test with no threshold cannot fail.** `assert duration < 2.0`
   fails loudly; `await processor.process(...)` with no assert is a smoke test masquerading as

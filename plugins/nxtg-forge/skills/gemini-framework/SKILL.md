@@ -28,8 +28,8 @@ It respects `.gitignore` and `.geminiignore` when scanning. The context filename
 ### Memory Commands
 
 - `/memory show` — inspect the fully-assembled loaded context
+- `/memory list` — list the `GEMINI.md` files in use
 - `/memory refresh` — rescan after editing any `GEMINI.md`
-- `/memory add <text>` — append to `~/.gemini/GEMINI.md`
 
 ## `.gemini/settings.json`
 
@@ -89,7 +89,7 @@ When a project uses Forge and still carries files from the old client:
 | Aspect | Claude Code (Forge) | Gemini CLI |
 |--------|--------------------|------------|
 | Config file | `CLAUDE.md` | `GEMINI.md` (name configurable) |
-| Hierarchical scan | `@import` chain, no auto parent-scan | Yes — scans parents to `.git` root |
+| Hierarchical scan | Yes — the working directory and the ones above it at the start; a subdirectory when Claude first works with a file there | Yes — scans parents to `.git` root |
 | Imports | `@path` in CLAUDE.md | `@file.md` in GEMINI.md |
 | Skills | Plugin `skills/*/SKILL.md` | Agent skills in `.gemini/skills/` or `.agents/skills/`, and the same folders under `~`; playbooks via `@import` |
 | Commands | Plugin `commands/*.md` | `.gemini/commands/*.toml` |
@@ -104,13 +104,13 @@ When a project uses Forge and still carries files from the old client:
 - **`approvalMode` is under `general`, not `tools`.** It is `general.defaultApprovalMode`. Older examples that wrote `tools.approvalMode` silently no-op — the key is ignored, and the CLI keeps prompting. Do not repeat that mistake when advising a user.
 - **settings.json migrated flat → nested.** Pre-migration blog posts and README snippets use flat keys (`contextFileName`, `vimMode`, `autoAccept`) that are silently ignored by current versions. The live schema nests them (`context.fileName`, `general.vimMode`, `general.defaultApprovalMode`). Verify against `schemas/settings.schema.json` in the gemini-cli repo before quoting a key.
 - **`GEMINI_SYSTEM_MD` wipes ALL built-in instructions**, including tool-use guidance. A minimal `system.md` that omits `${AvailableTools}`/`${AgentSkills}` produces a model that can't see its own tools/skills. Always re-inject the pieces you still need via template variables.
-- **`GEMINI_SYSTEM_MD` value is overloaded.** `1`/`true` means "load `.gemini/system.md`"; any other string is treated as a **file path**, not a boolean. A typo'd truthy value (`yes`, `on`) becomes a path that doesn't exist and the override silently fails to apply.
+- **`GEMINI_SYSTEM_MD` value is overloaded.** `1`/`true` means "load `.gemini/system.md`"; any other string is treated as a **file path**, not a boolean. A typo'd truthy value (`yes`, `on`) becomes a path that doesn't exist, and the CLI stops with `missing system prompt file '<path>'`. `0`/`false` switches the override off.
 - **Context is concatenated, not overridden.** A subdirectory `GEMINI.md` does NOT replace the project root's — both load. Contradictory instructions across levels both reach the model. There is no "most-specific-wins" resolution like some tools have.
 - **`.geminiignore` filters context, not just tool access.** A `GEMINI.md` (or `@import` target) under an ignored path won't load, so context can silently go missing without an error.
 
 ## Sources
 
-Read on 2026-12-24 for the comparison table: https://geminicli.com/docs/extensions, https://geminicli.com/docs/hooks, https://geminicli.com/docs/cli/skills/, https://geminicli.com/docs/core/subagents/, https://geminicli.com/docs/cli/custom-commands/
+Read on 2026-12-24 for the comparison table: https://geminicli.com/docs/extensions, https://geminicli.com/docs/hooks, https://geminicli.com/docs/cli/skills/, https://geminicli.com/docs/core/subagents/, https://geminicli.com/docs/cli/custom-commands/, https://geminicli.com/docs/reference/commands, https://code.claude.com/docs/en/memory
 
 - Google's notice, "Transitioning Gemini CLI to Antigravity CLI" — https://github.com/google-gemini/gemini-cli/discussions/27274
 - Gemini CLI configuration reference — https://geminicli.com/docs/reference/configuration/

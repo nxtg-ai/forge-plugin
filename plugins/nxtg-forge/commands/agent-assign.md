@@ -156,7 +156,7 @@ After the agent completes:
 ## Manual Override
 
 If `--agent <name>` specified:
-1. Verify the agent name matches one of the 22 built-in plugin agents listed above
+1. Verify the agent name matches one of the 33 built-in plugin agents listed above
 2. Display agent info
 3. Confirm assignment
 

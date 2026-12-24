@@ -12,11 +12,11 @@
 
 ## What It Does
 
-`/nxtg-forge:status` is the zero-context-friendly command you run at the start of every session. It gathers data from eight sources in parallel -- project metadata, git history, test results, governance state, orchestrator task board, build output, agent/command/hook inventory, and health scores -- then renders a richly formatted markdown dashboard with progress bars, tables, and color-coded headers.
+`/nxtg-forge:status` is the zero-context-friendly command you run at the start of every session. A script computes it from project metadata, git history, the number of test files and test cases, governance state, the orchestrator, the plugin's inventory, and the health score, and it is printed as markdown with progress bars and tables. **The report counts your tests; it does not run them, and it does not run your type checker.** Claude runs the tests only for `--tests`, and the type checker or `cargo check` only for the Build section that it may add after the report.
 
 The health section is the centerpiece: five dimensions (Tests, Types, Security, Docs, Project) are scored against their actual point maximums and displayed as 20-character ASCII bars (`[####....]`). An overall letter grade (A through F) gives you an instant read on project health. Every section uses pipe-delimited markdown tables that render with borders, bold text, and color in Claude Code's TUI.
 
-Without this command, you would need to run `git status`, `git log`, your test runner, your type checker, `npm audit`, and manually inspect governance files -- then mentally combine the results. `/nxtg-forge:status` does all of that in one invocation and ends with an interactive menu that turns the dashboard from a dead-end into a launchpad for your next action.
+Without this command, you would run `git status`, `git log` and `npm audit`, count tests, and read the governance files yourself -- then combine the results. `/nxtg-forge:status` does that in one invocation and ends with an interactive menu that turns the dashboard from a dead-end into a launchpad for your next action.
 
 ## Syntax & Options
 
@@ -75,7 +75,7 @@ Returns a structured JSON object with all gathered data, suitable for piping to 
 
 Pipe `/nxtg-forge:status --json` into a checkpoint to create a time-series of health scores across sessions. Compare JSON snapshots to track whether health is trending up or down over a sprint.
 
-Run `/nxtg-forge:status --git` when you only need to see recent commits and uncommitted changes -- it skips tests and builds for instant results.
+Run `/nxtg-forge:status --git` when you only need to see recent commits and uncommitted changes.
 
 ## Combines With
 
