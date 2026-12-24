@@ -21,7 +21,8 @@ if [ "$MODE" = "auto" ]; then
     ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
     if [ -z "${FORGE_ENFORCE:-}" ] && [ ! -f "$ROOT/.claude/forge-enforce.json" ]; then exit 0; fi
     command -v node >/dev/null 2>&1 || { echo "[Forge] Enforcement was requested but node is not installed; no task began."; exit 0; }
-    exec node "$ENGINE" auto
+    node "$ENGINE" auto || echo "[Forge] Enforcement was requested but no task began: the check stopped with exit $?."
+    exit 0
 fi
 
 INPUT="$(cat 2>/dev/null)"
@@ -44,7 +45,7 @@ state_file() {
     local at root id
     source "$(dirname "${BASH_SOURCE[0]}")/security-lib-json.sh"
     at="$(security_json_field "$INPUT" cwd)" || return 1
-    root="$(CDPATH= cd -P -- "${at:-.}" 2>/dev/null && { git rev-parse --show-toplevel 2>/dev/null || pwd; })" || return 1
+    root="$(CDPATH= cd -P -- "${at:-.}" 2>/dev/null && { git -c safe.bareRepository=explicit rev-parse --show-toplevel 2>/dev/null || pwd; })" || return 1
     root="$(CDPATH= cd -P -- "$root" 2>/dev/null && pwd)" || return 1
     id="$(printf '%s' "$root" | { sha256sum 2>/dev/null || shasum -a 256 2>/dev/null; })"
     [ "${#id}" -gt 16 ] || return 1
@@ -70,14 +71,17 @@ could_not_check() {
     exit 0
 }
 
-# Fast path: every state says that its task ended, or there is none -> nothing to enforce. A state that says neither
-# goes to the engine, which looks only at the one of this project.
+# Fast path: this project has no state, or a whole one (its last line is the closing brace) that says that the task
+# ended -> nothing to enforce. Everything else goes to the engine. The states of other projects are not opened.
 nothing_active() {
+    local file
     [ -d "$SD" ] || return 0
     [ -r "$SD" ] && [ -x "$SD" ] || return 1
     set -- "$SD"/*.json
     [ -e "$1" ] || [ -L "$1" ] || return 0
-    [ "$(grep -ls '"status": "ended"' "$@" 2>/dev/null | wc -l)" -eq "$#" ]
+    file="$(state_file)" || return 1
+    [ -e "$file" ] || [ -L "$file" ] || return 0
+    [ -f "$file" ] && [ -r "$file" ] && [ "$(tail -n 1 "$file" 2>/dev/null)" = "}" ] && grep -q '^  "status": "ended",$' "$file" 2>/dev/null
 }
 if nothing_active; then
     [ "$MODE" = "guard" ] && touches_state || exit 0

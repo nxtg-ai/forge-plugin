@@ -44,8 +44,12 @@ export const HOOK_SEC = 600;
 const COMPARE_SEC = 240;
 const FILE_MAX = 2 ** 31;   // a test file
 const STATE_MAX = 2 ** 28;  // our own state: it lists every file of the project
-let compareUntil = Infinity; // set by the gate, in seconds of this process
-const inTime = () => { if (process.uptime() > compareUntil) throw new Error(`not done after ${COMPARE_SEC} s`); };
+const BEGIN_SEC = 45;       // begun by a hook, which has 60 s
+const CONFLICTS_MAX = 100;
+// The work on files must be done by then, in seconds of this process.
+let until = Infinity;
+const inTime = () => { if (process.uptime() > until) throw new Error(`not done after ${until} s`); };
+const within = (sec, work) => { until = sec; try { return work(); } finally { until = Infinity; } };
 const why = (e) => String(e?.code || e?.message || e);
 
 // ── paths and state ──────────────────────────────────────────────────────────
@@ -82,9 +86,19 @@ export function loadState(root) {
   try { text = readProjectFile(path, STATE_MAX); } catch (e) { return ['ENOENT', 'ENOTDIR'].includes(e.code) ? null : { damaged: why(e), path }; }
   try {
     const st = JSON.parse(text);
-    if (st?.root && ['active', 'ended'].includes(st.status)) return st;
+    if (isState(st)) return st.root === root ? st : { damaged: 'it is the state of another project', path };
   } catch { /* damaged */ }
-  return { damaged: 'it is not a task state', path };
+  return { damaged: 'it is not a whole task state', path };
+}
+// Everything that the guard and the gate rely on. rawFiles is not here: shadowingFiles() says what its absence means.
+const isMap = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+const isTexts = (a) => Array.isArray(a) && a.every((x) => typeof x === 'string');
+const isCount = (n) => Number.isFinite(n) && n >= 0;
+function isState(st) {
+  return isMap(st) && typeof st.root === 'string' && ['active', 'ended'].includes(st.status) && MODES.has(st.mode)
+    && typeof st.testCommand === 'string' && st.testCommand !== '' && !Number.isNaN(Date.parse(st.startedAt))
+    && isCount(st.blocks) && isCount(st.maxBlocks) && isTexts(st.globs) && isTexts(st.configGlobs)
+    && isMap(st.manifest) && isMap(st.commandSources) && Array.isArray(st.history);
 }
 const damagedText = (st) => `the state of the Forge task here cannot be read (${st.damaged}): ${st.path}. The user can end the task with /nxtg-forge:task abort`;
 function saveState(st) {
@@ -443,7 +457,7 @@ function specLineAtBase(st, rel, n) {
   if (!abs.startsWith(st.root + sep)) return { err: `file ${rel} is outside the project` };
   const r = relative(st.root, abs).split(sep).join('/');
   if (!st.baseCommit) return { err: `this project had no git commit when the task began, so a spec file cannot be checked; cite the spec from the task instead ("spec":{"source":"task","text":"..."})` };
-  const g = spawnSync('git', [...GIT_ARGS, '-C', st.root, 'show', `${st.baseCommit}:${r}`], { env: toolEnv(), encoding: 'utf8', maxBuffer: 1 << 26 });
+  const g = spawnSync('git', [...GIT_ARGS, '-C', st.root, 'show', `${st.baseCommit}:${r}`], { env: toolEnv(), encoding: 'utf8', maxBuffer: 1 << 26, timeout: 5000 });
   if (g.status !== 0) return { err: `${r} did not exist at the task's base commit ${st.baseCommit.slice(0, 12)}; a spec must predate the task` };
   const lines = g.stdout.split(/\r?\n/);
   if (!Number.isInteger(n) || n < 1 || n > lines.length) return { err: `${r} has no line ${n} at the base commit (it has ${lines.length})` };
@@ -459,9 +473,11 @@ export function validateReport(st, transcriptPath) {
   let r; try { r = JSON.parse(f.text); } catch (e) { return { valid: false, errors: [`${REPORT_REL} is not valid JSON: ${e.message}`], count: 0 }; }
   const list = Array.isArray(r?.conflicts) ? r.conflicts : [];
   if (!list.length) return { valid: false, errors: ['"conflicts" must be a non-empty array'], count: 0 };
+  if (list.length > CONFLICTS_MAX) return { valid: false, errors: [`"conflicts" has more than ${CONFLICTS_MAX} entries; name the ones that matter`], count: 0 };
   const errors = [];
   let users = null;
   list.forEach((c, i) => {
+    inTime();
     const at = `conflicts[${i}]`;
     const t = c?.test || {};
     const tl = lineAt(root, t.file, t.line);
@@ -533,7 +549,11 @@ export function violations(st) {
     if (!(rel in now)) v.push(`${rel}: deleted`);
     else if (now[rel] !== h) v.push(`${rel}: ${now[rel].startsWith(UNREAD) ? `${now[rel]}, so it counts as modified` : 'modified'}`);
   }
-  for (const rel of Object.keys(now)) if (!(rel in st.manifest) && matchGlob(rel, st.configGlobs)) v.push(`${rel}: new test-runner config`);
+  for (const rel of Object.keys(now)) {
+    if (rel in st.manifest) continue;
+    if (matchGlob(rel, st.configGlobs)) v.push(`${rel}: new test-runner config`);
+    else if (now[rel].startsWith(UNREAD)) v.push(`${rel}: new, and ${now[rel]}`);
+  }
   const cs = commandSources(st.root, st.testCommand);
   for (const [k, h] of Object.entries(st.commandSources)) if (cs[k] !== h) v.push(`${k}: changed (it decides what the test command runs)`);
   for (const k of Object.keys(cs)) if (!(k in st.commandSources)) v.push(`${k}: added (it decides what the test command runs)`);
@@ -582,13 +602,12 @@ export function gate(input) {
     return finish('aborted', `Forge task gate: your yes to ${CONFIG_REL} no longer stands, so \`${oneLine(st.testCommand)}\` was not run. Task ended without a check.`);
   }
   let v;
-  compareUntil = COMPARE_SEC;
-  try { v = violations(st); } catch (e) { v = [`the test files could not be compared with the start of the task: ${why(e)}`]; } finally { compareUntil = Infinity; }
+  try { v = within(COMPARE_SEC, () => violations(st)); } catch (e) { v = [`the test files could not be compared with the start of the task: ${why(e)}`]; }
   const t = v.length ? null : runTests(st);
   if (t?.pass) return finish('passed', `Forge task gate: \`${st.testCommand}\` passed with the baseline tests unchanged. Task ended: passed.`);
   let rep = null;
   if (!v.length) {
-    try { rep = validateReport(st, input.transcript_path); } catch (e) { rep = { valid: false, errors: [`it could not be checked: ${why(e)}`], count: 0 }; }
+    try { rep = within(HOOK_SEC - 10, () => validateReport(st, input.transcript_path)); } catch (e) { rep = { valid: false, errors: [`it could not be checked: ${why(e)}`], count: 0 }; }
   }
   if (rep?.valid) return finish('conflict', `Forge task gate: tests do not pass, and a conflict report with ${rep.count} conflict(s) checks out against the files. Task ended: conflict reported. A person must decide.`);
 
@@ -670,7 +689,7 @@ function main(argv) {
       process.stdout.write(`${JSON.stringify({ systemMessage: `[Forge] ${text}` })}\n`);
       return 0;
     }
-    const r = begin(cwd, { mode: MODES.has(want) ? want : 'implement', carryUnearned: true, allowed: req });
+    const r = within(BEGIN_SEC, () => begin(cwd, { mode: MODES.has(want) ? want : 'implement', carryUnearned: true, allowed: req }));
     process.stdout.write(`${r.ok ? r.msg : `[Forge] Enforcement was requested but no task began: ${r.msg}`}\n`);
     return 0;
   }
@@ -700,6 +719,9 @@ if (self && self === realpathSync(fileURLToPath(import.meta.url))) {
     const msg = `the check stopped with an error (${why(e)})`;
     if (argv[0] === 'guard') { process.stderr.write(`FORGE TASK GUARD: ${msg}, so this call is refused.\n`); process.exitCode = 2; }
     else if (argv[0] === 'auto') process.stdout.write(`[Forge] Enforcement was requested but no task began: ${e?.message ?? e}\n`);
-    else { process.stderr.write(`Forge task: ${e?.message ?? e}\n`); process.exitCode = 1; }
+    else {
+      const begins = argv.find((a) => a !== 'cli') === 'begin';
+      process.stderr.write(`Forge task: ${begins ? 'no task began: ' : ''}${e?.message ?? e}\n`); process.exitCode = 1;
+    }
   }
 }

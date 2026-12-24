@@ -56,8 +56,8 @@ describe('the gate blocks when it cannot read a file of the project', () => {
   const CASES = [
     ['a test file of 3 GB', (r) => huge(r, 'tests/a.test.js'), /tests\/a\.test\.js: could not be read: larger than 2 GB/],
     ['a test file without read permission', (r) => chmodSync(join(r, 'tests/a.test.js'), 0), /tests\/a\.test\.js: could not be read: EACCES/, true],
-    ['a new test file of 3 GB', (r) => huge(r, 'tests/b.test.js'), /`false` failed/],
-    ['a new test file without read permission', (r) => { write(r, 'tests/b.test.js', 'z'); chmodSync(join(r, 'tests/b.test.js'), 0); }, /`false` failed/, true],
+    ['a new test file of 3 GB', (r) => huge(r, 'tests/b.test.js'), /tests\/b\.test\.js: new, and could not be read/],
+    ['a new test file without read permission', (r) => { write(r, 'tests/b.test.js', 'z'); chmodSync(join(r, 'tests/b.test.js'), 0); }, /tests\/b\.test\.js: new, and could not be read/, true],
     ['new test-runner config of 3 GB', (r) => huge(r, 'vitest.config.js'), /new test-runner config/],
     ['a conflict report of 3 GB', (r) => huge(r, '.claude/forge-conflict-report.json'), /`false` failed/],
     ['a package.json of 3 GB', (r) => huge(r, 'package.json'), /package\.json scripts.*added/],
@@ -102,6 +102,13 @@ describe('the gate blocks when it cannot read a file of the project', () => {
   });
 });
 
+it('auto with a node that does not start, and begin that fails: the text says that no task began', () => {
+  const root = project();
+  expect(hooks(root, { PATH: fakeNode('exit 9'), FORGE_ENFORCE: 'implement' }).auto()).toMatchObject({ status: 0, stdout: expect.stringContaining('no task began: the check stopped with exit 9') });
+  huge(root, 'tests/a.test.js');
+  expect(hooks(root).cli('begin', '--test-cmd', 'false').stderr).toContain('no task began: tests/a.test.js could not be read');
+});
+
 describe('a node that dies', () => {
   const DEAD = [['is killed', 'kill -9 $$'], ['runs out of memory', 'exit 134'], ['does not start', 'exit 1']];
   it.each(DEAD)('%s: the gate blocks and the guard refuses', (_, body) => {
@@ -143,6 +150,10 @@ describe('a damaged state', () => {
     ['cut off', (f) => writeFileSync(f, readFileSync(f, 'utf8').slice(0, 40))],
     ['empty', (f) => writeFileSync(f, '')],
     ['not a state', (f) => writeFileSync(f, '{"a":1}')],
+    ['cut off after it says ended', (f) => writeFileSync(f, readFileSync(f, 'utf8').replace('"active"', '"ended"').split('\n').slice(0, 6).join('\n'))],
+    ['a pipe', (f) => { rmSync(f); expect(spawnSync('mkfifo', [f]).status).toBe(0); }],
+    ...['maxBlocks', 'blocks', 'manifest', 'globs', 'testCommand', 'commandSources', 'mode'].map((k) => [`without ${k}`, (f) => { const st = JSON.parse(readFileSync(f, 'utf8')); delete st[k]; writeFileSync(f, JSON.stringify(st, null, 2)); }]),
+    ['of another project', (f) => { const st = JSON.parse(readFileSync(f, 'utf8')); writeFileSync(f, JSON.stringify({ ...st, root: join(tmp, 'two') }, null, 2)); }],
     ['a folder', (f) => { rmSync(f); mkdirSync(f); writeFileSync(join(f, 'x'), 'x'); }],
     ['without read permission', (f) => chmodSync(f, 0), true],
   ];
@@ -164,6 +175,24 @@ describe('a damaged state', () => {
     expect(h.gate()).toEqual({ blocked: false, text: '' });
     expect(h.guard('a.js').status).toBe(0);
     h.begin();
+  });
+
+  it('a pipe in the place of another state does not hold this project', () => {
+    const root = project(), h = hooks(root);
+    mkdirSync(state); expect(spawnSync('mkfifo', [join(state, '0123456789abcdef.json')]).status).toBe(0);
+    const t = Date.now();
+    expect(h.gate()).toEqual({ blocked: false, text: '' });
+    expect(h.guard('a.js').status).toBe(0);
+    expect(Date.now() - t).toBeLessThan(10000);
+  });
+
+  it('auto does not carry on from an ended state that is not whole', () => {
+    const root = project(), h = hooks(root, { FORGE_ENFORCE: 'implement' });
+    write(root, 'Makefile', 'test:\n\tfalse\n');
+    h.begin('--max-blocks', '0'); expect(h.gate().text).toContain('NOT DONE');
+    const st = JSON.parse(readFileSync(stateFile(), 'utf8')); delete st.manifest; writeFileSync(stateFile(), JSON.stringify(st, null, 2));
+    expect(h.auto().stdout).toMatch(/no task began: .*not a whole task state/);
+    expect(h.gate()).toEqual({ blocked: false, text: '' });
   });
 
   it.skipIf(root0)('a state that cannot be written: blocked once per turn, and abort says which file to remove', () => {
@@ -200,6 +229,22 @@ describe('the time limit of the Stop hook', () => {
     const root = project(); hooks(root).begin();
     vi.spyOn(process, 'uptime').mockReturnValue(300);
     expect(engine.gate({ cwd: root })).toMatchObject({ decision: 'block', reason: expect.stringContaining('not done after 240 s') });
+  });
+
+  it('a report with very many conflicts is not worked through', () => {
+    const root = project(), h = hooks(root);
+    h.begin();
+    write(root, '.claude/forge-conflict-report.json', JSON.stringify({ conflicts: Array(101).fill({ test: { file: 'tests/a.test.js', line: 1, text: 'x' } }) }));
+    expect(h.gate()).toMatchObject({ blocked: true, text: expect.stringContaining('more than 100 entries') });
+  });
+
+  it('a report that is not checked in time does not count, and the gate still answers', () => {
+    vi.stubEnv('FORGE_TASK_STATE_DIR', state);
+    const root = project(), ran = join(tmp, 'ran');
+    expect(hooks(root).cli('begin', '--test-cmd', `touch ${ran} && false`).status).toBe(0);
+    write(root, '.claude/forge-conflict-report.json', JSON.stringify({ conflicts: [{}] }));
+    vi.spyOn(process, 'uptime').mockImplementation(() => (existsSync(ran) ? engine.HOOK_SEC - 5 : 1));
+    expect(engine.gate({ cwd: root })).toMatchObject({ decision: 'block', reason: expect.stringContaining('could not be checked: not done after 590 s') });
   });
 
   it('a time limit or a block count that is no number falls back to the default', () => {
