@@ -208,7 +208,7 @@ describe("forge_get_governance_health", () => {
 
     const result = getHealthScore();
 
-    assert.equal(result.score, 45, `Empty project should score exactly 45 (git:10+readme:10+filesize:10+security:15), got ${result.score}`);
+    assert.equal(result.score, 56, `45 of the 80 points that could be measured (git:10+readme:10+filesize:10+security:15), got ${result.score}`);
     assert.equal(result.grade, "F", `Empty project should be grade F, got ${result.grade}`);
     assert.ok(Array.isArray(result.checks));
     // Should not crash
@@ -618,16 +618,16 @@ describe("forge_get_code_metrics", () => {
     cleanup(dir);
   });
 
-  it("returns 0 for empty project", () => {
+  it("returns null, not 0, for a project without a manifest", () => {
     gitInit(dir);
     gitCommitAll(dir, "init");
     withProject(dir);
 
     const result = getCodeMetrics();
 
-    assert.equal(result.sourceFiles, 0);
-    assert.equal(result.testFiles, 0);
-    assert.equal(result.testFileRatio, 0);
+    assert.equal(result.sourceFiles, null);
+    assert.equal(result.testFiles, null);
+    assert.equal(result.testFileRatio, null);
     assert.equal(result.projectType, "unknown");
 
     cleanup(dir);

@@ -136,17 +136,20 @@ const TEST_CASE = {
   python: "^[[:space:]]*(async[[:space:]]+)?def[[:space:]]+test_",
 };
 
+const MANIFESTS = ["package.json", "Cargo.toml", "pyproject.toml", "go.mod"];
+const NOT_APP_DIRS = ["node_modules", ".git", ".nxtg-forge", ".claude", ".forge"];
+// Without a manifest nothing says which language the project has, so 0 tests would only mean "none that Forge knows".
+const NO_MANIFEST = "no package.json, Cargo.toml, pyproject.toml or go.mod in this folder or one folder down, so Forge does not know "
+  + "the project's language. To have its tests counted, add the one your project uses, or open the folder that has it";
+
 /**
  * Find the directory that contains the project manifest (package.json, Cargo.toml, etc.).
  * Checks startDir first (preserves existing behavior), then walks one level deep.
  * Skips node_modules, .git, .nxtg-forge, .claude, .forge.
  */
 export function findApplicationRoot(startDir) {
-  const manifests = ["package.json", "Cargo.toml", "pyproject.toml", "go.mod"];
-  const excluded = ["node_modules", ".git", ".nxtg-forge", ".claude", ".forge"];
-
   // 1. Check startDir itself first
-  for (const m of manifests) {
+  for (const m of MANIFESTS) {
     if (existsSync(join(startDir, m))) return startDir;
   }
 
@@ -155,9 +158,9 @@ export function findApplicationRoot(startDir) {
     const entries = readdirSync(startDir, { withFileTypes: true });
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
-      if (excluded.includes(entry.name)) continue;
+      if (NOT_APP_DIRS.includes(entry.name)) continue;
       const candidate = join(startDir, entry.name);
-      for (const m of manifests) {
+      for (const m of MANIFESTS) {
         if (existsSync(join(candidate, m))) return candidate;
       }
     }
@@ -282,7 +285,7 @@ export function getGitStatus(root = process.env.FORGE_PROJECT_ROOT || process.cw
  * Collect code metrics for the project: file counts, test ratios, line counts, and dependencies.
  * Uses `findApplicationRoot` to locate the manifest; build artifact directories are excluded.
  * @param {string} [root] - Project root directory (defaults to FORGE_PROJECT_ROOT or cwd)
- * A count that could not be taken (find, wc, xargs or grep missing, or an empty project directory) is null,
+ * A count that could not be taken (find, wc, xargs or grep missing, no manifest, or an empty project directory) is null,
  * never 0, and `notMeasured` names the field and the reason.
  * @returns {{ projectType: string, sourceFiles: number|null, testFiles: number|null, testCaseCount: number|null, testFileRatio: number|null, testCoverage: number|null, totalLines: number|null, largeFiles: string[]|null, dependencies: number, devDependencies: number, notMeasured: Object<string, string> }}
  */
@@ -290,11 +293,12 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   const appRoot = findApplicationRoot(root);
   const notMeasured = {};
   const empty = isEmptyDir(root) ? "the project directory is empty" : null;
+  const unknown = empty || (MANIFESTS.some((m) => existsSync(join(appRoot, m))) ? null : NO_MANIFEST);
   // Each count is a shell pipeline; it is taken only when its tools are present.
-  const countBlocked = empty || toolsMissing(["find", "wc"], "/bin/bash");
-  const linesBlocked = empty || toolsMissing(["find", "sed", "tr", "xargs", "wc", "tail"], "/bin/bash");
+  const countBlocked = unknown || toolsMissing(["find", "wc"], "/bin/bash");
+  const linesBlocked = unknown || toolsMissing(["find", "sed", "tr", "xargs", "wc", "tail"], "/bin/bash");
   const largeBlocked = empty || toolsMissing(["find", "wc", "sort", "head", "awk"], "/bin/bash");
-  const casesBlocked = empty || toolsMissing(["find", "grep", "wc"], "/bin/bash");
+  const casesBlocked = unknown || toolsMissing(["find", "grep", "wc"], "/bin/bash");
   // A pipeline that fails gives null from run(); a count that does not parse is not a measurement either.
   const count = (raw) => (raw === null || !/^\s*\d+\s*$/.test(raw) ? null : parseInt(raw, 10));
   // The last line of `wc -l` is the count, then "total" for many files or the file name for a single one.
@@ -314,7 +318,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   const hasGoMod = existsSync(join(appRoot, "go.mod"));
 
   let projectType = "unknown";
-  let sourceExt = "*.ts";
+  let sourceExt = null; // nothing is counted without a manifest
   if (hasPackageJson) {
     projectType = "node";
     sourceExt = "*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}";
@@ -417,7 +421,6 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
     };
     const cmd = patterns[projectType];
     if (casesBlocked) { notMeasured.testCaseCount = casesBlocked; return null; }
-    if (!cmd) return 0; // no test-case pattern for this project type: nothing to count
     const n = count(run(cmd, { cwd: appRoot, shell: "/bin/bash" }));
     if (n === null) notMeasured.testCaseCount = "grep failed or took over 15 s";
     return n;
@@ -1069,7 +1072,7 @@ export async function generateDashboard(root = process.env.FORGE_PROJECT_ROOT ||
       <div class="card rounded-xl p-5">
         <div class="text-xs text-slate-500 uppercase tracking-wider mb-1">Test Files</div>
         <div class="text-2xl font-bold text-slate-100">${metrics.testFiles ?? "n/a"}</div>
-        <div class="text-xs ${(metrics.testCoverage ?? 0) >= 50 ? "text-emerald-400" : "text-amber-400"} mt-1">${metrics.testCoverage !== null ? `${metrics.testCoverage}% coverage` : metrics.testCaseCount > 0 ? `${metrics.testCaseCount} test cases` : `${metrics.testFileRatio}% file ratio`}</div>
+        <div class="text-xs ${(metrics.testCoverage ?? 0) >= 50 ? "text-emerald-400" : "text-amber-400"} mt-1">${metrics.testCoverage !== null ? `${metrics.testCoverage}% coverage` : metrics.testCaseCount > 0 ? `${metrics.testCaseCount} test cases` : metrics.testFileRatio === null ? NOT_MEASURED : `${metrics.testFileRatio}% file ratio`}</div>
       </div>
       <div class="card rounded-xl p-5">
         <div class="text-xs text-slate-500 uppercase tracking-wider mb-1">Commits</div>
@@ -1487,7 +1490,15 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
     ...allTracked.filter(f => TEST_FILE_NAME.test(f)), ...holdCases(TEST_CASE.rust, "*.rs"), ...holdCases(TEST_CASE.python, "*.py"),
   ])].filter(counted);
 
-  if (testFiles.length > 0 && srcFiles.length > 0) {
+  // The same rule as findApplicationRoot(), on the commit.
+  const hasManifest = allTracked.some((f) => {
+    const parts = f.split("/");
+    return parts.length <= 2 && MANIFESTS.includes(parts.at(-1)) && (parts.length === 1 || !NOT_APP_DIRS.includes(parts[0]));
+  });
+
+  if (!hasManifest) {
+    checks.push({ name: "Test Coverage", status: NOT_MEASURED, points: null, note: NO_MANIFEST });
+  } else if (testFiles.length > 0 && srcFiles.length > 0) {
     const density = testFiles.length / srcFiles.length;
     const testScore = density >= 5 ? 20 : density >= 3 ? 15 : density >= 1 ? 10 : 5;
     score += testScore;
@@ -1584,6 +1595,9 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
     points: securityPoints,
     note: securityNotes.length ? securityNotes.join(", ") : "clean — committed-tree (npm-audit env-band)",
   });
+
+  // A check that was not measured does not count: the score is the share of the points the others could give, of 90.
+  if (!hasManifest) score = Math.round((score / 70) * 90);
 
   const grade = score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : "F";
 

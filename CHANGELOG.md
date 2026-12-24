@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Changed
 
 - **The marketplace serves v3.14.17.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.17` at its release commit, so `claude plugin update` delivers the security fix.
+- **Tests are "not measured" when Forge does not know the project's language.** Without a `package.json`, `Cargo.toml`, `pyproject.toml` or `go.mod` in the folder or one folder down, every tool said 0 tests and took 20 points off, for example in a Java project. Now the check does not count against the score, and the report says what to add. The source file and line counts are "not measured" there too.
 
 ## [3.14.17] — 2026-12-24
 
