@@ -16,6 +16,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Changed
 
+- **The docs name forge 1.8.7 as the minimum orchestrator version.** With an earlier version, a project that someone else made can lead forge to read or overwrite a file outside that project (GHSA-pgjh-24vm-gv4p). The live tests with both servers, and with the dashboard, now run on forge 1.8.7.
+- `UAT-GUIDE.md` states the right number of commands, agents, skills and hooks and lists all 24 commands, and the count check on every PR now reads it (#224, thanks @jay23606).
 - **The marketplace serves v3.14.14.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.14` at its release commit, so `claude plugin update` delivers the Python and Go test counts and the forge-ui v3.5.14 install docs.
 
 ### Fixed

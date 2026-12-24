@@ -1,6 +1,6 @@
 # What the Forge Plugin Ships
 
-This page lists what the Forge plugin and its orchestrator companion do in the release users install today: plugin v3.14.2 and forge v1.8.0. It compares Forge with no other tool. Each line can be checked against the files at the `v3.14.2` tag.
+This page lists what the Forge plugin and its orchestrator companion do in the [latest release](https://github.com/nxtg-ai/forge-plugin/releases/latest), used with forge v1.8.7 or later. It compares Forge with no other tool. Each line can be checked against the files at that release's tag.
 
 ## Hooks that block
 

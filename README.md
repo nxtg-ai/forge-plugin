@@ -109,6 +109,8 @@ curl -fsSL https://forge.nxtg.ai/install.sh | sh
 forge init
 ```
 
+**Use forge 1.8.7 or later.** With an earlier version, a project that someone else made can lead forge to read or overwrite a file outside that project ([GHSA-pgjh-24vm-gv4p](https://github.com/nxtg-ai/forge-orchestrator/security/advisories/GHSA-pgjh-24vm-gv4p)). If `forge --version` prints an older one, get the newest from the [releases page](https://github.com/nxtg-ai/forge-orchestrator/releases/latest).
+
 One Rust binary with no runtime dependencies. It keeps the task board, file locks and shared knowledge that separate AI tools work from.
 
 Once `forge init` has run, and the orchestrator's tools are in the session (they come from the `nxtg-forge-orchestrator` companion plugin), `/nxtg-forge:feature` tracks each feature as an orchestrator task. With forge 1.7.0 or later it creates the task with the `forge_create_task` MCP tool. With an older forge, or when that call returns an error or no task id, a helper is the fallback: it writes a one-heading spec to `.forge/feature-requests/F-NNN.md` and runs `forge plan --generate --spec` on it. The helper keeps an existing `.forge/plan.md`: the feature's plan is appended below it, and a copy of the plan as it was is saved next to the spec. Either way the command claims the task as `claude` and completes it with a summary of the work; if the work does not finish, it leaves the task claimed and says why.
