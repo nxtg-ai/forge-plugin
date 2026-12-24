@@ -129,10 +129,54 @@ export const BUILD_ARTIFACT_EXCLUDES = [...EXCLUDED_DIRS.map((d) => `-not -path 
 // took over 15 s per command on a large Rust or Node project, so the health tool never answered (DIRECTIVE-NXTG-20261201-05).
 // Every find for a count starts with this: an excluded directory is pruned, never entered. GNU and BSD find both support it.
 export const PRUNE_EXCLUDED = `\\( -type d \\( ${EXCLUDED_DIRS.map((d) => `-name "${d}"`).join(" -o ")} \\) -prune \\) -o`;
-// What the secret scan leaves out: dependencies and build output, not Forge's own folders. A folder whose name only
-// contains "dist" or "node_modules" is left out as well, because the scan drops every line with these words.
+// What the secret and eval() scan leaves out: dependencies and build output, not Forge's own folders.
+const PRUNE_UNSCANNED = `\\( -type d \\( ${EXCLUDED_DIRS.filter((d) => ![".nxtg-forge", ".claude", ".forge"].includes(d)).map((d) => `-name "${d}"`).join(" -o ")} \\) -prune \\) -o`;
 const UNFINISHED = "it failed or took over 15 s"; // not "nothing found"
-const PRUNE_UNSCANNED = `\\( -type d \\( ${[...EXCLUDED_DIRS.filter((d) => ![".nxtg-forge", ".claude", ".forge"].includes(d)), "*node_modules*", "*dist*"].map((d) => `-name "${d}"`).join(" -o ")} \\) -prune \\) -o`;
+// The patterns are for grep -E and reach it through the environment, so no shell reads them. `known` is a line that the
+// pattern must find: grep tries it first, and when it does not, the scan is not measured instead of clean.
+// A name, then = or := or a colon, then a quoted value: password = "x", API_KEY: 'x', "secret": "x", secret: string = "x".
+const hardcoded = (name) => `${name}["']?[[:space:]]*(:[[:space:]]*(string|str|&str)[[:space:]]*)?(:?=|:)[[:space:]]*("[^"]+"|'[^']+')`;
+const SECRETS = [
+  { label: "Hardcoded password", pattern: hardcoded("(password|passwd)"), known: 'password = "x"' },
+  { label: "Hardcoded API key", pattern: hardcoded("api[_-]?key"), known: 'api_key = "x"' },
+  { label: "Hardcoded secret", pattern: hardcoded("secret"), known: 'secret = "x"' },
+];
+const EVAL = { pattern: "(^|[^[:alnum:]_$])eval[[:space:]]*[(]", known: 'eval("1")' };
+const SECRET_EXTS = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "py", "go", "rs"];
+// Not a secret: a placeholder, a template, a word for the field itself, or text for people to read.
+const PLACEHOLDER = /^[$<{%*.-]|^(your|change|replace)([-_ ]|$)|^changeme|^x{3,}|^todo\b|example|placeholder|dummy|redacted|\s|^(password|passwd|secret|api[-_]?key|string|str|text|none|null|undefined|test)$/i;
+const IN_TESTS = /(^|\/)(tests?|specs?|fixtures|testdata|__tests__|__mocks__|__fixtures__)\//;
+
+/** The lines that a pattern finds in files with these endings, as grep -Hn prints them; null when the scan did not finish. */
+function scan(root, { pattern, known }, exts, flags) {
+  const names = exts.map((e) => `-name "*.${e}"`).join(" -o ");
+  const raw = run(
+    `printf '%s\\n' "$FORGE_KNOWN" | grep -qE -- "$FORGE_PATTERN" || exit 3; find . ${PRUNE_UNSCANNED} \\( \\( ${names} \\) ${NO_NEWLINE_PATHS} \\) -exec grep -HnE${flags} -- "$FORGE_PATTERN" {} + 2>/dev/null | head -10000`,
+    { cwd: root, shell: "/bin/bash", env: { ...toolEnv(), FORGE_PATTERN: pattern, FORGE_KNOWN: known } }
+  );
+  return raw === null ? null : raw.split("\n").filter(Boolean);
+}
+
+/** True when the line is in the test module that Rust keeps at the end of a file. */
+function inRustTests(root, file, line) {
+  if (!file.endsWith(".rs")) return false;
+  try {
+    const at = readProjectFile(join(root, file)).split("\n").findIndex((l) => /^\s*#\[cfg\(test\)\]/.test(l));
+    return at >= 0 && at < line;
+  } catch { return false; }
+}
+
+/** Findings of one kind of secret, without the value: it would end up in a chat, a log or a report. */
+function hardcodedSecrets(root, kind) {
+  const found = scan(root, kind, SECRET_EXTS, "Iio");
+  return found && found.map((l) => /^(.*?):(\d+):(.*?)(:?=|:)\s*(["'])(.+)\5$/.exec(l)).filter(Boolean)
+    .filter(([, file, , , op, , value]) => !IN_TESTS.test(file) && !TEST_FILE_NAME.test(file) && !PLACEHOLDER.test(value)
+      // After a colon it can be a label or a type as well: there it has to look like a secret.
+      && (op !== ":" || (value.length >= 8 && /\d/.test(value) && /[a-z]/i.test(value))))
+    .filter(([, file, line]) => !inRustTests(root, file, Number(line)))
+    .map(([, file, line, name, op]) => `${file}:${line}: ${name.trim()} ${op} "***"`);
+}
+
 // A test file, by its name: JS/TS *.test.* / *.spec.* / *.cy.* / __tests__/, Python test_*, *_test.py and tests.py,
 // Go *_test.go, and Rust integration tests (*.rs under a tests/ folder).
 // Rust and Python also keep tests in files with any name, most often beside the code (Rust's #[cfg(test)] module).
@@ -738,47 +782,20 @@ export function getSecurityScan(root = process.env.FORGE_PROJECT_ROOT || process
   if (isEmptyDir(root)) {
     return { findings, audit: null, totalFindings: 0, notMeasured: ["the project directory is empty"] };
   }
-  const grepBlocked = toolsMissing(["find", "grep", "head", "wc"], "/bin/bash");
+  const grepBlocked = toolsMissing(["find", "grep", "head"], "/bin/bash");
   if (grepBlocked) notMeasured.push(`secret and eval() scan: ${grepBlocked}`);
 
   // Check for hardcoded secrets
-  const secretPatterns = [
-    { pattern: "password\\s*=\\s*['\"][^'\"]+['\"]", label: "Hardcoded password" },
-    { pattern: "api_key\\s*=\\s*['\"][^'\"]+['\"]", label: "Hardcoded API key" },
-    { pattern: "secret\\s*=\\s*['\"][^'\"]+['\"]", label: "Hardcoded secret" },
-  ];
-
-  for (const { pattern, label } of grepBlocked ? [] : secretPatterns) {
-    const matches = run(
-      `find . ${PRUNE_UNSCANNED} \\( \\( -name "*.ts" -o -name "*.js" -o -name "*.py" \\) ${NO_NEWLINE_PATHS} \\) -exec grep -HnI "${pattern}" {} + 2>/dev/null | grep -v node_modules | grep -v dist | head -5`,
-      { cwd: appRoot, shell: "/bin/bash" }
-    );
-    if (matches === null) notMeasured.push(`${label.toLowerCase()} scan: ${UNFINISHED}`);
-    if (matches) {
-      findings.push({
-        severity: "high",
-        category: "secrets",
-        label,
-        count: matches.split("\n").length,
-        sample: matches.split("\n")[0]?.substring(0, 120),
-      });
-    }
+  for (const kind of grepBlocked ? [] : SECRETS) {
+    const found = hardcodedSecrets(appRoot, kind);
+    if (found === null) notMeasured.push(`${kind.label.toLowerCase()} scan: ${UNFINISHED}`);
+    else if (found.length) findings.push({ severity: "high", category: "secrets", label: kind.label, count: found.length, sample: found[0].slice(0, 200) });
   }
 
   // Check for eval
-  const evalMatches = grepBlocked ? null : run(
-    `find . ${PRUNE_UNSCANNED} \\( \\( -name "*.ts" -o -name "*.js" \\) ${NO_NEWLINE_PATHS} \\) -exec grep -Hn "eval(" {} + 2>/dev/null | grep -v node_modules | grep -v dist | wc -l`,
-    { cwd: appRoot, shell: "/bin/bash" }
-  );
-  if (evalMatches === null && !grepBlocked) notMeasured.push(`eval() scan: ${UNFINISHED}`);
-  if (parseInt(evalMatches) > 0) {
-    findings.push({
-      severity: "high",
-      category: "injection",
-      label: "eval() usage",
-      count: parseInt(evalMatches),
-    });
-  }
+  const evals = grepBlocked ? [] : scan(appRoot, EVAL, ["ts", "js"], "I");
+  if (evals === null) notMeasured.push(`eval() scan: ${UNFINISHED}`);
+  else if (evals.length) findings.push({ severity: "high", category: "injection", label: "eval() usage", count: evals.length });
 
   // Check for .env in git (use governance root for git commands)
   // Outside a git repository nothing is committed, so there is nothing to check; inside one, git must be present.

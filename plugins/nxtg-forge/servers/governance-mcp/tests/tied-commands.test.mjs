@@ -66,7 +66,7 @@ describe('the secret scan', () => {
   const EVAL = 'eval("1");\n';
   it('gives no file in a dependency or build folder to grep', () => {
     put('p/package.json', '{}'); put('p/src/a.js', EVAL); put('p/.claude/hooks/h.js', EVAL);
-    for (const d of ['node_modules/x', 'dist', 'packages/a/node_modules/y', 'packages/a/dist', 'build', 'target', '.venv/lib', 'old-dist-2']) put(`p/${d}/z.js`, EVAL);
+    for (const d of ['node_modules/x', 'dist', 'packages/a/node_modules/y', 'packages/a/dist', 'build', 'target', '.venv/lib']) put(`p/${d}/z.js`, EVAL);
     put('bin/grep', `#!/bin/sh\nfor a in "$@"; do echo "$a" >> "${tmp}/seen"; done\nPATH="${path}"\nexec grep "$@"\n`);
     chmodSync(join(tmp, 'bin/grep'), 0o755);
     process.env.PATH = `${join(tmp, 'bin')}:${path}`;
@@ -78,8 +78,8 @@ describe('the secret scan', () => {
 
   it('a scan that does not come to its end is not measured, never clean', () => {
     put('p/package.json', '{}'); put('p/a.js', EVAL);
-    put('bin/head', '#!/bin/sh\nkill -9 $$\n'); put('bin/wc', '#!/bin/sh\nkill -9 $$\n');
-    for (const f of ['head', 'wc']) chmodSync(join(tmp, 'bin', f), 0o755);
+    put('bin/head', '#!/bin/sh\nkill -9 $$\n');
+    chmodSync(join(tmp, 'bin/head'), 0o755);
     process.env.PATH = `${join(tmp, 'bin')}:${path}`;
     const s = getSecurityScan(join(tmp, 'p'));
     expect(s.findings).toEqual([]);

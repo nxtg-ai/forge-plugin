@@ -16,6 +16,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **Tests are "not measured" when Forge does not know the project's language.** Without a `package.json`, `Cargo.toml`, `pyproject.toml` or `go.mod` in the folder or one folder down, every tool said 0 tests and took 20 points off, for example in a Java project. Now the check does not count against the score, and the report says what to add. The source file and line counts are "not measured" there too.
 - **A command that Forge's server starts no longer outlives it.** When a scan ran into its time limit, or the server was stopped, its searches could go on in the background. Now they end with it.
 - **The security scan no longer enters dependency and build folders**, so it is done sooner on a large project. A scan that does not finish is "not measured"; before, it read as "nothing found".
+- **The scan for passwords, API keys and secrets written into the code works.** It never did: since v3.1.2 its patterns were broken on the way to `grep`, the error was dropped, and the report said "clean". It finds them now, so **the security part of the health score can go down by 5**. Tests and placeholders do not count, and a finding names the file and the line, never the value. Each scan first tries its pattern on a line that it must find; if that fails, it is "not measured". The scan for `eval()` always worked; it no longer counts names that only end in "eval", such as `retrieval()`.
 
 ## [3.14.17] — 2026-12-24
 
