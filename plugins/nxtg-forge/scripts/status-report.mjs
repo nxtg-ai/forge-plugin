@@ -153,7 +153,7 @@ function changes(d) {
     out.push(`Compared with the run at ${clip(cell(p.at), 30)} (commit \`${clip(cell(p.commit ?? 'none'), 12)}\`).`);
     const num = (label, a, b) => [label, a ?? 'n/a', b ?? 'n/a', a == null || b == null ? 'n/a' : a === b ? 'same' : `${b > a ? 'up' : 'down'} ${signed(b - a)}`];
     const moved = DIMENSIONS.map(([l]) => l).filter((l) => p.health?.dims?.[l] != null && now.health?.dims?.[l] != null && p.health.dims[l] !== now.health.dims[l]);
-    const short = (o) => clip(cell({ not_initialized: 'not init', not_installed: 'not installed' }[o] ?? o ?? 'n/a'), 14);
+    const short = (o) => clip(cell({ not_initialized: 'not init', not_installed: 'not installed', no_bash: 'no bash' }[o] ?? o ?? 'n/a'), 14);
     const rows = [
       num('Health score', p.health?.score, now.health?.score),
       ['Health grade', p.health?.grade ?? 'n/a', now.health?.grade ?? 'n/a', p.health?.grade === now.health?.grade ? 'same' : 'changed'],

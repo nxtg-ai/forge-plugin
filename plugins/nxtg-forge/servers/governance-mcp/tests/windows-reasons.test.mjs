@@ -2,7 +2,7 @@
 // measured" with the right reason. It is never an empty answer, and never names a program that is there.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +43,15 @@ describe('the orchestrator without bash', () => {
     const r = spawnSync(process.execPath, [SCRIPT, '--project', tmp], { encoding: 'utf8', env: { ...process.env, PATH: join(tmp, 'empty') } });
     expect(r.stdout).toBe(`orchestrator=no_bash\nline=${LINES.no_bash}\n`);
     expect(LINES.no_bash).toContain('on Windows, use WSL');
+  });
+
+  it('a project folder that is not there is not a missing bash', () => {
+    const r = spawnSync(process.execPath, [SCRIPT, '--project', join(tmp, 'gone')], { encoding: 'utf8' });
+    expect(r.stdout).toBe(`orchestrator=error\nline=${LINES.no_response}\n`);
+  });
+
+  it('status.md names the value', () => {
+    expect(readFileSync(resolve(dirname(SCRIPT), '..', 'commands', 'status.md'), 'utf8')).toContain('`no_bash`');
   });
 
   it('the report calls it a finding of its own, not a failing orchestrator', () => {

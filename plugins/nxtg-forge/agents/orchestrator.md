@@ -177,7 +177,7 @@ When the user selects Health:
    - Architecture quality
    - Task health (pending/completed ratio)
    - Knowledge coverage (entries in knowledge base)
-   - Vision drift status
+   - Drift: completed tasks compared with `SPEC.md`
    - Git & Deployment status
 
 6. Call `forge_capture_knowledge` to record health findings (category: "research")

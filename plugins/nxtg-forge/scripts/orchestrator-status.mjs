@@ -16,7 +16,7 @@
 import { spawn } from 'node:child_process';
 import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 
 export const LINES = {
   not_installed: '○ **Not connected** — add multi-agent orchestration: `curl -fsSL https://forge.nxtg.ai/install.sh | sh`, then start a new Claude Code session',
@@ -74,7 +74,11 @@ export function probe({ root, launcher, timeoutMs = Number(process.env.FORGE_ORC
     };
     const timer = setTimeout(finish, timeoutMs);
     const send = (m) => { try { child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`); } catch { /* exited */ } };
-    child.on('error', (e) => { noBash = e.code === 'ENOENT'; finish(); });
+    child.on('error', () => {
+      // A project folder that is not there gives the same ENOENT, so look for bash itself.
+      noBash = !absolute.split(delimiter).some((d) => ['bash', 'bash.exe'].some((f) => existsSync(join(d, f))));
+      finish();
+    });
     child.stdin.on('error', () => {}); // a launcher that exits at once must not crash the probe
     child.on('exit', finish);
     child.stdout.on('data', (d) => {

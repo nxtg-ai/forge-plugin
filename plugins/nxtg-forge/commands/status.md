@@ -59,7 +59,7 @@ Report: the Tooling table in the block.
 ## Parse Arguments
 
 If `$ARGUMENTS` contains:
-- `--json`: Output the object on the step's `json=` line, pretty-printed, instead of the block (skip the interactive menu). It holds the same data as the block; do not gather it again. Include `"stage": "Alpha"` at the top level. Include `"orchestrator"` set to the computed `orchestrator=` value (`connected`, `not_initialized`, `not_installed` or `error`, or `unavailable` when the step did not run), and `"health": null` when the Health section says "Not scored".
+- `--json`: Output the object on the step's `json=` line, pretty-printed, instead of the block (skip the interactive menu). It holds the same data as the block; do not gather it again. Include `"stage": "Alpha"` at the top level. Include `"orchestrator"` set to the computed `orchestrator=` value (`connected`, `not_initialized`, `not_installed`, `no_bash` or `error`, or `unavailable` when the step did not run), and `"health": null` when the Health section says "Not scored".
 - `--git`: Show only git section with more detail (full log, diff stats)
 - `--tests`: Show only test section with full test output
 - `--governance`: Show only governance section with full sentinel log

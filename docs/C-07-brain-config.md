@@ -36,7 +36,7 @@ The default brain. No API key, no network calls, no cost.
 
 Sends your spec to the OpenAI API and receives a structured task plan back.
 
-**How it works:** Your SPEC.md is sent to the configured model with a system prompt that instructs it to produce a JSON array of tasks. Each task includes a title, description, agent assignment, task type, dependency list, acceptance criteria, and locked files. The brain also powers drift detection by comparing completed work against your project vision.
+**How it works:** Your SPEC.md is sent to the configured model with a system prompt that instructs it to produce a JSON array of tasks. Each task includes a title, description, agent assignment, task type, dependency list, acceptance criteria, and locked files. The brain also powers drift detection by comparing completed tasks with your `SPEC.md`.
 
 **When to use it:**
 - Production projects with complex specs
