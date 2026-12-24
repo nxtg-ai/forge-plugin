@@ -12,7 +12,7 @@ Common issues and fixes for forge-ui, the forge CLI, and the plugin. If somethin
 
 **Fix**:
 ```bash
-# first time: git clone --branch v3.5.16 https://github.com/nxtg-ai/forge-ui && cd forge-ui && npm install
+# first time: git clone --branch v3.5.18 https://github.com/nxtg-ai/forge-ui && cd forge-ui && npm install
 cd forge-ui
 npm run dev
 ```
