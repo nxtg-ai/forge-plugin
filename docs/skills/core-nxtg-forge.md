@@ -51,7 +51,7 @@ Ask about Forge in plain words. To pick up work after a break, start with the st
 ```
 User: "Continue where we left off on the authentication feature"
 
-What happens: The skill points Claude to the recorded state: `forge status --events`
+What happens: The skill points Claude to the recorded state: `forge status`
 or /nxtg-forge:status, then .forge/state.json, then forge_check_drift to see
 whether the work still follows the plan, and the list of checkpoints in case
 something has to be brought back. Then the open task goes on.

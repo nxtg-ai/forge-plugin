@@ -157,7 +157,7 @@ deterministic.
 
 ```text
 Goal: pick up work after a cold start, no transcript.
-1. forge status --events           # (or /nxtg-forge:status) → phase, task board, recent events
+1. forge status --events 20        # (or /nxtg-forge:status) → phase, task board, recent events
 2. read .forge/state.json          # current_phase, task_summary, active_locks
 3. forge_check_drift  (MCP)         # has reality diverged from the plan?
 4. forge_list_checkpoints (MCP)     # newest snapshot to restore from if drifted
