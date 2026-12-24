@@ -16,6 +16,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 - **The marketplace serves v3.14.19.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.19` at its release commit, so `claude plugin update` delivers it.
 - The skill on the Claude Code framework shows hook commands with quotes around the plugin path.
+- The README and the quick start say that native Windows is not supported yet, and that WSL is the way on Windows.
 
 ### Security
 
