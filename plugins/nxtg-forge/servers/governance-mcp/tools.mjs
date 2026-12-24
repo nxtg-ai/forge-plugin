@@ -8,7 +8,7 @@
  * process.cwd(), allowing tests to point at a fixture directory.
  */
 
-import { execSync, spawn } from "child_process";
+import { execFileSync, execSync, spawn } from "child_process";
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, lstatSync, mkdtempSync, accessSync, constants as fsConstants } from "fs";
 import { join, dirname, delimiter } from "path";
 import { fileURLToPath } from "url";
@@ -429,6 +429,9 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
 export const HEALTH_CHECK_MAX = {
   Governance: 15, "Git Clean": 10, "Test Coverage": 20, README: 10, "CLAUDE.md": 10, "Type Safety": 10, "File Size": 10, Security: 15,
 };
+/** The Type Safety result of a Rust project: there is no config to look for, the compiler checks every type. */
+const RUST_TYPE_SAFETY = { points: 10, status: "pass", note: "Rust, checked by its compiler" };
+
 /**
  * Compute the overall project health score across governance, git, testing, docs, and security dimensions.
  * A check that cannot run has status "not measured", points null and the reason in `note`. It never counts:
@@ -516,6 +519,7 @@ export function getHealthScore(root = process.env.FORGE_PROJECT_ROOT || process.
       }
       return { points: 7, status: "pass", note: "TypeScript (not strict)" };
     }
+    if (metrics.projectType === "rust") return RUST_TYPE_SAFETY;
     if (existsSync(join(appRoot, "jsconfig.json"))) {
       return { points: 4, status: "info", note: "jsconfig only" };
     }
@@ -1386,7 +1390,7 @@ export const GOVERNANCE_SCORE_RUBRIC = {
       { check: "Test Coverage", max: 20, input: "git ls-files density (test/source file ratio)", mode: "density" },
       { check: "README",        max: 10, input: "git ls-files README.md" },
       { check: "CLAUDE.md",     max: 10, input: "git ls-files CLAUDE.md" },
-      { check: "Type Safety",   max: 10, input: "git show HEAD:tsconfig.json compilerOptions" },
+      { check: "Type Safety",   max: 10, input: "git show HEAD:tsconfig.json compilerOptions, or git ls-files Cargo.toml" },
       { check: "File Size",     max: 10, input: "git show HEAD:<src> line count" },
       { check: "Security",      max: 15, input: "git ls-files .env + git grep HEAD (secrets/eval)", note: "npm-audit excluded (env-band)" },
     ],
@@ -1411,21 +1415,22 @@ export const GOVERNANCE_SCORE_RUBRIC = {
 export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || process.cwd()) {
   const appRoot = findApplicationRoot(root);
 
-  // Run git silently — returns '' on non-zero exit or any error
-  const gitQ = (args) => {
+  // Run git silently in `dir`: null on non-zero exit or any error. No shell: a file name is one argument.
+  const git = (dir, ...args) => {
     try {
-      return execSync(`git -C ${JSON.stringify(root)} ${args}`, {
+      return execFileSync("git", ["-C", dir, ...args], {
         encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], timeout: 10000,
       }).trim();
-    } catch { return ""; }
+    } catch { return null; }
   };
+  const gitQ = (...args) => git(root, ...args) ?? "";
 
-  const headSha = gitQ("rev-parse HEAD");
+  const headSha = gitQ("rev-parse", "HEAD");
   let score = 0;
   const checks = [];
 
   // ── 1. Governance (15 pts) ────────────────────────────────────────────────────
-  if (gitQ("ls-files .claude/governance.json")) {
+  if (gitQ("ls-files", ".claude/governance.json")) {
     score += 15;
     checks.push({ name: "Governance", status: "pass", points: 15 });
   } else {
@@ -1459,10 +1464,12 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
   }
 
   // ── 3. README (10 pts) ───────────────────────────────────────────────────────
-  const repoRoot = gitQ("rev-parse --show-toplevel") || root;
-  const relApp = appRoot.startsWith(repoRoot) ? appRoot.slice(repoRoot.length).replace(/^\//, "") : "";
-  const readmePath = relApp ? `${relApp}/README.md` : "README.md";
-  if (gitQ(`ls-files ${JSON.stringify(readmePath)}`)) {
+  // git runs inside the application folder, so no path has to be built. A folder that is a repository of its own
+  // is not part of this commit.
+  const appInRepo = git(appRoot, "rev-parse", "--show-toplevel") === git(root, "rev-parse", "--show-toplevel");
+  const isTracked = (name) => appInRepo && !!git(appRoot, "ls-files", "--", name);
+  const committed = (name) => (appInRepo && git(appRoot, "show", `HEAD:./${name}`)) || "";
+  if (isTracked("README.md")) {
     score += 10;
     checks.push({ name: "README", status: "pass", points: 10 });
   } else {
@@ -1470,18 +1477,16 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
   }
 
   // ── 4. CLAUDE.md (10 pts) ────────────────────────────────────────────────────
-  if (gitQ("ls-files CLAUDE.md")) {
+  if (gitQ("ls-files", "CLAUDE.md")) {
     score += 10;
     checks.push({ name: "CLAUDE.md", status: "pass", points: 10 });
   } else {
     checks.push({ name: "CLAUDE.md", status: "warn", points: 0, note: "Recommended for AI-assisted development" });
   }
 
-  // ── 5. Type Safety (0-10 pts) — read committed tsconfig / jsconfig ────────────
-  const tsPath = relApp ? `${relApp}/tsconfig.json` : "tsconfig.json";
-  const jsPath = relApp ? `${relApp}/jsconfig.json` : "jsconfig.json";
+  // ── 5. Type Safety (0-10 pts) — read committed tsconfig / jsconfig / Cargo.toml ─
   const tsTypeSafety = (() => {
-    const tsContent = gitQ(`show HEAD:${tsPath}`);
+    const tsContent = committed("tsconfig.json");
     if (tsContent) {
       try {
         const co = JSON.parse(tsContent).compilerOptions || {};
@@ -1493,7 +1498,9 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
         return { points: 7, status: "pass", note: "TypeScript (not strict)" };
       } catch { return { points: 7, status: "pass", note: "TypeScript" }; }
     }
-    if (gitQ(`show HEAD:${jsPath}`)) return { points: 4, status: "info", note: "jsconfig only" };
+    // The same rule as getCodeMetrics(): a Cargo.toml without a package.json beside it is a Rust project.
+    if (isTracked("Cargo.toml") && !isTracked("package.json")) return RUST_TYPE_SAFETY;
+    if (committed("jsconfig.json")) return { points: 4, status: "info", note: "jsconfig only" };
     return { points: 0, status: "info", note: "no type config" };
   })();
   score += tsTypeSafety.points;
@@ -1501,7 +1508,7 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
 
   // ── 6. File Size (10 pts) — committed source files > 500 lines ───────────────
   const largeCount = srcFiles.filter(f => {
-    const content = gitQ(`show HEAD:${f}`);
+    const content = gitQ("show", `HEAD:${f}`);
     return content && content.split("\n").length > 500;
   }).length;
   if (largeCount === 0) {
@@ -1516,30 +1523,16 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
   let securityPoints = 15;
   const securityNotes = [];
 
-  if (gitQ("ls-files .env")) {
+  if (gitQ("ls-files", ".env")) {
     securityPoints -= 5;
     securityNotes.push("secrets in git");
   }
 
   const secretPat = "sk_live_|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9_]{36}|xoxb-|AIza[0-9A-Za-z_-]{35}";
-  const secretHits = (() => {
-    try {
-      return execSync(
-        `git -C ${JSON.stringify(root)} grep -lE '${secretPat}' HEAD -- '*.js' '*.ts' '*.mjs' '*.py' 2>/dev/null | head -1`,
-        { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], timeout: 10000 }
-      ).trim();
-    } catch { return ""; }
-  })();
+  const secretHits = git(root, "grep", "-qE", secretPat, "HEAD", "--", "*.js", "*.ts", "*.mjs", "*.py") !== null;
   if (secretHits) { securityPoints -= 5; securityNotes.push("hardcoded secrets"); }
 
-  const evalHits = (() => {
-    try {
-      return execSync(
-        `git -C ${JSON.stringify(root)} grep -lE 'eval\\s*\\(' HEAD -- '*.js' '*.ts' '*.mjs' 2>/dev/null | head -1`,
-        { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], timeout: 10000 }
-      ).trim();
-    } catch { return ""; }
-  })();
+  const evalHits = git(root, "grep", "-qE", "eval\\s*\\(", "HEAD", "--", "*.js", "*.ts", "*.mjs") !== null;
   if (evalHits) { securityPoints -= 5; securityNotes.push("eval() usage"); }
 
   securityPoints = Math.max(0, securityPoints);
