@@ -31,9 +31,8 @@ case "$FILENAME_LOWER" in
 esac
 
 # Skip test fixtures and documentation
+security_in_folder "$FILE_PATH" "$INPUT" '*/__tests__/*' '*/test/*' '*/tests/*' '*/fixtures/*' '*/testdata/*' && exit 0
 case "$FILE_PATH" in
-    *__tests__*|*/test/*|*/tests/*|*/fixtures/*|*/testdata/*)
-        exit 0 ;;
     *.md|*.mdx|*.txt|*.rst)
         exit 0 ;;
 esac

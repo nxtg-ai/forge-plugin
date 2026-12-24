@@ -35,7 +35,7 @@ Blocks by **basename** — it fires on Read too, not just writes:
 `kubeconfig`, and anything under `*/.ssh/ */.gnupg/ */.aws/credentials`.
 
 - **Allowlisted** (pass through): `*.example *.sample *.template`, `.env.test`, and any
-  path under `*/test/ */tests/ */fixtures/ */testdata/`, plus `*.md/.txt/.rst`.
+  file in a `test/`, `tests/`, `__tests__/`, `fixtures/` or `testdata/` folder of the project, plus `*.md/.txt/.rst`.
 - **To work with env config:** read `.env.example`, never `.env`.
 
 ## 3. Injection Guard (Write/Edit/NotebookEdit) — `security-injection-guard.sh`

@@ -10,6 +10,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [3.14.21] — 2026-12-24
+
 ### Changed
 
 - **The marketplace serves v3.14.20.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.20` at its release commit, so `claude plugin update` delivers it.
@@ -25,6 +27,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **A check that cannot run says why, and names the right thing.** On native Windows, a test run came back empty without a reason; it now says "not measured". Installed programs such as git are no longer named as missing.
 - `/nxtg-forge:status` says when the orchestrator server cannot start because no `bash` is on the PATH. Before, it said that the server had started and did not answer.
 - The dashboard gives a link that a browser opens when the path has a space in it, or on Windows.
+
+### Security
+
+- **Three guards could stay silent for projects in certain folders.** Those are the guards for secrets, code injection and SQL. Affected are versions 3.6.0 to 3.14.20. Updating is enough.
 
 ## [3.14.20] — 2026-12-24
 
