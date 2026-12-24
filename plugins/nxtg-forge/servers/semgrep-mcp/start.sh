@@ -23,6 +23,8 @@
 # `read` on a pipe takes one byte at a time, so nothing is read past what is handed on, and a
 # trapped signal runs its trap while `read` waits (checked on bash 3.2.57 and 5.1).
 
+source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
+
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 STANDIN="$HERE/../lib/unavailable-mcp.sh"

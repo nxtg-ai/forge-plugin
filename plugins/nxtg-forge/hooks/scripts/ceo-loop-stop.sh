@@ -25,6 +25,8 @@
 # Do NOT use set -e — we want to fail silently and pass through
 # Do NOT use set -u — env vars may be absent
 
+source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLAUDE_DIR="$(pwd)/.claude"
 LOOP_STATE="$CLAUDE_DIR/ceo-loop-state.json"
@@ -41,31 +43,42 @@ INPUT=""
 [ -t 0 ] || INPUT="$(cat 2>/dev/null)"
 TRANSCRIPT="$(printf '%s' "$INPUT" | jq -r '.transcript_path // empty | strings' 2>/dev/null)"
 [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ] || exit 0
-STARTED="$(grep -E 'ceo-loop(-cancel)?</command-name>' -- "$TRANSCRIPT" 2>/dev/null | jq -R -r '
+TYPED="$(grep -E 'ceo-loop(-cancel)?</command-name>' -- "$TRANSCRIPT" 2>/dev/null | jq -R -r '
     fromjson? | select(.type == "user" and .isMeta != true)
     | ((.uuid // .timestamp // "row") | tostring | gsub("[^A-Za-z0-9:._-]"; "") | .[0:80]) as $id
-    | (.timestamp | if type == "string" then .[0:19] else "" end) as $at
+    | (.timestamp | if type == "string" then .[0:40] else "" end | gsub("[^0-9A-Za-z:.+-]"; "")) as $at
     | .message.content
     | if type == "string" then . elif type == "array" then (.[] | select(.type? == "text") | .text) else empty end
     | strings | capture("^\\s*(<command-message>[^<]*</command-message>\\s*)?<command-name>/?(nxtg-forge:)?ceo-loop(?<cancel>-cancel)?</command-name>")
-    | if .cancel then "cancel" else "id-" + $id + " " + $at end' 2>/dev/null | tail -1)"
-[[ "$STARTED" == id-* ]] || exit 0
+    | if .cancel then "cancel" else "id-" + $id + " " + $at end' 2>/dev/null)"
+[ -n "$TYPED" ] || exit 0
+STARTED="$(printf '%s\n' "$TYPED" | grep '^id-' | tail -1)"
+[ -n "$STARTED" ] || exit 0
 TYPED_AT="${STARTED#* }"
 STARTED="${STARTED%% *}"
 
 # ── Guard 3: active, and not a loop that has ended ──────────────────────────
 # One typed command is good for one loop. What happened to it is noted outside the project, so a state file that
 # comes back as active (with a checkout, for one) after the loop has ended starts nothing.
-SESSION="$(printf '%s' "$INPUT" | jq -r '.session_id // empty | strings | gsub("[^A-Za-z0-9_-]"; "") | .[0:80]' 2>/dev/null)"
+# The note is kept by the row's id: a forked session has a new id of its own, but the same row.
 NOTE_DIR="${XDG_STATE_HOME:-${HOME:-}/.local/state}/nxtg-forge/ceo-loop"
-NOTE="$NOTE_DIR/${SESSION:-none}"
-noted() { [ "$(cat "$NOTE" 2>/dev/null)" = "$1 $STARTED" ]; }
-note() { mkdir -p "$NOTE_DIR" 2>/dev/null && printf '%s\n' "$1 $STARTED" > "$NOTE" 2>/dev/null; }
+NOTE="$NOTE_DIR/$STARTED"
+noted() { [ "$(cat "$NOTE" 2>/dev/null)" = "$1" ]; }
+note() { mkdir -p "$NOTE_DIR" 2>/dev/null && printf '%s\n' "$1" > "$NOTE" 2>/dev/null; }
+
+# Seconds since 1970 of a time with a zone (Z or +hh:mm); nothing for any other text.
+EPOCH='def epoch: strings | capture("^(?<at>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.(?<part>[0-9]+))?(?<zone>Z|[+-][0-9]{2}:?[0-9]{2})$")
+    | (((.at + "Z") | fromdateiso8601) + ("0." + (.part // "0") | tonumber)) as $t
+    | if .zone == "Z" then $t else (.zone | gsub(":"; "") | (.[1:3] | tonumber) * 3600 + (.[3:5] | tonumber) * 60) as $off
+      | if .zone[0:1] == "+" then $t - $off else $t + $off end end;'
+
+# Cancelled: noted for the command that started the loop, so that a fork from before the cancel does not go on.
+if [ "$(printf '%s\n' "$TYPED" | tail -1)" = "cancel" ]; then note ended; exit 0; fi
 
 if [ "$(jq -r '.active == true' "$LOOP_STATE" 2>/dev/null)" != "true" ]; then
     # Ended, when it was seen running or, for a loop that was done in its first turn, when the state file says that
     # it was started after the command was typed. An older inactive file says nothing about this command.
-    if noted running || [ "$(jq -r --arg at "$TYPED_AT" '$at != "" and (.started_at | strings | .[0:19]) >= $at' "$LOOP_STATE" 2>/dev/null)" = "true" ]; then
+    if noted running || [ "$(jq -r --arg at "$TYPED_AT" "$EPOCH"' (.started_at | epoch) >= ($at | epoch | floor)' "$LOOP_STATE" 2>/dev/null)" = "true" ]; then
         note ended
     fi
     exit 0
@@ -75,13 +88,13 @@ noted ended && exit 0
 source "$SCRIPT_DIR/lib.sh"
 
 # ── TURN: next state, and whether a limit has been reached ──────────────────
-TURN="$(jq -c '
+TURN="$(jq -c "$EPOCH"'
     def int($d): (if type == "string" then (tonumber? // $d) elif type == "number" then . else $d end) | if . >= 0 and . < 1000000000 then floor else $d end;
     def clamp($lo; $hi): if . < $lo then $lo elif . > $hi then $hi else . end;
     (.iteration | int(0)) as $i
     | (.max_iterations | int(20) | clamp(1; 50)) as $max
     | (.time_limit_minutes | int(30) | clamp(5; 120)) as $limit
-    | (((.started_at | strings | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601? | (now - .) / 60 | floor) // 0)) as $elapsed
+    | (((.started_at | epoch | (now - .) / 60 | floor) // 0)) as $elapsed
     | if $i >= $max or $elapsed >= $limit
       then {go: false, state: (.active = false)}
       else {go: true, state: (.iteration = $i + 1), n: ($i + 1), max: $max,

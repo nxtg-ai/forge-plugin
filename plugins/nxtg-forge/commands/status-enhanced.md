@@ -35,17 +35,19 @@ done
 
 ### 2. Full Test Analysis
 ```bash
-npx vitest run --reporter=verbose 2>&1
+node_modules/.bin/vitest run --reporter=verbose 2>&1
 ```
 
 ### 3. TypeScript Health
 ```bash
-npx tsc --noEmit 2>&1 | tail -20
+node_modules/.bin/tsc --noEmit 2>&1 | tail -20
 ```
+
+If a file in `node_modules/.bin` is not there, that tool is not installed: say so. Do not fetch it with `npx`, which asks the registry that the project names.
 
 ### 4. Security
 ```bash
-npm audit --json 2>/dev/null | head -50
+node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit | tail -40
 ```
 
 ### 5. Code Metrics
@@ -91,7 +93,7 @@ For any other `orchestrator=` value, the computed line is the whole ORCHESTRATOR
 
 ### 7. Dependencies
 ```bash
-npm outdated 2>/dev/null | head -20
+node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" outdated | head -40
 jq '.dependencies | length' package.json 2>/dev/null
 jq '.devDependencies | length' package.json 2>/dev/null
 ```

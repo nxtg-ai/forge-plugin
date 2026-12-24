@@ -5,6 +5,8 @@
 # Claude Code caches a failed start for 15 minutes, which would keep the orchestrator dark
 # after the user installs it.
 
+source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
+
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/../lib/find-forge.sh"

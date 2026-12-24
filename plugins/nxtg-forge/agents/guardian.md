@@ -130,7 +130,7 @@ def test_user_creation_invalid_email():
 ```bash
 # Dependency vulnerabilities
 safety check --json  # Python
-npm audit --json     # JavaScript
+node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit     # JavaScript
 
 # Static security analysis
 bandit -r . --format json  # Python
@@ -311,12 +311,12 @@ Task(
 Task(
   subagent_type: "security",
   prompt: "Scan this project for security issues: hardcoded secrets, eval/exec usage,
-           dangerous patterns (innerHTML, SQL concatenation), and run npm audit.
+           dangerous patterns (innerHTML, SQL concatenation), and run `node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit`.
            Report findings by severity. Read-only — no modifications."
 )
 
 # Run type check INLINE while the 2 slow Tasks execute
-Bash: npx tsc --noEmit 2>&1 | head -30
+Bash: node_modules/.bin/tsc --noEmit 2>&1 | head -30   # not there: not installed; do not fetch it with npx
 # (adjust for project: cargo check, mypy --quiet, pyright, etc.)
 ```
 

@@ -36,7 +36,7 @@ npm --version
 
 Run:
 ```bash
-npm ls --json --all --long 2>/dev/null
+node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" ls --all --long
 ```
 
 For each dependency, check license compatibility with project license (MIT):
@@ -137,6 +137,6 @@ For each incompatible or unknown dependency, suggest:
 
 ## Error Handling
 
-If npm ls fails, fall back to reading package.json dependencies and scanning node_modules directly.
+If that prints `not measured`, fall back to reading package.json dependencies and scanning node_modules directly.
 If node_modules doesn't exist, prompt user to run npm install first.
 Always show whatever data IS available.

@@ -23,6 +23,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { classify, probe } from './orchestrator-status.mjs';
+import { readProjectFile } from '../servers/governance-mcp/project-files.mjs';
 import { GIT_ARGS, statusBlocked, toolEnv } from '../servers/governance-mcp/project-git.mjs';
 
 const PLUGIN = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -323,7 +324,7 @@ export function gitData(root) {
 }
 
 export function projectInfo(root) {
-  const read = (f) => { try { return readFileSync(join(root, f), 'utf8'); } catch { return null; } };
+  const read = (f) => { try { return readProjectFile(join(root, f)); } catch { return null; } };
   try { const p = JSON.parse(read('package.json')); if (p?.name) return { name: p.name, version: p.version ?? null }; } catch { /* not node */ }
   for (const f of ['pyproject.toml', 'Cargo.toml']) {
     const t = read(f);
@@ -339,13 +340,13 @@ export function runner(root, projectType) {
   const has = (f) => existsSync(join(root, f));
   if (projectType === 'node') {
     let pkg = {};
-    try { pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')); } catch { /* none */ }
+    try { pkg = JSON.parse(readProjectFile(join(root, 'package.json'))); } catch { /* none */ }
     const deps = { ...pkg.dependencies, ...pkg.devDependencies };
     for (const r of ['vitest', 'jest', 'mocha']) if (deps[r]) return r;
     return pkg.scripts?.test ? 'npm test' : null;
   }
   if (projectType === 'python') {
-    const cfg = ['pyproject.toml', 'setup.cfg', 'tox.ini'].map((f) => { try { return readFileSync(join(root, f), 'utf8'); } catch { return ''; } }).join('\n');
+    const cfg = ['pyproject.toml', 'setup.cfg', 'tox.ini'].map((f) => { try { return readProjectFile(join(root, f)); } catch { return ''; } }).join('\n');
     return has('pytest.ini') || /pytest/.test(cfg) ? 'pytest' : 'unittest';
   }
   return { rust: 'cargo test', go: 'go test' }[projectType] ?? null;
@@ -406,7 +407,7 @@ export async function gather(root, { tools, orchestrator, now = () => new Date()
   let vision = null; let status = null;
   if (gov?.initialized) {
     try {
-      const g = JSON.parse(readFileSync(gov.path, 'utf8'));
+      const g = JSON.parse(readProjectFile(gov.path));
       vision = g.constitution?.directive ?? g.project?.vision ?? g.vision ?? null;
       status = g.constitution?.status ?? null;
     } catch { /* unreadable */ }

@@ -7,6 +7,8 @@
 # A duplicate placeholder route intercepted all real requests.
 # Nobody caught it because nobody started the actual server.
 
+source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
+
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"

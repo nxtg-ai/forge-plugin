@@ -7,6 +7,8 @@
 # Input: JSON on stdin with { tool_name, tool_input: { content/new_string, file_path } }
 #
 
+source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
+
 INPUT=$(cat 2>/dev/null || echo "{}")
 source "$(dirname "${BASH_SOURCE[0]}")/security-lib-json.sh"
 

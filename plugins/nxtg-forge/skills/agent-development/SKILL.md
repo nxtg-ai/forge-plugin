@@ -145,7 +145,7 @@ You audit dependency licenses for compatibility risk. You never modify files.
 
 ## Protocol
 1. Detect the stack and locate manifest files.
-2. Read declared licenses (Bash: `npm ls --json`, `cargo license`, `pip-licenses`).
+2. Read declared licenses (Bash: `node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" ls --all --long`, `cargo license`, `pip-licenses`).
 3. Classify each into permissive / weak-copyleft / strong-copyleft.
 4. Report incompatibilities with the project's own license, with remediation options.
 

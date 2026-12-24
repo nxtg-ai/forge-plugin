@@ -115,10 +115,12 @@ Enter open discussion mode:
 
 Run comprehensive health analysis:
 1. Execute `/nxtg-forge:gap-analysis` logic
-2. Run `npx vitest run` for test status
-3. Check `npx tsc --noEmit` for type safety
-4. Run `npm audit` for security
+2. Run `node_modules/.bin/vitest run` for test status
+3. Check `node_modules/.bin/tsc --noEmit` for type safety
+4. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit` for security
 5. Analyze code quality metrics
+
+If a file in `node_modules/.bin` is not there, that tool is not installed: say so. Do not fetch it with `npx`, which asks the registry that the project names.
 
 Present dashboard:
 ```

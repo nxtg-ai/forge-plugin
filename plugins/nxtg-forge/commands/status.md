@@ -24,7 +24,7 @@ The output above is the status report, computed by `scripts/status-report.mjs`: 
 Add these only after the block, never in place of any part of it:
 
 1. **Orchestrator metrics** (only when `orchestrator=connected`): call `forge_get_state`, `forge_get_tasks`, `forge_get_health` and `forge_check_drift` in parallel and output `## Orchestrator metrics` with a `| Metric | Value |` table of Tasks, Locks, Knowledge and Drift. For any other value, do not call them: the computed line stands, whatever a tool says. Do not show raw error messages.
-2. **Build:** only for the detected project type. If `tsconfig.json` exists, run `npx tsc --noEmit 2>&1 | tail -5`; if `Cargo.toml` exists, `cargo check 2>&1 | tail -5`; otherwise skip it. Never run `npx tsc` without a `tsconfig.json`. Output `## Build` with a `| Check | Status |` table.
+2. **Build:** only for the detected project type. If `tsconfig.json` exists, run `node_modules/.bin/tsc --noEmit 2>&1 | tail -5` (not there: say "not installed", do not fetch it with `npx`); if `Cargo.toml` exists, `cargo check 2>&1 | tail -5`; otherwise skip it. Never run `node_modules/.bin/tsc` without a `tsconfig.json`. Output `## Build` with a `| Check | Status |` table.
 3. **Recovery:** if the Git table shows staged, modified or untracked files, output `## Recovery Needed` with a table of those files (`git status --porcelain`) and their status.
 4. **Menu:** the block already lists the next actions with their commands. If `AskUserQuestion` is available, you may offer those actions as a menu and run the one the user picks. If it is not available (a non-interactive run such as `claude -p`), skip this step. The menu never replaces the report.
 

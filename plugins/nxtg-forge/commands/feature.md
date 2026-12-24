@@ -176,8 +176,8 @@ Progress: {step}/{total}
 
 After implementation:
 
-1. Run tests: `npx vitest run`
-2. Check types: `npx tsc --noEmit`
+1. Run tests: `node_modules/.bin/vitest run`
+2. Check types: `node_modules/.bin/tsc --noEmit` (not there: the tool is not installed; say so, and do not fetch it with `npx`)
 3. Verify no regressions
 
 Display results:

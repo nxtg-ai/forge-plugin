@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { delimiter, isAbsolute, join } from "node:path";
 
 /**
  * Options in front of every git command: no file monitor, no hooks, no signature check, no bare repository that git
@@ -19,7 +19,12 @@ export const GIT_ARGS = ["--no-optional-locks", "-c", "core.fsmonitor=", "-c", "
 export const GIT = `git ${GIT_ARGS.join(" ")}`;
 
 const KEEP = /^(PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TMP|TEMP|TZ|LANG|LANGUAGE|LC_\w+|XDG_\w+|LD_LIBRARY_PATH|DYLD_\w+|SYSTEMROOT|GIT_CONFIG_\w+|GIT_EXEC_PATH|GIT_DIR|GIT_WORK_TREE|GIT_CEILING_DIRECTORIES|GIT_DISCOVERY_ACROSS_FILESYSTEM)$/i;
-const pick = (env, test) => Object.fromEntries(Object.entries(env).filter(([k]) => test(k)));
+/**
+ * PATH without its relative entries: through one of them a program in the project would be found as git or npm. With
+ * nothing left it is the usual system folders, because an empty PATH means the current folder.
+ */
+export const absolutePath = (path = "") => path.split(delimiter).filter((d) => isAbsolute(d)).join(delimiter) || "/usr/local/bin:/usr/bin:/bin";
+const pick = (env, test) => Object.fromEntries(Object.entries(env).filter(([k]) => test(k)).map(([k, v]) => [k, k.toUpperCase() === "PATH" ? absolutePath(v) : v]));
 
 /** The environment for git and the text tools: only what they need. git may not fetch, so a missing object stays missing. */
 export function toolEnv(env = process.env) {

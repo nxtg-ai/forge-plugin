@@ -70,7 +70,7 @@ hardening:
 
 ```bash
 semgrep scan --config auto --config "p/owasp-top-ten" --config "p/secrets" .
-npm audit --production   # or: pip-audit / cargo audit
+# Node.js: the npm-report.mjs audit command in SKILL.md, "Forge security controls". Python: pip-audit. Rust: cargo audit.
 ```
 
 A supplementary MCP tool (`forge_security_scan`) greps for hardcoded secrets
