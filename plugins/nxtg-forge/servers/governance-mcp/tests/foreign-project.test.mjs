@@ -401,7 +401,7 @@ describe('programs and files that the project puts in the way', () => {
       node(`process.env.PATH = ${JSON.stringify(PATH)}; process.chdir(${JSON.stringify(root)}); t.getHealthScore(${JSON.stringify(root)}); console.log(1)`);
       expect(marks(), PATH).toEqual([]);
     }
-  });
+  }, 120000); // starts about a hundred programs
 
   it('a PATH with only relative entries finds nothing in the project', async () => {
     const { absolutePath } = await import('../project-git.mjs');

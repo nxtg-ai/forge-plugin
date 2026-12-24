@@ -30,17 +30,17 @@ fi
 [ -z "$CONTENT" ] && exit 0
 
 # ── Skip: test files, configs, documentation, SQL migrations ─────
+security_test_name "$FILE_PATH" "$INPUT" && exit 0
+security_in_folder "$FILE_PATH" "$INPUT" '*/__tests__/*' '*/test/*' '*/tests/*' '*/fixtures/*' && exit 0
 case "$FILE_PATH" in
-    *__tests__*|*.test.*|*.spec.*|*/test/*|*/tests/*|*/fixtures/*)
-        exit 0 ;;
     *.md|*.mdx|*.txt|*.rst|*.json|*.yaml|*.yml|*.toml)
-        exit 0 ;;
-    *.sql|*/migrations/*|*/seeds/*)
-        # Pure SQL files and migrations use SQL directly — that's fine
         exit 0 ;;
     *.sh|*.bash)
         exit 0 ;;
 esac
+# Pure SQL files and migrations use SQL directly — that's fine
+case "$FILE_PATH" in *.sql) exit 0 ;; esac
+security_in_folder "$FILE_PATH" "$INPUT" '*/migrations/*' '*/seeds/*' && exit 0
 
 FINDINGS=""
 

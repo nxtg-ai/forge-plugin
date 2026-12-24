@@ -131,7 +131,7 @@ PreToolUse security hooks are **BLOCKING** (exit 2 = deny tool call). Enforcemen
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `FORGE_QUIET_HOOKS=1` | off | Suppresses all `[Info]` and `[Success]` output from every hook, and the notes of the three PostToolUse hooks. Set in ORBIT/autonomous loops (Wolf, Emma, Kestrel) to eliminate per-prompt noise. Actionable `[Warning]`/`[Error]` messages still emit. |
+| `FORGE_QUIET_HOOKS=1` | off | Suppresses all `[Info]` and `[Success]` output from every hook, and the notes of the three PostToolUse hooks. Set it in autonomous loops to eliminate per-prompt noise. Actionable `[Warning]`/`[Error]` messages still emit. |
 | `FORGE_HOOK_VERBOSE=1` | off | Enables diagnostic brackets (`Pre-task hook triggered`, `Pre-task checks complete`) that are hidden by default. Use when debugging hook behavior. |
 
 **Uncommitted-changes advisory thresholds** (`pre-task.sh`):
@@ -272,7 +272,7 @@ Then on each version bump in that manifest:
 4. **CHANGELOG**: roll `[Unreleased]` → `[vX.Y.Z] — YYYY-MM-DD` in CHANGELOG.md
 5. **Docs**: update any pinned version references in README.md / docs
 
-Wolf's nightly sense pass surfaces drift portfolio-wide via `===SECTION:RELEASE_DRIFT===` once enabled.
+The daily drift workflow then reports a missing tag or release.
 
 **Bypass (EMERGENCY ONLY)**: `git push --no-verify` — and document the bypass in NEXUS or HANDOFF.
 ## Dx3 Brain Integration

@@ -62,6 +62,63 @@ security_json_field() {
     return 3
 }
 
+# The real path of a folder, links resolved, with a "/" at the end (so that $(...) cannot cut a line break off it). Of a
+# folder that is not there yet, the nearest parent that is there is resolved. Returns 1 when it cannot tell.
+security_real_folder() {
+    local dir="$1" rest="/" nl='
+'
+    while [ ! -d "$dir" ]; do
+        [ ! -L "$dir" ] || return 1 # a link that leads nowhere
+        case "$dir" in */*) ;; *) return 1 ;; esac
+        rest="/${dir##*/}$rest"
+        dir="${dir%/*}"
+        [ -n "$dir" ] || dir=/
+    done
+    dir="$(CDPATH= cd -P -- "$dir" 2>/dev/null && pwd -P && printf x)" || return 1
+    dir="${dir%"${nl}x"}"
+    case "$dir" in //*) dir="${dir#/}" ;; esac # bash keeps a double slash at the start
+    [ "$dir" != / ] || dir=""
+    printf '%s%s' "$dir" "$rest"
+}
+
+# The file as an absolute path: a relative one starts where Claude is, the cwd of the hook input.
+security_absolute() {
+    case "$1" in /*|[A-Za-z]:*) printf '%s' "$1" ;; *) printf '%s/%s' "$(security_json_field "$2" cwd)" "$1" ;; esac
+}
+
+# security_in_folder <file> <input> <pattern>...: does the file lie in such a folder OF THE PROJECT, for example '*/tests/*'?
+# The guards leave test files alone. The project can itself lie below a folder of that name, and a folder in it can be a
+# link to somewhere else, so the pattern must fit the path as given and the real path from the project folder on.
+# The project folder is CLAUDE_PROJECT_DIR, or else the cwd of the hook input. Without one, or in doubt: no.
+security_in_folder() {
+    local file="$1" input="$2" root dir inside pattern
+    shift 2
+    case "/$file/" in */../*) return 1 ;; esac
+    root="${CLAUDE_PROJECT_DIR:-}"
+    [ -n "$root" ] || root="$(security_json_field "$input" cwd)" || return 1
+    [ -d "$root" ] || return 1
+    dir="$(security_absolute "$file" "$input")"
+    [ ! -L "$dir" ] || return 1
+    dir="$(security_real_folder "${dir%/*}/")" || return 1
+    root="$(security_real_folder "$root")" || return 1
+    [ "$root" != / ] || return 1
+    case "$dir" in "$root"*) inside="/${dir#"$root"}${file##*/}" ;; *) return 1 ;; esac
+    for pattern in "$@"; do
+        # shellcheck disable=SC2254 # the pattern is meant as one
+        case "$file" in $pattern) case "$inside" in $pattern) return 0 ;; esac ;; esac
+    done
+    return 1
+}
+
+# security_test_name <file> <input>: is the file a test by its own name, a.test.js or a.spec.ts? A folder above it with
+# such a name does not count, and neither does a link.
+security_test_name() {
+    local name="${1##*/}"
+    name="${name##*\\}" # Windows
+    case "$name" in *.test.*|*.spec.*) ;; *) return 1 ;; esac
+    [ ! -L "$(security_absolute "$1" "$2")" ]
+}
+
 # Block the tool call because the input could not be read. Never allow on a parse failure.
 security_fail_closed() {
     echo "SECURITY BLOCK: this Forge guard could not read the tool input (it needs jq or awk). Install jq (apt install jq / brew install jq) and retry." >&2
