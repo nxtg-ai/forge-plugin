@@ -142,6 +142,9 @@ Type `/nxtg-forge:` and you should see autocomplete suggestions for all 24 comma
 | `/nxtg-forge:docs-audit` | Full doc audit |
 | `/nxtg-forge:command-center` | Central hub |
 | `/nxtg-forge:dashboard` | Visual dashboard |
+| `/nxtg-forge:task` | Start, finish or drop an enforced task |
+| `/nxtg-forge:ceo-loop` | Autonomous governance loop |
+| `/nxtg-forge:ceo-loop-cancel` | Stop the governance loop |
 
 **If commands don't appear:** Plugin may not be enabled. Check `~/.claude/settings.json`.
 
@@ -155,7 +158,7 @@ You should see references to 33 agents including:
 - `orchestrator`, `devops`, `api`, `database`
 - `ui`, `docs`, `analytics`, `compliance`
 - `integration`, `learning`, `release-sentinel`
-- `oracle`, `governance-verifier`, `NXTG-CEO-LOOP`
+- `oracle`, `governance-verifier`, `nxtg-ceo-loop`
 
 **Note:** Agents live in the plugin cache directory. They are NOT copied to `~/.claude/agents/` or your project. This is correct behavior.
 
@@ -443,7 +446,7 @@ These come from the plugin and are available in every project:
 ├── commands/     → 24 slash commands (loaded globally)
 ├── agents/       → 33 agent definitions (loaded globally)
 ├── skills/       → 27 knowledge modules (loaded globally)
-├── hooks/        → 14 hook scripts; the security guards block, the rest are advisory (run globally)
+├── hooks/        → 14 hook scripts; some block, the rest are advisory (run globally)
 └── servers/      → MCP server (available globally)
 ```
 
@@ -795,7 +798,7 @@ Plugin Install Location (GLOBAL):
   ├── commands/*.md                ← 24 slash commands (auto-discovered)
   ├── agents/*.md                  ← 33 agent specs (auto-discovered)
   ├── skills/*/SKILL.md            ← 27 knowledge modules (auto-discovered)
-  ├── hooks/hooks.json             ← 27 hook registrations (auto-registered; PreToolUse security guards block, the rest are advisory)
+  ├── hooks/hooks.json             ← 27 hook registrations (auto-registered; some block, the rest are advisory)
   ├── .mcp.json                    ← MCP server config (auto-registered)
   └── servers/governance-mcp/      ← MCP dashboard server (starts on demand)
 

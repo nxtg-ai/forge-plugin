@@ -15,9 +15,9 @@ DOCS = ["README.md", "CLAUDE.md", "FORGE-DIFFERENTIATORS.md", "UAT-GUIDE.md", "d
         "docs/agents/README.md", "docs/commands/README.md"]
 # How each count is worded. "12 MCP tools" alone is not here: it can mean the orchestrator's.
 PHRASES = {
-    "agents": r"(\d+) (?:specialized |AI )?agents\b|^### (\d+) Agents$|(\d+) agent definitions\b",
+    "agents": r"(\d+) (?:specialized |AI )?agents\b|^### (\d+) Agents$|(\d+) agent (?:definitions|specs|\.md files)\b",
     "commands": r"(\d+) (?:slash )?commands\b|^### (\d+) Slash Commands$",
-    "skills": r"(\d+) (?:knowledge )?skills\b|^### (\d+) Skills$|(\d+) skill directories\b",
+    "skills": r"(\d+) (?:knowledge )?skills\b|^### (\d+) Skills$|(\d+) skill directories\b|(\d+) (?:skill|knowledge) modules\b",
     "hook_registrations": r"(\d+) hook registrations\b",
     "hook_scripts": r"(\d+) hook scripts\b|^### (\d+) Hook Scripts$",
     "blocking_guards": r"(\d+) blocking security guards\b",
