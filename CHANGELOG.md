@@ -10,9 +10,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [3.14.15] — 2026-12-24
+
 ### Added
 
-- **Each release will carry `counts.json`**: the number of agents, commands, skills, hook scripts, hook registrations, blocking guards and MCP tools, measured from the released files. A check on every PR compares the numbers in the README, the main docs and the plugin description with the same count, and names the wrong and the right one.
+- **Each release carries `counts.json`, starting with this one**: the number of agents, commands, skills, hook scripts, hook registrations, blocking guards and MCP tools, measured from the released files. A check on every PR compares the numbers in the README, the main docs and the plugin description with the same count, and names the wrong and the right one.
 
 ### Changed
 
