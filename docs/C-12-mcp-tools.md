@@ -23,7 +23,7 @@ Forge exposes tools via two MCP servers: 8 governance tools (Node.js) from the `
 | `forge_get_plan` | Orchestrator | Read the master plan (plan.md) |
 | `forge_capture_knowledge` | Orchestrator | Capture a learning, decision, or pattern |
 | `forge_get_knowledge` | Orchestrator | Query or search the knowledge base |
-| `forge_check_drift` | Orchestrator | Compare completed work against SPEC.md vision |
+| `forge_check_drift` | Orchestrator | Compare completed tasks with `SPEC.md` |
 | `forge_get_health` | Orchestrator | Governance health check (5 dimensions + drift) |
 | `forge_get_events` | Orchestrator | Query the event log (recent events, optional filters) |
 | `forge_create_task` | Orchestrator | Create one pending task from a title and description |
@@ -208,7 +208,7 @@ Query the knowledge base. List entries by category, search by keyword, or option
 
 ### forge_check_drift
 
-Check if completed work is drifting from the project vision. Compares completed tasks against SPEC.md using the configured brain.
+Compares the titles of completed tasks with `SPEC.md`, or with `.forge/plan.md` when there is no `SPEC.md`, using the configured brain. It does not read the code.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -292,7 +292,7 @@ Users do not invoke MCP tools directly. Agents, hooks, and commands call them au
 - The `orchestrator` agent assigns work to sub-agents (calls `forge_get_tasks`, `forge_claim_task`)
 - An agent finishes a task (calls `forge_complete_task` with a result summary)
 - `/nxtg-forge:status-enhanced` shows the full task board (calls `forge_get_tasks`, `forge_get_state`)
-- `/nxtg-forge:gap-analysis` checks for vision drift (calls `forge_check_drift`)
+- `/nxtg-forge:gap-analysis` compares completed tasks with `SPEC.md` (calls `forge_check_drift`)
 
 ---
 

@@ -12,7 +12,7 @@ import { execFileSync, execSync, spawn } from "child_process";
 import { spawnTied } from "./child.mjs";
 import { writeFileSync, existsSync, readdirSync, statSync, lstatSync, mkdtempSync, accessSync, constants as fsConstants } from "fs";
 import { join, dirname, delimiter, isAbsolute } from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import { tmpdir } from "os";
 import { readProjectFile } from "./project-files.mjs";
 import { absolutePath, GIT, GIT_ARGS, statusBlocked, toolEnv } from "./project-git.mjs";
@@ -55,15 +55,20 @@ export function run(cmd, opts = {}) {
 
 export const NOT_MEASURED = "not measured";
 
-/** The path of an executable named `name` on PATH, or null. Reads the directories itself, so it needs no shell. */
-export function whichCmd(name, path = process.env.PATH || "") {
+/**
+ * The path of an executable named `name` on PATH, or null. Reads the directories itself, so it needs no shell.
+ * On Windows a program is found as name.exe.
+ */
+export function whichCmd(name, path = process.env.PATH || "", platform = process.platform) {
   for (const dir of path.split(delimiter)) {
     if (!isAbsolute(dir)) continue; // a relative entry could name a program inside the project
-    const p = join(dir, name);
-    try {
-      accessSync(p, fsConstants.X_OK);
-      if (statSync(p).isFile()) return p;
-    } catch { /* not here */ }
+    for (const file of platform === "win32" ? [name, `${name}.exe`] : [name]) {
+      const p = join(dir, file);
+      try {
+        accessSync(p, fsConstants.X_OK);
+        if (statSync(p).isFile()) return p;
+      } catch { /* not here */ }
+    }
   }
   return null;
 }
@@ -728,7 +733,7 @@ export function getHealthScore(root = process.env.FORGE_PROJECT_ROOT || process.
 /**
  * Auto-detect the test runner (vitest, jest, or pytest) and execute the test suite.
  * @param {string} [root] - Project root directory (defaults to FORGE_PROJECT_ROOT or cwd)
- * @returns {{ runner: string|null, raw: string|null, parsed: { numPassed: number, numFailed: number, numTotal: number, success: boolean }|null, message?: string }}
+ * @returns {{ runner: string|null, raw: string|null, parsed: { numPassed: number, numFailed: number, numTotal: number, success: boolean }|null, message?: string, notMeasured?: string }}
  */
 export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.cwd()) {
   const appRoot = findApplicationRoot(root);
@@ -737,33 +742,36 @@ export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.
   const hasVitest = existsSync(join(appRoot, "node_modules", ".bin", "vitest"));
   const hasJest = existsSync(join(appRoot, "node_modules", ".bin", "jest"));
   const hasPytest = existsSync(join(appRoot, ".venv", "bin", "pytest")) ||
-    run("which pytest", { cwd: appRoot });
+    existsSync(join(appRoot, ".venv", "Scripts", "pytest.exe")) ||
+    whichCmd("pytest");
 
   let runner = null;
   let result = null;
+  const blocked = toolsMissing(["tail"]); // each command below ends in a pipe to tail
 
   if (hasVitest) {
     runner = "vitest";
-    result = run("node_modules/.bin/vitest run --reporter=json 2>/dev/null | tail -1", {
+    result = blocked ? null : run("node_modules/.bin/vitest run --reporter=json 2>/dev/null | tail -1", {
       cwd: appRoot,
       env: testEnv,
       timeout: 60000,
     });
   } else if (hasJest) {
     runner = "jest";
-    result = run("node_modules/.bin/jest --json 2>/dev/null | tail -1", {
+    result = blocked ? null : run("node_modules/.bin/jest --json 2>/dev/null | tail -1", {
       cwd: appRoot,
       env: testEnv,
       timeout: 60000,
     });
   } else if (hasPytest) {
     runner = "pytest";
-    result = run("pytest --tb=short -q 2>&1 | tail -5", { cwd: appRoot, env: testEnv, timeout: 60000 });
+    result = blocked ? null : run("pytest --tb=short -q 2>&1 | tail -5", { cwd: appRoot, env: testEnv, timeout: 60000 });
   }
 
   if (!runner) {
     return { runner: null, message: "No test runner detected" };
   }
+  if (blocked) return { runner, raw: null, parsed: null, notMeasured: blocked };
 
   let parsed = null;
   if (result && (runner === "vitest" || runner === "jest")) {
@@ -848,7 +856,7 @@ export function getSecurityScan(root = process.env.FORGE_PROJECT_ROOT || process
 
   // Check for .env in git (use governance root for git commands)
   // Outside a git repository nothing is committed, so there is nothing to check; inside one, git must be present.
-  const inRepo = whichCmd("git")
+  const inRepo = !toolsMissing(["git"])
     ? run(`${GIT} rev-parse --is-inside-work-tree`, { cwd: root }) === "true"
     : hasGitDir(root);
   const gitBlocked = inRepo ? toolsMissing(["git", "grep"]) : null;
@@ -1448,7 +1456,7 @@ export async function generateDashboard(root = process.env.FORGE_PROJECT_ROOT ||
   // Linux path /tmp/foo.html → file://///wsl.localhost/Ubuntu/tmp/foo.html
   const browserUrl = isWSL
     ? `file://///wsl.localhost/${distro}${tmpPath}`
-    : `file://${tmpPath}`;
+    : pathToFileURL(tmpPath).href;
 
   // Skip browser launch in test mode — return immediately with file path
   if (process.env.FORGE_TEST_MODE) {

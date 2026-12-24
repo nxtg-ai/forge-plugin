@@ -125,7 +125,7 @@ Product Strategist:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | JTBD analysis, RICE/MoSCoW prioritization, competitive positioning, GTM planning, pricing frameworks, Lean Canvas |
-| **L2 Pro Builder** | + `forge_get_plan` for plan-aware strategy; `forge_capture_knowledge` records strategic decisions; `forge_check_drift` verifies product direction |
+| **L2 Pro Builder** | + `forge_get_plan` for plan-aware strategy; `forge_capture_knowledge` records strategic decisions; `forge_check_drift` compares completed tasks with `SPEC.md` |
 
 ## Tips & Gotchas
 

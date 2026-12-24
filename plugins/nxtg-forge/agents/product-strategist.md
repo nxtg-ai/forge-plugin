@@ -77,7 +77,7 @@ When working within forge-orchestrator managed projects:
 - `forge_get_tasks` — See current product tasks and their status
 - `forge_get_knowledge` — Recall past product decisions, pivot rationale, user research
 - `forge_capture_knowledge` — Record strategic decisions (category: "product-strategy")
-- `forge_check_drift` — Verify product direction aligns with project vision
+- `forge_check_drift` — Compares completed tasks with `SPEC.md`
 
 If orchestrator tools are not available, proceed with local context only.
 

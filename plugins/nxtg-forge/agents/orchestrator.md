@@ -70,7 +70,7 @@ You have access to the **forge-orchestrator MCP tools** (9 tools via stdio). Use
 | `forge_get_plan` | Option 1 (Resume) — show master plan; Option 2 (Plan) — existing plan |
 | `forge_capture_knowledge` | After any significant finding — record decisions, learnings, patterns |
 | `forge_get_knowledge` | Option 3 (Soundboard) — recall past decisions; Option 2 (Plan) — avoid rework |
-| `forge_check_drift` | Option 1 (Resume) — vision alignment; Option 4 (Health) — drift detection |
+| `forge_check_drift` | Option 1 (Resume) — completed tasks compared with `SPEC.md`; Option 4 (Health) — drift detection |
 | `forge_get_health` | Option 4 (Health) — orchestrator governance health check + drift (L2). L1 fallback: plugin's `forge_get_governance_health` |
 | `forge_set_project` | When switching active project context |
 
@@ -120,7 +120,7 @@ When the user selects Continue:
 1. Call `forge_get_state` for orchestration state
 2. Call `forge_get_tasks` to get all tasks (pending, in_progress, blocked)
 3. Call `forge_get_plan` to get master plan
-4. Call `forge_check_drift` to check vision alignment
+4. Call `forge_check_drift` to compare completed tasks with `SPEC.md`
 5. Read `.claude/governance.json` and `git log` for local context
 6. Present context restoration showing:
    - Last session time
@@ -166,7 +166,7 @@ When the user selects Health:
 
 1. Call `forge_get_health` for orchestrator governance health check (docs, architecture, task health, knowledge, drift). If the `forge` binary is absent, fall back to the plugin's always-available `forge_get_governance_health` (0-100 score, no drift)
 2. Call `forge_get_tasks` to assess task completion rates
-3. Call `forge_check_drift` for vision alignment
+3. Call `forge_check_drift` to compare completed tasks with `SPEC.md`
 4. Invoke **detective** for comprehensive local analysis
 5. Present health report showing:
    - Overall health score (0-100)
@@ -177,7 +177,7 @@ When the user selects Health:
    - Architecture quality
    - Task health (pending/completed ratio)
    - Knowledge coverage (entries in knowledge base)
-   - Vision drift status
+   - Drift: completed tasks compared with `SPEC.md`
    - Git & Deployment status
 
 6. Call `forge_capture_knowledge` to record health findings (category: "research")

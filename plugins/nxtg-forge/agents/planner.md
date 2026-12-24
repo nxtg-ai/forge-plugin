@@ -45,7 +45,7 @@ When planning work, leverage forge-orchestrator MCP tools:
 - `forge_get_plan` — Read existing master plan to avoid duplicate work
 - `forge_get_tasks` — See current task board (what's pending, blocked, done)
 - `forge_get_knowledge` — Recall past decisions, patterns, and learnings to inform your plan
-- `forge_check_drift` — Verify your plan aligns with the project vision (SPEC.md)
+- `forge_check_drift` — Compares completed tasks with `SPEC.md`; it does not check your new plan
 - `forge_capture_knowledge` — Record key architecture decisions (category: "decisions")
 
 If orchestrator tools are not available, proceed with local context only.

@@ -202,6 +202,9 @@ describe('status: the enterprise report (founder directive via EMMA-SOUL 02:29Z)
     const same = block({ ...base, previous: { ...status.snapshotOf(base), at: '2026-10-13 09:00:00 UTC' } });
     expect(same.filter((x) => /^\| (Dimensions|Health: )/.test(x))).toEqual([]);
     const prev = status.snapshotOf(base); prev.health.dims.Docs = 0; prev.health.dims.Project = 25; prev.at = 'x';
+    const noBash = block({ ...base, orchestrator: { state: 'no_bash', line: 'x' }, previous: status.snapshotOf(base) });
+    expect(noBash.find((x) => /^\| Orchestrator +\| .*changed/.test(x))).toMatch(/\| no bash +\| changed/);
+    expect(noBash.join('\n')).not.toContain('no_bash');
     const moved = block({ ...base, previous: prev }).filter((x) => /^\| Health: /.test(x));
     expect(moved).toHaveLength(2);
     expect(moved[0]).toMatch(/^\| Health: Docs +\| 0 +\| 10 +\| up \+10 +\|$/);

@@ -16,7 +16,7 @@
 
 `/nxtg-forge:gap-analysis` is an optional review prompt with no accuracy claim. It first prints a block of fixed checks computed by `scripts/gap-report.mjs`, then the model's own review. For that review it spawns five parallel agents (testing, docs, security, detective, performance) that simultaneously analyze your project across every quality dimension. The testing agent maps source files to test files and calculates file-level coverage. The docs agent checks for README, CHANGELOG, JSDoc on exports, and API documentation. The security agent scans for hardcoded secrets, dangerous patterns (eval, innerHTML), dependency vulnerabilities, and committed `.env` files. The detective agent finds large files, coupling indicators, type safety issues, and technical debt markers. The performance agent measures bundle size, dependency counts, and production console usage.
 
-Before running local analysis, the command pulls orchestrator data if available -- governance health, drift detection against your project vision, and existing knowledge base entries. This means gap-analysis findings account for strategic alignment, not just code metrics.
+Before running local analysis, the command pulls orchestrator data if available -- governance health, a comparison of completed tasks with your `SPEC.md`, and existing knowledge base entries. So the analysis also covers what the tasks and the knowledge base say, not only the code.
 
 The output is a severity-ranked list of gaps (CRITICAL, HIGH, MEDIUM, LOW) with estimated remediation effort in hours and a top-5 priority list. With `--fix`, it generates a phased remediation plan: Phase 1 for critical fixes this sprint, Phase 2 for high priority next sprint, and Phase 3 for medium priority backlog items.
 

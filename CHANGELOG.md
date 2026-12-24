@@ -13,6 +13,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Changed
 
 - **The marketplace serves v3.14.20.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.20` at its release commit, so `claude plugin update` delivers it.
+- The README and the troubleshooting page say what native Windows does not measure. We took it from runs on Windows.
+- The pages on `forge_check_drift` say what it does: it compares completed tasks with `SPEC.md`. It does not check an architecture, a plan or the code.
+
+### Fixed
+
+- **A check that cannot run says why, and names the right thing.** On native Windows, a test run came back empty without a reason; it now says "not measured". Installed programs such as git are no longer named as missing.
+- `/nxtg-forge:status` says when the orchestrator server cannot start because no `bash` is on the PATH. Before, it said that the server had started and did not answer.
+- The dashboard gives a link that a browser opens when the path has a space in it, or on Windows.
 
 ## [3.14.20] — 2026-12-24
 

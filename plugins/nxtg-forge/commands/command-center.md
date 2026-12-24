@@ -56,7 +56,7 @@ Gather and display context from BOTH local state and orchestrator:
 5. Read any TODO items from governance sentinel log
 6. Call `forge_get_tasks` to get orchestrator task board (pending, in-progress, blocked)
 7. Call `forge_get_plan` to get master plan and current phase
-8. Call `forge_check_drift` to verify alignment with vision
+8. Call `forge_check_drift` to compare completed tasks with `SPEC.md`
 
 Present:
 ```

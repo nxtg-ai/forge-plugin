@@ -14,7 +14,7 @@
 
 The Orchestrator is the conductor of the entire NXTG-Forge experience. It is the first agent you interact with and the one that decides which specialist agents handle which problems. When you activate Forge, the Orchestrator presents a canonical 4-option menu -- Continue/Resume, Review & Plan Features, Soundboard, Health Check -- and then coordinates everything that follows.
 
-What makes the Orchestrator more than a menu is its context intelligence. When you choose "Continue," it does not just show you a file list. It reads your governance state, git history, orchestrator task board, and master plan to reconstruct exactly where you left off. It tells you which tasks are pending, which are blocked, whether your code has drifted from the project vision, and what the smartest next step is. The "pick up where we left off" experience should feel like having a senior engineer who was in the room yesterday.
+What makes the Orchestrator more than a menu is its context intelligence. When you choose "Continue," it does not just show you a file list. It reads your governance state, git history, orchestrator task board, and master plan to reconstruct exactly where you left off. It tells you which tasks are pending, which are blocked, how the completed tasks compare with your `SPEC.md`, and what the smartest next step is. The "pick up where we left off" experience should feel like having a senior engineer who was in the room yesterday.
 
 The Orchestrator is also the delegation layer. When you choose to plan a feature, it invokes the Planner. When you want a health check, it coordinates Detective, Security, and the governance MCP tools. When you want to soundboard an idea, it enters discussion mode and provides strategic advice without executing any changes. It understands natural language -- "let's keep going," "I want to add a new feature," "how is my code quality?" all route to the correct workflow without requiring you to remember option numbers.
 
@@ -35,7 +35,7 @@ The Orchestrator follows a structured protocol for each of its four options:
 1. Calls `forge_get_state` for project state and tool detection
 2. Calls `forge_get_tasks` for the full task board
 3. Calls `forge_get_plan` for master plan progress
-4. Calls `forge_check_drift` for vision alignment
+4. Calls `forge_check_drift` to compare completed tasks with `SPEC.md`
 5. Reads `.claude/governance.json` and `git log` for local context
 6. Presents a context restoration summary with smart recommendations
 7. When you pick a task, calls `forge_claim_task` and coordinates the right specialist
@@ -70,7 +70,7 @@ Orchestrator:
   - Restores context: "Last session: 2h ago, branch: feat/notifications"
   - Shows task board: 3 pending, 1 in-progress (WebSocket handler), 0 blocked
   - Shows plan: Phase 2 of 3, 60% complete
-  - Reports: No vision drift detected
+  - Reports: Completed tasks match SPEC.md
   - Recommends: "Continue with the WebSocket handler (in-progress) or pick up EventStore (next dependency)"
   - Result: Full context and a clear next step
 ```
@@ -132,7 +132,7 @@ Orchestrator:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | 4-option command center menu. Agent delegation to specialists. Natural language input parsing. Error handling with recovery options. |
-| **L2 Pro Builder** | Full MCP integration: `forge_get_state` for project state, `forge_get_tasks` for task board, `forge_get_plan` for master plan, `forge_claim_task`/`forge_complete_task` for task lifecycle, `forge_capture_knowledge`/`forge_get_knowledge` for cross-session learning, `forge_check_drift` for vision alignment, `forge_get_health` for governance scores. |
+| **L2 Pro Builder** | Full MCP integration: `forge_get_state` for project state, `forge_get_tasks` for task board, `forge_get_plan` for master plan, `forge_claim_task`/`forge_complete_task` for task lifecycle, `forge_capture_knowledge`/`forge_get_knowledge` for cross-session learning, `forge_check_drift` to compare completed tasks with `SPEC.md`, `forge_get_health` for governance scores. |
 
 ## Tips & Gotchas
 

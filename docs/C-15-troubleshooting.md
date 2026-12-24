@@ -363,6 +363,18 @@ After installation, restart Claude Code and the commands will be available.
 
 ---
 
+### Checks say "not measured" and name `/bin/bash` or `/bin/sh`
+
+**Symptom**: The health score, the code metrics or the security scan says "not measured", with a reason such as `/bin/bash, wc not available`. Or `/nxtg-forge:status` says that no `bash` is on the PATH.
+
+**Root cause**: These checks run standard Unix tools. Native Windows does not have them, and native Windows is not supported yet.
+
+**Fix**: On Windows, install and run Claude Code and the plugin inside WSL. On Linux and macOS, install the tool that the message names.
+
+A check that is "not measured" does not count toward the score, so a score from native Windows rests on fewer checks.
+
+---
+
 ## Coverage / CI Issues
 
 ### Branch coverage below threshold

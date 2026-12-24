@@ -36,7 +36,7 @@ The default brain. No API key, no network calls, no cost.
 
 Sends your spec to the OpenAI API and receives a structured task plan back.
 
-**How it works:** Your SPEC.md is sent to the configured model with a system prompt that instructs it to produce a JSON array of tasks. Each task includes a title, description, agent assignment, task type, dependency list, acceptance criteria, and locked files. The brain also powers drift detection by comparing completed work against your project vision.
+**How it works:** Your SPEC.md is sent to the configured model with a system prompt that instructs it to produce a JSON array of tasks. Each task includes a title, description, agent assignment, task type, dependency list, acceptance criteria, and locked files. The brain also powers drift detection by comparing completed tasks with your `SPEC.md`.
 
 **When to use it:**
 - Production projects with complex specs
@@ -94,7 +94,7 @@ forge plan --generate
 
 ## Drift Detection
 
-The brain also powers the `forge_check_drift` MCP tool, which compares completed work against your project vision (SPEC.md). The OpenAI brain returns a drift score from 0.0 (perfect alignment) to 1.0 (total drift) with an explanation. The rule-based brain returns a neutral score since semantic comparison requires an LLM.
+The brain also powers the `forge_check_drift` MCP tool, which compares completed tasks with your `SPEC.md`. The OpenAI brain returns a drift score from 0.0 (perfect alignment) to 1.0 (total drift) with an explanation. The rule-based brain returns a neutral score since semantic comparison requires an LLM.
 
 ## Extensibility
 

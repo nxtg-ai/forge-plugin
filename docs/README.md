@@ -25,7 +25,7 @@ NXTG-Forge grows with you. Start where you are, level up when you're ready.
 
 **What you add:** The [forge-orchestrator](https://github.com/nxtg-ai/forge-orchestrator) Rust binary.
 
-**What you unlock:** Multi-agent task management, persistent knowledge capture, vision drift detection, and cross-session memory. Agents coordinate through 12 MCP tools instead of working in isolation.
+**What you unlock:** Multi-agent task management, persistent knowledge capture, a check of completed tasks against your `SPEC.md`, and cross-session memory. Agents coordinate through 12 MCP tools instead of working in isolation.
 
 **Start here:**
 1. Install: `curl -fsSL https://forge.nxtg.ai/install.sh | sh`

@@ -62,6 +62,7 @@ export const PLAIN_ORCHESTRATOR = {
   not_initialized: 'CONNECTED, NOT INITIALIZED HERE - run `forge init` in this project',
   not_installed: 'NOT CONNECTED - install with `curl -fsSL https://forge.nxtg.ai/install.sh | sh`',
   error: 'ERROR - the orchestrator did not give its state; run `forge mcp` to see why',
+  no_bash: 'NOT CONNECTED - no bash on the PATH, and the orchestrator server starts with it',
   unavailable: 'UNAVAILABLE - the status step could not ask the orchestrator',
 };
 
@@ -117,6 +118,7 @@ export function findings(d) {
   const o = d.orchestrator?.state;
   if (o === 'not_installed') add('MED', 'Multi-agent orchestrator not installed', 'Install the orchestrator', 'curl -fsSL https://forge.nxtg.ai/install.sh | sh');
   if (o === 'not_initialized') add('MED', 'Orchestrator not initialized in this project', 'Initialize the orchestrator here', 'forge init');
+  if (o === 'no_bash') add('MED', 'Orchestrator not started: no bash on the PATH', 'Put bash on the PATH (on Windows, use WSL)', 'bash --version');
   if (o === 'error') add('HIGH', 'Orchestrator did not report its state', 'See why the orchestrator fails', 'forge mcp');
   return out.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.lost - a.lost);
 }
@@ -151,7 +153,7 @@ function changes(d) {
     out.push(`Compared with the run at ${clip(cell(p.at), 30)} (commit \`${clip(cell(p.commit ?? 'none'), 12)}\`).`);
     const num = (label, a, b) => [label, a ?? 'n/a', b ?? 'n/a', a == null || b == null ? 'n/a' : a === b ? 'same' : `${b > a ? 'up' : 'down'} ${signed(b - a)}`];
     const moved = DIMENSIONS.map(([l]) => l).filter((l) => p.health?.dims?.[l] != null && now.health?.dims?.[l] != null && p.health.dims[l] !== now.health.dims[l]);
-    const short = (o) => clip(cell({ not_initialized: 'not init', not_installed: 'not installed' }[o] ?? o ?? 'n/a'), 14);
+    const short = (o) => clip(cell({ not_initialized: 'not init', not_installed: 'not installed', no_bash: 'no bash' }[o] ?? o ?? 'n/a'), 14);
     const rows = [
       num('Health score', p.health?.score, now.health?.score),
       ['Health grade', p.health?.grade ?? 'n/a', now.health?.grade ?? 'n/a', p.health?.grade === now.health?.grade ? 'same' : 'changed'],

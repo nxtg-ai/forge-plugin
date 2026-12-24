@@ -41,7 +41,7 @@ When invoked, the Planner follows a strict five-phase protocol:
 
 5. **Implementation Strategy** -- Organizes tasks into phases (Foundation, Feature Complete, Polish) with testable milestones, and produces the complete plan.
 
-When orchestrator MCP tools are available (L2), it reads existing plans via `forge_get_plan`, checks the task board via `forge_get_tasks`, recalls past decisions via `forge_get_knowledge`, verifies alignment via `forge_check_drift`, and records architecture decisions via `forge_capture_knowledge`.
+When orchestrator MCP tools are available (L2), it reads existing plans via `forge_get_plan`, checks the task board via `forge_get_tasks`, recalls past decisions via `forge_get_knowledge`, compares completed tasks with `SPEC.md` via `forge_check_drift`, and records architecture decisions via `forge_capture_knowledge`.
 
 After you approve a plan, the Planner delegates execution -- spawning Builder and Testing agents in parallel with strict file-boundary contracts, then running Guardian for quality gates.
 
@@ -109,7 +109,7 @@ Planner:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Full planning framework with five phases. Plans produced as markdown (saved under `.claude/plans/` only via Bash; the agent has no Write tool). Agent delegation via Task tool. Architecture design with SOLID principles. Risk analysis and phased implementation strategies. |
-| **L2 Pro Builder** | Reads existing master plan via `forge_get_plan` to avoid duplicate work. Checks current task board via `forge_get_tasks`. Recalls past architecture decisions via `forge_get_knowledge`. Verifies plan alignment with project vision via `forge_check_drift`. Records new decisions via `forge_capture_knowledge`. |
+| **L2 Pro Builder** | Reads existing master plan via `forge_get_plan` to avoid duplicate work. Checks current task board via `forge_get_tasks`. Recalls past architecture decisions via `forge_get_knowledge`. Compares completed tasks with `SPEC.md` via `forge_check_drift`. Records new decisions via `forge_capture_knowledge`. |
 
 ## Tips & Gotchas
 
