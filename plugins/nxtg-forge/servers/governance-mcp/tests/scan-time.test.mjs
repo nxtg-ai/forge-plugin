@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getSecurityScan } from '../tools.mjs';
+import { getSecurityScan, pythonTypeSafety } from '../tools.mjs';
 import { npmOnCopy } from '../project-npm.mjs';
 import * as gap from '../../../scripts/gap-report.mjs';
 
@@ -52,6 +52,13 @@ describe('the secret scan', () => {
     expect(found.count).toBeLessThan(100);
     expect(s.notMeasured.join('\n')).toContain('hardcoded password scan: it failed or took over 15 s');
   });
+});
+
+it('a pyproject.toml line with a bracket and 100,000 spaces: read in time, the strict section still counts', () => {
+  const text = `[${' '.repeat(100000)}\n[tool.mypy]\nstrict = true\n`;
+  const t = performance.now();
+  expect(pythonTypeSafety(text)).toEqual({ points: 10, status: 'pass', note: 'mypy (strict)' });
+  expect(performance.now() - t).toBeLessThan(1000);
 });
 
 it('an .npmrc with many empty lines: the registry in it is still seen, in time', () => {
