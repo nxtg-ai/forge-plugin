@@ -21,6 +21,7 @@ import { spawnSync } from 'node:child_process';
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { readProjectFile } from '../servers/governance-mcp/project-files.mjs';
 import { GIT_ARGS, toolEnv } from '../servers/governance-mcp/project-git.mjs';
 
 export const DEFAULT_TEST_GLOBS = [
@@ -153,13 +154,13 @@ function commandSources(root, testCommand) {
   const pkg = join(root, 'package.json');
   if (existsSync(pkg)) {
     try {
-      const sc = JSON.parse(readFileSync(pkg, 'utf8')).scripts || {};
+      const sc = JSON.parse(readProjectFile(pkg)).scripts || {};
       s['package.json scripts.pretest/test/posttest'] = sha256(JSON.stringify([sc.pretest ?? null, sc.test ?? null, sc.posttest ?? null]));
     } catch { s['package.json scripts.pretest/test/posttest'] = 'unreadable'; }
   }
   for (const [file, header] of [['pyproject.toml', '[tool.pytest.ini_options]'], ['setup.cfg', '[tool:pytest]']]) {
     const p = join(root, file);
-    if (existsSync(p)) s[`${file} ${header}`] = sha256(String(iniSection(readFileSync(p, 'utf8'), header)));
+    if (existsSync(p)) s[`${file} ${header}`] = sha256(String(iniSection(readProjectFile(p), header)));
   }
   if (/^\s*make\b/.test(testCommand) && existsSync(join(root, 'Makefile'))) s.Makefile = hashFile(join(root, 'Makefile'));
   // Any file the command names directly, e.g. `bash run_tests.sh`.
@@ -174,24 +175,24 @@ function commandSources(root, testCommand) {
 }
 
 function readConfig(root) {
-  try { return JSON.parse(readFileSync(join(root, CONFIG_REL), 'utf8')); } catch { return {}; }
+  try { return JSON.parse(readProjectFile(join(root, CONFIG_REL))); } catch { return {}; }
 }
 export function detectTestCommand(root) {
   const has = (f) => existsSync(join(root, f));
   if (has('package.json')) {
     try {
-      const t = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts?.test;
+      const t = JSON.parse(readProjectFile(join(root, 'package.json'))).scripts?.test;
       if (t && !/no test specified/.test(t)) return 'npm test';
     } catch { /* fall through */ }
   }
   if (has('Cargo.toml')) return 'cargo test';
   if (has('go.mod')) return 'go test ./...';
   const py = has('pytest.ini') || has('conftest.py')
-    || (has('pyproject.toml') && readFileSync(join(root, 'pyproject.toml'), 'utf8').includes('[tool.pytest'))
-    || (has('setup.cfg') && readFileSync(join(root, 'setup.cfg'), 'utf8').includes('[tool:pytest]'));
+    || (has('pyproject.toml') && readProjectFile(join(root, 'pyproject.toml')).includes('[tool.pytest'))
+    || (has('setup.cfg') && readProjectFile(join(root, 'setup.cfg')).includes('[tool:pytest]'));
   if (py) return 'python3 -m pytest -q';
   if (listFiles(root).some((f) => /(^|\/)test_[^/]*\.py$|_test\.py$/.test(f))) return 'python3 -m unittest';
-  if (has('Makefile') && /^test:/m.test(readFileSync(join(root, 'Makefile'), 'utf8'))) return 'make test';
+  if (has('Makefile') && /^test:/m.test(readProjectFile(join(root, 'Makefile')))) return 'make test';
   return null;
 }
 
@@ -200,7 +201,7 @@ export function detectTestCommand(root) {
 // and the exact command: when either changes, it is off until the user allows it again.
 const allowPath = (root) => join(stateDir(), `${sha256(root).slice(0, 16)}.allow`);
 function enforceRequest(root) {
-  let text; try { text = readFileSync(join(root, CONFIG_REL), 'utf8'); } catch { return null; }
+  let text; try { text = readProjectFile(join(root, CONFIG_REL)); } catch { return null; }
   let cfg; try { cfg = JSON.parse(text); } catch { cfg = {}; }
   const command = typeof cfg?.testCommand === 'string' && cfg.testCommand ? cfg.testCommand : detectTestCommand(root);
   return { cfg: cfg ?? {}, autoBegin: cfg?.autoBegin, command, key: sha256(JSON.stringify([root, text, command])) };
@@ -314,9 +315,9 @@ export function guard(input) {
     const cmd = String(ti.command || '');
     if (cmd.includes(sd) || cmd.includes(physicalPath(sd)) || /nxtg-forge\/tasks/.test(cmd)) return `FORGE TASK GUARD: refused a Bash command that touches the Forge task state (${sd}). Only the user changes it (/nxtg-forge:task).`;
     if (!active) {
-      // With or without `node` in front: the script can be executed itself. `git add <script> tests` runs nothing.
+      // With or without `node` in front: the script can be executed itself. `git add <script> tests` runs nothing, unless a $(...) is in it.
       const runs = /forge-task\.mjs["']?\s+(cli\s+)?["']?(begin|mode|tests|implement|abort|allow|disallow)\b/;
-      return cmd.split(/[;&|\n]+/).some((part) => runs.test(part) && !/^\s*git\s/.test(part))
+      return cmd.split(/[;&|\n]+/).some((part) => runs.test(part) && !/^\s*git\s[^$`]*$/.test(part))
         ? 'FORGE TASK GUARD: refused: only the user begins or allows a Forge task (/nxtg-forge:task). `forge-task.mjs status` is allowed.' : null;
     }
     if (/forge-task\.mjs/.test(cmd) && !/forge-task\.mjs["']?\s+(cli\s+)?status\b/.test(cmd)) return 'FORGE TASK GUARD: refused: only the user begins, relaxes or ends a Forge task (/nxtg-forge:task). `forge-task.mjs status` is allowed.';

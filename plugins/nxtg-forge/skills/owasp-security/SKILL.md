@@ -173,7 +173,7 @@ blocks**. If Semgrep is not installed it prints a hint once and no-ops — so si
 not a clean bill. Run a full scan yourself when hardening:
 ```bash
 semgrep scan --config auto --config "p/owasp-top-ten" --config "p/secrets" .
-npm audit --production   # or: pip-audit / cargo audit
+node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit --omit=dev   # or: pip-audit / cargo audit
 ```
 
 ---

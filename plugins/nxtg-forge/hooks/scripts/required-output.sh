@@ -8,6 +8,8 @@
 # A no-op, without starting node, when the session has never run one of those commands.
 # Without node it allows: the commands' computed steps need node too, so there is nothing to check.
 
+source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
+
 INPUT=$(cat)
 TP=$(printf '%s' "$INPUT" | grep -o '"transcript_path"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*:[[:space:]]*"\(.*\)"$/\1/')
 [ -n "$TP" ] && [ -f "$TP" ] || exit 0

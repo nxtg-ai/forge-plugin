@@ -115,9 +115,9 @@ Enter open discussion mode:
 
 Run comprehensive health analysis:
 1. Execute `/nxtg-forge:gap-analysis` logic
-2. Run `npx vitest run` for test status
-3. Check `npx tsc --noEmit` for type safety
-4. Run `npm audit` for security
+2. Run `npx --no-install vitest run` for test status
+3. Check `npx --no-install tsc --noEmit` for type safety
+4. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit` for security
 5. Analyze code quality metrics
 
 Present dashboard:

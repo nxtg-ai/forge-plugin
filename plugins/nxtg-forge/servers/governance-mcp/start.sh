@@ -9,6 +9,8 @@
 # instead of exiting: Claude Code caches a failed start for 15 minutes, which would keep health scoring
 # dark after the user installs Node.
 
+source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
+
 set -euo pipefail
 
 # Project root: honor FORGE_PROJECT_ROOT from .mcp.json (${CLAUDE_PROJECT_DIR}) when set;

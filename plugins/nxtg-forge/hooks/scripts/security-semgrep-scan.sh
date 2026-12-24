@@ -7,6 +7,8 @@
 # Input: JSON on stdin with { tool_name, tool_input: { file_path, ... } }
 #
 
+source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
+
 INPUT=$(cat 2>/dev/null || echo "{}")
 FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty' 2>/dev/null || echo "")
 

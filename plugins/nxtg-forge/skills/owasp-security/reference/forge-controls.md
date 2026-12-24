@@ -70,7 +70,7 @@ hardening:
 
 ```bash
 semgrep scan --config auto --config "p/owasp-top-ten" --config "p/secrets" .
-npm audit --production   # or: pip-audit / cargo audit
+node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit --omit=dev   # or: pip-audit / cargo audit
 ```
 
 A supplementary MCP tool (`forge_security_scan`) greps for hardcoded secrets

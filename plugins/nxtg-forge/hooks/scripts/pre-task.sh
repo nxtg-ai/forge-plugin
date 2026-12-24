@@ -9,6 +9,8 @@
 #   AGENT_TYPE - Type of agent handling the task (if applicable)
 #
 
+source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
+
 set -e
 
 # Load shared library

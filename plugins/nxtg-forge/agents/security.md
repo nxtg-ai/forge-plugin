@@ -77,7 +77,7 @@ ls -la
 cat package.json 2>/dev/null || cat Cargo.toml 2>/dev/null || cat requirements.txt 2>/dev/null
 
 # Dependency audit
-npm audit --json 2>/dev/null
+node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit
 pip audit --json 2>/dev/null 2>/dev/null
 cargo audit --json 2>/dev/null
 ```

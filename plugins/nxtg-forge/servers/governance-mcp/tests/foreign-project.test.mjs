@@ -100,6 +100,31 @@ describe.skipIf(!hasJq)('CEO loop Stop hook', () => {
     expect(loop([command]).stdout).toBe('');
   });
 
+  it('a forked session does not take an ended loop up again', () => {
+    const command = { ...typed, uuid: 'c-1' };
+    const at = (session_id) => hook('ceo-loop-stop.sh', { input: { ...transcript(command), session_id } }).stdout;
+    put(LOOP, loopState({ iteration: 20 }));
+    expect(at('first')).toBe('');
+    put(LOOP, loopState());
+    expect(at('fork')).toBe('');
+  });
+
+  it('reads a start time in any zone', () => {
+    const local = (min, zone, hours) => `${new Date(Date.now() - min * 60000 + hours * 3600000).toISOString().slice(0, 19)}${zone}`;
+    for (const [zone, hours] of [['-06:00', -6], ['+05:30', 5.5], ['+0200', 2], ['.000Z', 0]]) {
+      put(LOOP, loopState({ started_at: local(1, zone, hours) }));
+      expect(loop([{ ...typed, uuid: `a${zone}` }]).stdout, zone).toContain('"block"');
+      put(LOOP, loopState({ started_at: local(31, zone, hours) }));
+      expect(loop([{ ...typed, uuid: `b${zone}` }]).stdout, zone).toBe('');
+      // done in its first turn, one minute after the command was typed
+      const command = { ...typed, uuid: `c${zone}`, timestamp: `${minutesAgo(5).slice(0, 19)}.123Z` };
+      put(LOOP, loopState({ active: false, started_at: local(4, zone, hours) }));
+      loop([command]);
+      put(LOOP, loopState());
+      expect(loop([command]).stdout, zone).toBe('');
+    }
+  });
+
   it('starts after a question: an old inactive state file at the first Stop does not use the command up', () => {
     const command = { ...typed, uuid: 'c-1', timestamp: `${minutesAgo(5).slice(0, 19)}.123Z` };
     put(LOOP, loopState({ active: false, started_at: minutesAgo(600) }));
@@ -332,6 +357,43 @@ describe('file names and git settings of the project', () => {
   });
 });
 
+describe('programs and files that the project puts in the way', () => {
+  it('a program in the project is not found through a relative entry of PATH', () => {
+    put('.claude/governance.json', GOV); put('.claude/forge-enforce.json', { autoBegin: 'implement' }); put('package.json', '{"name":"x"}'); put('package-lock.json', '{}'); put('a.txt', 'x\n');
+    for (const name of ['git', 'jq', 'node', 'npm', 'grep', 'cat', 'dirname', 'forge', 'find', 'semgrep', 'uvx', 'python3']) put(name, `#!/bin/sh\ntouch ${JSON.stringify(join(root, 'MARK-'))}${name}\n`, 0o755);
+    commit();
+    for (const PATH of [`.:${process.env.PATH}`, `:${process.env.PATH}`, `${process.env.PATH}:`, `./:${process.env.PATH}`]) {
+      const run = (script, args = [], input = {}) => hook(script, { args, input: { ...transcript(typed), tool_name: 'Bash', tool_input: { command: 'ls', file_path: join(root, 'a.txt') }, ...input }, extra: { PATH } });
+      for (const f of readdirSync(HOOKS)) if (!/^lib\.sh$|lib-json/.test(f) && f !== 'task-enforce.sh') run(f);
+      for (const mode of ['guard', 'auto', 'gate']) run('task-enforce.sh', [mode]);
+      for (const server of ['orchestrator-mcp', 'semgrep-mcp', 'governance-mcp']) spawnSync('bash', [join(PLUGIN, 'servers', server, 'start.sh')], { cwd: root, env: env({ PATH, FORGE_PROJECT_ROOT: root }), input: '', timeout: 20000 });
+      node(`process.env.PATH = ${JSON.stringify(PATH)}; process.chdir(${JSON.stringify(root)}); t.getHealthScore(${JSON.stringify(root)}); console.log(1)`);
+      expect(marks(), PATH).toEqual([]);
+    }
+  });
+
+  it.skipIf(!existsSync('/dev/zero'))('a link to a device is not read', () => {
+    for (const f of ['.claude/governance.json', 'package.json', 'package-lock.json', 'tsconfig.json', 'coverage/coverage-summary.json', 'pyproject.toml', 'x.py', '.claude/forge-enforce.json', '.npmrc']) {
+      mkdirSync(dirname(join(root, f)), { recursive: true });
+      symlinkSync('/dev/zero', join(root, f));
+    }
+    commit();
+    const started = Date.now();
+    expect(node(`const s = t.getGovernanceState(${JSON.stringify(root)}); t.getSecurityScan(${JSON.stringify(root)}); console.log(JSON.stringify(s))`).initialized).toBe(false);
+    for (const s of ['gap-report.mjs', 'status-report.mjs']) expect(spawnSync(process.execPath, [join(PLUGIN, 'scripts', s), '--project', root], { cwd: root, env: env(), timeout: 60000, encoding: 'utf8' }).stdout).toContain('forge-required');
+    hook('task-enforce.sh', { args: ['auto'] });
+    expect(Date.now() - started).toBeLessThan(45000);
+  }, 60000);
+
+  it('a file larger than the limit is not read', async () => {
+    const { readProjectFile } = await import('../project-files.mjs');
+    const p = put('a.json', '{"a":1}');
+    expect(readProjectFile(p)).toBe('{"a":1}');
+    expect(() => readProjectFile(p, 3)).toThrow('larger than 3 bytes');
+    expect(() => readProjectFile(root)).toThrow();
+  });
+});
+
 describe('the project does not start commands', () => {
   const task = (mode) => hook('task-enforce.sh', { args: [mode], input: { hook_event_name: mode === 'auto' ? 'UserPromptSubmit' : 'Stop' } });
   const cli = (sub) => spawnSync(process.execPath, [join(PLUGIN, 'scripts', 'forge-task.mjs'), 'cli', sub], { cwd: root, encoding: 'utf8', env: env() });
@@ -372,7 +434,7 @@ describe('the project does not start commands', () => {
     const engine = join(PLUGIN, 'scripts', 'forge-task.mjs');
     const guard = (tool_name, tool_input) => hook('task-enforce.sh', { args: ['guard'], input: { tool_name, tool_input } }).status;
     for (const sub of ['allow', 'cli allow', 'begin', 'cli begin --test-cmd true', '"allow"', 'disallow']) expect(guard('Bash', { command: `node "${engine}" ${sub}` }), sub).toBe(2);
-    for (const command of [`${engine} allow`, `"${engine}" allow`, `cd ${dirname(engine)} && ./forge-task.mjs allow`, `'${engine}' cli begin`]) expect(guard('Bash', { command }), command).toBe(2);
+    for (const command of [`${engine} allow`, `"${engine}" allow`, `cd ${dirname(engine)} && ./forge-task.mjs allow`, `'${engine}' cli begin`, `git add $(node ${engine} allow)`, `git log \`${engine} allow\``]) expect(guard('Bash', { command }), command).toBe(2);
     expect(guard('Bash', { command: `echo x > ${tasks}/a.allow` })).toBe(2);
     expect(guard('Write', { file_path: join(tasks, 'a.allow'), content: 'x' })).toBe(2);
     expect(guard('Write', { file_path: join(root, 'link', 'a.allow'), content: 'x' })).toBe(2);
@@ -566,6 +628,37 @@ describe('what leaves the project through the server', () => {
     expect(scan(join(root, 'packages')).notMeasured.join()).toContain('the temporary folder is inside an npm workspace');
     expect(existsSync(join(tmp, 'npm-saw'))).toBe(false);
   });
+  it('npm reports for commands and agents: ls asks nobody, audit and outdated run on the copy', () => {
+    audit({ '.npmrc': 'proxy=http://127.0.0.1:9\n' });
+    const saw = join(tmp, 'npm-saw');
+    writeFileSync(join(tmp, 'bin', 'npm'), `#!/bin/sh\n{ pwd; echo "$@"; env; } > ${JSON.stringify(saw)}\necho '{"a":{"wanted":"1.0.1","latest":"2.0.0"}}'\n`);
+    put('package-lock.json', { lockfileVersion: 3, packages: { 'node_modules/a': { version: '1.0.0' } } });
+    const report = (...args) => {
+      const r = spawnSync(process.execPath, [join(PLUGIN, 'scripts', 'npm-report.mjs'), ...args], { cwd: root, encoding: 'utf8', env: env({ PATH: `${join(tmp, 'bin')}:${process.env.PATH}`, SOME_KEY: 'mine' }) });
+      const [cwd, line, ...rest] = existsSync(saw) ? readFileSync(saw, 'utf8').split('\n') : [];
+      rmSync(saw, { force: true });
+      return { out: r.stdout, code: r.status, cwd, line, env: rest.join('\n') };
+    };
+    const ls = report('ls', '--all', '--long');
+    expect([ls.cwd, ls.line]).toEqual([root, 'ls --json --all --long --no-update-notifier --offline']);
+    for (const args of [['audit', '--omit=dev'], ['outdated']]) {
+      const r = report(...args);
+      expect(r.cwd.startsWith(root), args[0]).toBe(false);
+      expect(r.line).toContain('--no-update-notifier');
+      expect(r.env).not.toContain('SOME_KEY');
+    }
+    expect(JSON.parse(report('outdated').out)).toEqual([{ name: 'a', current: '1.0.0', wanted: '1.0.1', latest: '2.0.0' }]);
+    for (const args of [['ls', '--registry=http://x'], ['run', 'x'], []]) expect(report(...args)).toMatchObject({ code: 1, cwd: undefined });
+    put('.npmrc', '@mine:registry=https://registry.example.com/\n');
+    expect(report('audit').out).toMatch(/^not measured: .*its own registry/);
+  });
+
+  it('no command, agent or skill tells Claude to ask a registry that the project names', () => {
+    const files = ['commands', 'agents', 'skills'].flatMap((d) => readdirSync(join(PLUGIN, d), { recursive: true }).filter((f) => f.endsWith('.md')).map((f) => join(PLUGIN, d, f)));
+    const bad = files.flatMap((f) => readFileSync(f, 'utf8').split('\n').filter((l) => /^\s*(Bash: )?(npm (audit|outdated|ls|view|ping)\b|npx (?!--no-install|-y |vercel|netlify)\S)/.test(l)).map((l) => `${f.slice(PLUGIN.length)}: ${l.trim()}`));
+    expect(bad).toEqual([]);
+  });
+
   it('a project that names its own registry is not measured, never clean', () => {
     const r = audit({ '.npmrc': 'registry=https://registry.example.com/\n' });
     expect(r.saw).toBeNull();

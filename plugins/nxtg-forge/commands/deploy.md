@@ -24,17 +24,17 @@ Run all checks and report status:
 
 ### 1a. TypeScript Check
 ```bash
-npx tsc --noEmit 2>&1
+npx --no-install tsc --noEmit 2>&1
 ```
 
 ### 1b. Test Suite
 ```bash
-npx vitest run --reporter=verbose 2>&1
+npx --no-install vitest run --reporter=verbose 2>&1
 ```
 
 ### 1c. Security Audit
 ```bash
-npm audit 2>/dev/null
+node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit
 ```
 
 ### 1d. Git Status

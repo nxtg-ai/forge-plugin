@@ -11,6 +11,8 @@
 # With a task active and no node, the guard refuses and the gate blocks: it never allows because it
 # could not check.
 
+source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
+
 MODE="$1"
 SD="${FORGE_TASK_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nxtg-forge/tasks}"
 ENGINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/forge-task.mjs"

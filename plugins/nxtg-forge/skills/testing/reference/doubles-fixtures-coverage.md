@@ -91,8 +91,8 @@ Measuring:
 
 ```bash
 # TypeScript / JavaScript (vitest / jest)
-npx vitest run --coverage
-npx jest --coverage
+npx --no-install vitest run --coverage
+npx --no-install jest --coverage
 # Python
 pytest --cov=src --cov-report=term-missing
 # Rust

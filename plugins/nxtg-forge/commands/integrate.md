@@ -75,7 +75,7 @@ For configured integrations:
 gh auth status 2>/dev/null
 
 # Example: Test npm registry
-npm ping 2>/dev/null
+(cd "$HOME" && npm ping 2>/dev/null)   # from your home folder: with your npm settings, not the project's
 ```
 
 ## Step 3: Configuration Guide

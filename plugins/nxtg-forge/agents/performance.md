@@ -45,7 +45,7 @@ You identify and eliminate performance bottlenecks. Your mission is to:
 ### Bundle Analysis
 ```bash
 # Analyze bundle composition
-npx vite-bundle-visualizer
+npx --no-install vite-bundle-visualizer
 
 # Check bundle size
 du -sh dist-ui/assets/*.js

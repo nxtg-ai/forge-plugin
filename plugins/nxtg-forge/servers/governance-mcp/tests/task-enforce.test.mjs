@@ -374,7 +374,7 @@ function mutant(name, file, from, to) {
   const dir = join(tmp, `mutant-${name}`);
   cpSync(join(PLUGIN, 'hooks', 'scripts'), join(dir, 'hooks', 'scripts'), { recursive: true });
   cpSync(join(PLUGIN, 'scripts'), join(dir, 'scripts'), { recursive: true });
-  cpSync(join(PLUGIN, 'servers', 'governance-mcp', 'project-git.mjs'), join(dir, 'servers', 'governance-mcp', 'project-git.mjs')); // forge-task.mjs imports it
+  for (const f of ['governance-mcp/project-git.mjs', 'governance-mcp/project-files.mjs', 'lib/absolute-path.sh']) cpSync(join(PLUGIN, 'servers', f), join(dir, 'servers', f)); // they use these
   const p = join(dir, file);
   const src = readFileSync(p, 'utf8');
   expect(src.split(from).length - 1, `mutant ${name}: anchor must occur exactly once`).toBe(1);

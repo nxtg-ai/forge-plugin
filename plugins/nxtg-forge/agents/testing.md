@@ -55,13 +55,13 @@ This project uses **Vitest** with **React Testing Library** and **jsdom** enviro
 
 ```bash
 # Run all tests
-npx vitest run
+npx --no-install vitest run
 
 # Run specific test file
-npx vitest run src/test/specific.test.ts
+npx --no-install vitest run src/test/specific.test.ts
 
 # Run with coverage
-npx vitest run --coverage
+npx --no-install vitest run --coverage
 ```
 
 ## Test Generation Strategy
@@ -126,7 +126,7 @@ describe('ServiceName', () => {
 
 When analyzing coverage:
 
-1. Run `npx vitest run --coverage` to get current metrics
+1. Run `npx --no-install vitest run --coverage` to get current metrics
 2. Identify files with < 85% coverage
 3. Prioritize by: critical paths > public APIs > utilities > UI
 4. Generate tests for gaps, focusing on branches and edge cases

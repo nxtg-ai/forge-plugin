@@ -11,7 +11,7 @@ when_to_use: >-
   "design a test strategy", "what should we test / how do we test this", "is our coverage
   real", "coverage is 85% but nothing works", "unit vs integration vs e2e", "set a quality
   gate", "review this PR for test quality", "write tests for X", "our tests are flaky".
-allowed-tools: Read, Grep, Glob, Bash(pytest *), Bash(npx vitest *), Bash(npm test), Bash(git *)
+allowed-tools: Read, Grep, Glob, Bash(pytest *), Bash(npx --no-install vitest *), Bash(npx vitest *), Bash(npm test), Bash(git *)
 ---
 
 # Agent: QA Sentinel

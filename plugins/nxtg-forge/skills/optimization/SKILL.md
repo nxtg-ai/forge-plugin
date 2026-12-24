@@ -74,7 +74,7 @@ adding a Redis cache would have optimized the wrong layer.
 
 ## Worked example — "our bundle is over 2MB"
 
-1. **Measure** — `npx vite-bundle-visualizer` (or `source-map-explorer dist-ui/*.js`).
+1. **Measure** — `npx --no-install vite-bundle-visualizer` (or `source-map-explorer dist-ui/*.js`).
    Observe one dependency is 60% of the bundle.
 2. **Fix** — code-split the route that needs it (`React.lazy` / dynamic `import()`), or
    swap for a lighter lib; tree-shake by importing the used export only.

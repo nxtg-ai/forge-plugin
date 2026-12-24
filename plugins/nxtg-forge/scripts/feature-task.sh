@@ -26,6 +26,8 @@
 #   status=no-forge-dir                 (exit 11)  `forge init` has not run here
 # Any other exit is an error; forge's output is on stderr.
 
+source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../servers/lib/absolute-path.sh"
+
 set -euo pipefail
 
 TITLE="${1:-}"

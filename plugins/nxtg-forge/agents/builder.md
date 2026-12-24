@@ -531,7 +531,7 @@ Task(
 
 This rule enables truly parallel execution — no file conflicts, no blocking.
 
-After testing completes, run `npm test` or `npx vitest run` to confirm all
+After testing completes, run `npm test` or `npx --no-install vitest run` to confirm all
 tests pass before declaring work complete.
 
 ### Domain Specialist Routing

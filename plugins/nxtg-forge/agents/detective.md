@@ -133,7 +133,7 @@ Scan for vulnerabilities:
 safety check --json
 
 # JavaScript projects
-npm audit --json
+node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit
 
 # Detect common security issues
 grep -r "SECRET_KEY\s*=\s*['\"]" . --include="*.py" --include="*.js"

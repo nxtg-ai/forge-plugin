@@ -10,6 +10,8 @@
 #   FILES_MODIFIED - Number of files modified
 #
 
+source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
+
 set -e
 
 # Load shared library

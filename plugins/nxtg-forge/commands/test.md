@@ -29,7 +29,7 @@ Options:
 Verify test infrastructure:
 ```bash
 # Check if vitest is available
-npx vitest --version 2>/dev/null
+npx --no-install vitest --version 2>/dev/null
 ```
 
 If vitest is not found, inform user and suggest `npm install`.
@@ -40,22 +40,22 @@ Based on arguments, construct the vitest command:
 
 **Full suite (default):**
 ```bash
-npx vitest run --reporter=verbose 2>&1
+npx --no-install vitest run --reporter=verbose 2>&1
 ```
 
 **With coverage:**
 ```bash
-npx vitest run --coverage --reporter=verbose 2>&1
+npx --no-install vitest run --coverage --reporter=verbose 2>&1
 ```
 
 **Specific file pattern:**
 ```bash
-npx vitest run --reporter=verbose "<pattern>" 2>&1
+npx --no-install vitest run --reporter=verbose "<pattern>" 2>&1
 ```
 
 **Watch mode:**
 ```bash
-npx vitest --reporter=verbose 2>&1
+npx --no-install vitest --reporter=verbose 2>&1
 ```
 
 ### Step 3: Parse and Display Results
@@ -139,11 +139,11 @@ Test execution failed.
 
 Possible causes:
   1. Dependencies not installed: npm install
-  2. TypeScript compilation errors: npx tsc --noEmit
+  2. TypeScript compilation errors: npx --no-install tsc --noEmit
   3. Invalid vitest config: check vitest.config.ts
 
 Try:
-  npx vitest run --reporter=verbose 2>&1
+  npx --no-install vitest run --reporter=verbose 2>&1
 ```
 
 ## Integration

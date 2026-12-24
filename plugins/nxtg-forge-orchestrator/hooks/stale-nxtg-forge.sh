@@ -9,6 +9,8 @@
 # <config>/plugins/cache/<marketplace>/<plugin>/<version>, so the file is found from it; a --plugin-dir
 # checkout falls back to $CLAUDE_CONFIG_DIR or ~/.claude. Pure bash: no jq, node or python needed.
 
+source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../servers/lib/absolute-path.sh"
+
 set -u
 
 input=""

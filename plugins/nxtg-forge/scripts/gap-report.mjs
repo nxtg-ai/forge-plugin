@@ -12,9 +12,10 @@
 // These are fixed checks, not a review: they find what they look for and nothing else. The model's own
 // review may follow the block, under the command's no-accuracy-claim note.
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readProjectFile } from '../servers/governance-mcp/project-files.mjs';
 import { GIT_ARGS, toolEnv } from '../servers/governance-mcp/project-git.mjs';
 
 export const BEGIN = '<!-- forge-required: gap-analysis v1 -->';
@@ -54,7 +55,7 @@ export function listFiles(root) {
 // Reads the facts every dimension's check needs. Pure checks below take this, so tests can feed it.
 export function scan(root) {
   const files = listFiles(root);
-  const text = (p) => { try { return statSync(join(root, p)).size <= LARGE_BYTES ? readFileSync(join(root, p), 'utf8') : null; } catch { return null; } };
+  const text = (p) => { try { return readProjectFile(join(root, p), LARGE_BYTES); } catch { return null; } };
   const size = (p) => { try { return statSync(join(root, p)).size; } catch { return 0; } };
   const code = files.filter((p) => SOURCE_EXT.has(extname(p)));
   const source = code.filter((p) => !isTestPath(p) && !isConfig(p)).map((p) => {

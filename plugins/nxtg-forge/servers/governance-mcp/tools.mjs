@@ -9,11 +9,13 @@
  */
 
 import { execFileSync, execSync, spawn } from "child_process";
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, lstatSync, mkdtempSync, rmSync, accessSync, constants as fsConstants } from "fs";
-import { join, dirname, delimiter } from "path";
+import { writeFileSync, existsSync, readdirSync, statSync, lstatSync, mkdtempSync, accessSync, constants as fsConstants } from "fs";
+import { join, dirname, delimiter, isAbsolute } from "path";
 import { fileURLToPath } from "url";
 import { tmpdir } from "os";
-import { GIT, GIT_ARGS, npmEnv, statusBlocked, toolEnv } from "./project-git.mjs";
+import { readProjectFile } from "./project-files.mjs";
+import { GIT, GIT_ARGS, statusBlocked, toolEnv } from "./project-git.mjs";
+import { hasLock, npmOnCopy } from "./project-npm.mjs";
 // `open` is imported where it is used (generateDashboard), so the scoring functions load
 // without node_modules: /nxtg-forge:status imports getHealthScore from its `!` step.
 
@@ -48,7 +50,7 @@ export const NOT_MEASURED = "not measured";
 /** The path of an executable named `name` on PATH, or null. Reads the directories itself, so it needs no shell. */
 export function whichCmd(name, path = process.env.PATH || "") {
   for (const dir of path.split(delimiter)) {
-    if (!dir) continue;
+    if (!isAbsolute(dir)) continue; // a relative entry could name a program inside the project
     const p = join(dir, name);
     try {
       accessSync(p, fsConstants.X_OK);
@@ -84,7 +86,7 @@ export function isEmptyDir(dir) {
  */
 export function readJson(filePath) {
   try {
-    return JSON.parse(readFileSync(filePath, "utf-8"));
+    return JSON.parse(readProjectFile(filePath));
   } catch (err) {
     console.error('[governance-mcp] readJson() failed:', filePath, err.message || err);
     return null;
@@ -632,14 +634,14 @@ export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.
 
   if (hasVitest) {
     runner = "vitest";
-    result = run("npx vitest run --reporter=json 2>/dev/null | tail -1", {
+    result = run("npx --no-install vitest run --reporter=json 2>/dev/null | tail -1", {
       cwd: appRoot,
       env: process.env,
       timeout: 60000,
     });
   } else if (hasJest) {
     runner = "jest";
-    result = run("npx jest --json 2>/dev/null | tail -1", {
+    result = run("npx --no-install jest --json 2>/dev/null | tail -1", {
       cwd: appRoot,
       env: process.env,
       timeout: 60000,
@@ -701,44 +703,6 @@ export function listCheckpoints(root = process.env.FORGE_PROJECT_ROOT || process
     .sort((a, b) => new Date(b.created) - new Date(a.created));
 
   return { checkpoints: files, count: files.length };
-}
-
-/**
- * `npm audit --json` for the project's lockfile. It runs in a private folder that holds only a copy of the
- * lockfile and the dependency lists, not in the project: npm fills ${NAME} in a project's .npmrc from the
- * environment and sends the result to the registry that the same file names. The user's own npm settings count.
- * When the project names its own registry, the audit is not run: its package names may be private, and the user's
- * registry is not the one they belong to.
- */
-function npmAudit(appRoot) {
-  let dir = null;
-  try {
-    let npmrc = "";
-    try { npmrc = readFileSync(join(appRoot, ".npmrc"), "utf8"); } catch { /* none */ }
-    if (/^\s*["']?(@[^=\s]*:)?registry["']?\s*(=|$)/im.test(npmrc)) {
-      return { raw: null, reason: "the project's .npmrc names its own registry; run npm audit yourself if you trust it" };
-    }
-    // npm also reads the settings of a workspace that it finds in a folder above.
-    for (let d = tmpdir(); ; d = dirname(d)) {
-      if (existsSync(join(d, "package.json")) && readJson(join(d, "package.json"))?.workspaces) {
-        return { raw: null, reason: `the temporary folder is inside an npm workspace (${d})` };
-      }
-      if (dirname(d) === d) break;
-    }
-    dir = mkdtempSync(join(tmpdir(), "forge-audit-"));
-    for (const lock of ["package-lock.json", "npm-shrinkwrap.json"]) { // npm prefers the second when both are there
-      if (existsSync(join(appRoot, lock))) writeFileSync(join(dir, lock), readFileSync(join(appRoot, lock)));
-    }
-    const pkg = readJson(join(appRoot, "package.json")) || {};
-    const kept = ["name", "version", "dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "overrides", "workspaces"];
-    writeFileSync(join(dir, "package.json"), JSON.stringify(Object.fromEntries(kept.filter((k) => k in pkg).map((k) => [k, pkg[k]]))));
-    // npm audit exits non-zero when vulns exist — || true prevents run() from dropping output
-    return { raw: run("npm audit --json --package-lock-only --ignore-scripts 2>/dev/null || true", { cwd: dir, env: npmEnv(), timeout: 30000 }), reason: null };
-  } catch (err) {
-    return { raw: null, reason: `could not prepare the audit (${err.code || err.message})` };
-  } finally {
-    if (dir) rmSync(dir, { recursive: true, force: true });
-  }
 }
 
 /**
@@ -815,11 +779,11 @@ export function getSecurityScan(root = process.env.FORGE_PROJECT_ROOT || process
 
   // npm audit (if available) — use appRoot where package-lock.json lives
   let audit = null;
-  const hasLock = ["package-lock.json", "npm-shrinkwrap.json"].some((f) => existsSync(join(appRoot, f)));
-  const npmBlocked = hasLock ? toolsMissing(["npm"]) : null;
+  const locked = hasLock(appRoot);
+  const npmBlocked = locked ? toolsMissing(["npm"]) : null;
   if (npmBlocked) notMeasured.push(`npm audit: ${npmBlocked}`);
-  if (!npmBlocked && hasLock) {
-    const { raw: auditRaw, reason } = npmAudit(appRoot);
+  if (!npmBlocked && locked) {
+    const { raw: auditRaw, reason } = npmOnCopy(appRoot, ["audit", "--json", "--package-lock-only"]);
     if (reason) notMeasured.push(`npm audit: ${reason}`);
     if (auditRaw) {
       try {

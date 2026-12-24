@@ -74,7 +74,7 @@ Task(
 Task(
   subagent_type: "security",
   prompt: "Analyze security: check hardcoded secrets, eval/exec usage, .env in git,
-           run npm audit. Report by severity. Read-only."
+           run `node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit`. Report by severity. Read-only."
 )
 
 Task(
@@ -86,7 +86,7 @@ Task(
 Task(
   subagent_type: "performance",
   prompt: "Analyze performance: bundle size, node_modules size, dep count, console.log
-           in production code, outdated deps (npm outdated). Read-only."
+           in production code, outdated deps (`node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" outdated`). Read-only."
 )
 ```
 
@@ -176,7 +176,7 @@ grep -rn "eval(" src/ --include="*.ts" 2>/dev/null
 grep -rn "innerHTML" src/ --include="*.ts" --include="*.tsx" 2>/dev/null
 
 # Check dependency vulnerabilities
-npm audit --json 2>/dev/null
+node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit
 
 # Check for .env files committed
 git ls-files | grep -i "\.env"

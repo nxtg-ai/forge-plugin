@@ -54,8 +54,8 @@ Task(
 
 Task(
   subagent_type: "performance",
-  prompt: "Analyze dependency health: run npm outdated, check for unused deps
-           (npx depcheck if available), report bundle size from dist/ if it exists.
+  prompt: "Analyze dependency health: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" outdated`, check for unused deps
+           (`npx --no-install depcheck`, if it is installed), report bundle size from dist/ if it exists.
            Read-only."
 )
 
@@ -104,13 +104,13 @@ Use Grep to find `export` declarations, then check if they're imported in other 
 
 ```bash
 # Check for outdated dependencies
-npm outdated 2>/dev/null
+node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" outdated
 
 # Check for unused dependencies
-npx depcheck 2>/dev/null || echo "Install depcheck: npm i -g depcheck"
+npx --no-install depcheck 2>/dev/null || echo "Install depcheck: npm i -g depcheck"
 
 # Check bundle impact of large deps
-npm ls --depth=0 2>/dev/null
+node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" ls --depth=0
 ```
 
 ### 5. Code Duplication

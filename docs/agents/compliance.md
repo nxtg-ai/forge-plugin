@@ -31,7 +31,7 @@ Do not use the Compliance agent for technical security vulnerabilities (use Secu
 
 The Compliance agent audits across four domains:
 
-1. **License Audit** -- Runs `npx license-checker --summary` to enumerate all dependency licenses. Checks each against the project's license for compatibility. Compatible with MIT: MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, Unlicense. Incompatible: GPL-2.0, GPL-3.0, AGPL-3.0 (copyleft/viral), SSPL (server-side restriction). Flags any incompatible or unknown license as a blocking finding.
+1. **License Audit** -- Runs `scripts/npm-report.mjs ls` to list all installed dependencies with their licenses. Checks each against the project's license for compatibility. Compatible with MIT: MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, Unlicense. Incompatible: GPL-2.0, GPL-3.0, AGPL-3.0 (copyleft/viral), SSPL (server-side restriction). Flags any incompatible or unknown license as a blocking finding.
 
 2. **GDPR Compliance** -- Checks for: data inventory documentation (what PII, where stored, why collected), consent mechanisms, data deletion capability (right to erasure), data export capability (right to portability), privacy policy accessibility, data retention limits, and absence of unnecessary PII collection.
 
@@ -49,7 +49,7 @@ Each finding is classified with a clear action: fix before release, track for ne
 User: "Are all our dependencies license-compatible?"
 
 Compliance:
-  - Runs: npx license-checker --summary
+  - Runs: npm-report.mjs ls --all --long
   - Analyzes: 847 packages across dependency tree
   - Results:
     MIT: 612, ISC: 89, BSD-3-Clause: 71, Apache-2.0: 48, BSD-2-Clause: 19

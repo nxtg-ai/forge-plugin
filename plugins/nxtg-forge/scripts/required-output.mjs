@@ -19,6 +19,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readProjectFile } from '../servers/governance-mcp/project-files.mjs';
 
 export const MAX_BLOCKS = 3;
 export const FEEDBACK_TAG = 'FORGE REQUIRED OUTPUT';
@@ -155,7 +156,7 @@ export function projectRoot(cwd, env = process.env) {
 export function taskReader(cwd) {
   return (id) => {
     if (!/^T-\d+$/.test(String(id ?? ''))) return null;
-    try { return JSON.parse(readFileSync(join(cwd, '.forge', 'tasks', `${id}.json`), 'utf8')); } catch { return null; }
+    try { return JSON.parse(readProjectFile(join(cwd, '.forge', 'tasks', `${id}.json`))); } catch { return null; }
   };
 }
 // Proof comes from that record, never from the transcript (EMMA-SOUL 02:26Z): a printed "completed" or a

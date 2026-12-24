@@ -144,7 +144,7 @@ Using libraries with known vulnerabilities or components no longer maintained.
 
 **Detect:**
 ```bash
-npm audit --production && npx npm-check-updates --target minor   # Node.js
+node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit --omit=dev   # Node.js; then the same script with: outdated
 pip-audit && safety check                                        # Python
 cargo audit                                                      # Rust
 ```

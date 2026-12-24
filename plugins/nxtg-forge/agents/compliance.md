@@ -44,8 +44,7 @@ You ensure the project meets legal, regulatory, and policy requirements. Your mi
 
 ### Check All Dependencies
 ```bash
-npx license-checker --summary
-npx license-checker --failOn "GPL-3.0;AGPL-3.0"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" ls --all --long   # each package has a "license" field; look for GPL-3.0 and AGPL-3.0
 ```
 
 ### Compatible Licenses (for MIT project)
