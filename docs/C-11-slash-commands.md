@@ -52,7 +52,7 @@ All 24 slash commands provided by the forge-plugin. These are available inside C
 |---------|------------|
 | `/nxtg-forge:init` | Initialize Forge in a project — 60-second setup wizard. Creates governance hooks, detects project stack, and configures quality baselines. |
 | `/nxtg-forge:dashboard` | Write a static HTML governance dashboard and open it in your browser. Needs no server and works at L1. |
-| `/nxtg-forge:update` | Update Forge to the latest version. Syncs past Claude Code bug [#29071](https://github.com/anthropics/claude-code/issues/29071) which causes `git fetch` without `git merge`. |
+| `/nxtg-forge:update` | Update Forge to the latest version. Also moves an install from before v3.6.0 to the present plugin name. |
 
 ## CEO Decision Loop
 

@@ -17,6 +17,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Fixed
 
 - **Every tool says the same about a project's tests.** Rust tests beside the code, Python's `tests.py` and Cypress files gave 0 test files next to a count of test cases, and the committed-tree score said there were no tests. A Rust or Python file that holds test cases now counts as a test file, and both scores use one definition of test and source files.
+- **`/nxtg-forge:update` works for installs from before v3.6.0.** They have the name `forge@forge`, which `claude plugin update` does not find, so the command left the old version in place. It now moves them to `nxtg-forge@nxtg-forge`. The README and the update page have the same steps for a terminal.
 
 ## [3.14.16] — 2026-12-24
 
@@ -37,7 +38,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **The docs name forge 1.8.8 as the minimum orchestrator version**, moved from 1.8.7. With an earlier version, a project that someone else made can make a program that forge starts run code from that project ([v1.8.8 release notes](https://github.com/nxtg-ai/forge-orchestrator/releases/tag/v1.8.8)). The live tests with both servers, and with the dashboard, now run on forge 1.8.8.
 - The brain and CLI guides say what forge 1.8.8 reads from a project's `.env`: only `OPENAI_API_KEY`, after your shell and `~/.forge/.env`.
 - **The optional dashboard install now pins forge-ui v3.5.16**, moved from v3.5.14. **If your project commits `.claude/governance.json`, upgrade:** with v3.5.14 and v3.5.15, the first start in a fresh clone could replace that file with the default one if it had no workstreams in it. To get the file back, stop forge-ui, run `git restore .claude/governance.json`, upgrade and start it again. For opening the dashboard from another device, v3.5.13 stays the minimum.
-- **The marketplace serves v3.14.15.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.15` at its release commit, so `claude plugin update` delivers the Rust Type Safety score and the Vitest and Rust test counts.
 
 ## [3.14.15] — 2026-12-24
 
