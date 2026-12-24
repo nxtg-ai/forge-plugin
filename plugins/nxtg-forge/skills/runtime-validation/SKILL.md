@@ -55,7 +55,7 @@ you exercise it, and **fail the run if any appear** — even when every assertio
 ```bash
 # Tail logs while a test or smoke run executes; fail on known error signatures.
 : > logs/app.log                      # truncate so you only see this run
-npx --no-install vitest run                        # or: cargo test / pytest / your smoke script
+node_modules/.bin/vitest run                        # or: cargo test / pytest / your smoke script
 if grep -Eiq 'validation error|panicked at|Input should be|type=\w+_error|Unhandled' logs/app.log; then
   echo "RUNTIME ERRORS in logs despite green suite:" >&2
   grep -Ei 'validation error|panicked at|Input should be|type=\w+_error|Unhandled' logs/app.log >&2
@@ -170,7 +170,7 @@ use it as the shape of the bug class, not as a citation.)*
 
 ## Quick start
 
-1. Run the existing suite green first (`npx --no-install vitest run`, `cargo test`, or `pytest`).
+1. Run the existing suite green first (`node_modules/.bin/vitest run`, `cargo test`, or `pytest`).
 2. Re-run the same flow with the server actually started and `app.log` truncated.
 3. `grep -Ei 'validation error|panicked|Input should be|Unhandled' logs/app.log` — any hit is
    a bug the green suite missed. Fix root cause; do not suppress the log line.

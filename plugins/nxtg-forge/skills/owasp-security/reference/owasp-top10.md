@@ -144,7 +144,7 @@ Using libraries with known vulnerabilities or components no longer maintained.
 
 **Detect:**
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit --omit=dev   # Node.js; then the same script with: outdated
+# Node.js: the npm-report.mjs audit command in SKILL.md, "Forge security controls"; then the same script with "outdated"
 pip-audit && safety check                                        # Python
 cargo audit                                                      # Rust
 ```

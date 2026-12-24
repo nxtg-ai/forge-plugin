@@ -18,7 +18,7 @@
 // the task (read from the base commit).
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { readProjectFile } from '../servers/governance-mcp/project-files.mjs';
@@ -113,7 +113,8 @@ function listFiles(root) {
   walk(root);
   return out;
 }
-const hashFile = (abs) => sha256(readFileSync(abs));
+// A test file can be of any size; a link to a device or a pipe has no content to compare.
+const hashFile = (abs) => (statSync(abs).isFile() ? sha256(readFileSync(abs)) : 'not a regular file');
 // Every path under the root, with NO ignore or exclude rules (.gitignore, .git/info/exclude and
 // core.excludesFile can all be written by the agent). Skips only .git and node_modules. A symlink is listed
 // as itself; a symlink to a directory is listed as <link>/__init__.py when the target is a package.
@@ -312,7 +313,7 @@ export function guard(input) {
   // project's forge-enforce.json is given there. Without a task, naming the script (reading or editing it) is fine.
 
   if (tool === 'Bash') {
-    const cmd = String(ti.command || '');
+    const cmd = String(ti.command || '').replace(/\\\r?\n/g, ''); // the shell joins such lines
     if (cmd.includes(sd) || cmd.includes(physicalPath(sd)) || /nxtg-forge\/tasks/.test(cmd)) return `FORGE TASK GUARD: refused a Bash command that touches the Forge task state (${sd}). Only the user changes it (/nxtg-forge:task).`;
     if (!active) {
       // With or without `node` in front: the script can be executed itself. `git add <script> tests` runs nothing, unless a $(...) is in it.
@@ -367,7 +368,7 @@ function userTexts(transcriptPath) {
 function readRegular(abs) {
   let fd;
   try {
-    fd = openSync(abs, 'r');
+    fd = openSync(abs, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)); // a pipe does not hold the gate
     const st = fstatSync(fd);
     return st.isFile() ? { mtimeMs: st.mtimeMs, text: readFileSync(fd, 'utf8') } : null;
   } catch { return null; } finally { if (fd !== undefined) closeSync(fd); }

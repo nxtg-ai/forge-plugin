@@ -14,7 +14,7 @@ import { join, dirname, delimiter, isAbsolute } from "path";
 import { fileURLToPath } from "url";
 import { tmpdir } from "os";
 import { readProjectFile } from "./project-files.mjs";
-import { GIT, GIT_ARGS, statusBlocked, toolEnv } from "./project-git.mjs";
+import { absolutePath, GIT, GIT_ARGS, statusBlocked, toolEnv } from "./project-git.mjs";
 import { hasLock, npmOnCopy } from "./project-npm.mjs";
 // `open` is imported where it is used (generateDashboard), so the scoring functions load
 // without node_modules: /nxtg-forge:status imports getHealthScore from its `!` step.
@@ -113,8 +113,9 @@ const EXCLUDED_DIRS = [
 // Every pipeline below reads find's output one path per line, or prints a path in front of a match. A path
 // that contains a newline would be split in two there, and the second part, which no longer starts with "./",
 // could reach wc or grep as an option or as a different path. No find here reports such a path.
+// -type f: a link is not counted beside the file it leads to, and a link to a device is not read without end.
 // $'...' is bash quoting: every command that uses this list runs with shell "/bin/bash".
-const NO_NEWLINE_PATHS = `-not -path $'*\\n*'`;
+const NO_NEWLINE_PATHS = `-type f -not -path $'*\\n*'`;
 export const BUILD_ARTIFACT_EXCLUDES = [...EXCLUDED_DIRS.map((d) => `-not -path "*/${d}/*"`), NO_NEWLINE_PATHS].join(" ");
 // `-not -path` only filters what find prints: find still walks every file under target/ or node_modules, which
 // took over 15 s per command on a large Rust or Node project, so the health tool never answered (DIRECTIVE-NXTG-20261201-05).
@@ -624,6 +625,7 @@ export function getHealthScore(root = process.env.FORGE_PROJECT_ROOT || process.
  */
 export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.cwd()) {
   const appRoot = findApplicationRoot(root);
+  const testEnv = { ...process.env, PATH: absolutePath(process.env.PATH) }; // the project's own tests get the whole environment
   const hasVitest = existsSync(join(appRoot, "node_modules", ".bin", "vitest"));
   const hasJest = existsSync(join(appRoot, "node_modules", ".bin", "jest"));
   const hasPytest = existsSync(join(appRoot, ".venv", "bin", "pytest")) ||
@@ -634,21 +636,21 @@ export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.
 
   if (hasVitest) {
     runner = "vitest";
-    result = run("npx --no-install vitest run --reporter=json 2>/dev/null | tail -1", {
+    result = run("node_modules/.bin/vitest run --reporter=json 2>/dev/null | tail -1", {
       cwd: appRoot,
-      env: process.env,
+      env: testEnv,
       timeout: 60000,
     });
   } else if (hasJest) {
     runner = "jest";
-    result = run("npx --no-install jest --json 2>/dev/null | tail -1", {
+    result = run("node_modules/.bin/jest --json 2>/dev/null | tail -1", {
       cwd: appRoot,
-      env: process.env,
+      env: testEnv,
       timeout: 60000,
     });
   } else if (hasPytest) {
     runner = "pytest";
-    result = run("pytest --tb=short -q 2>&1 | tail -5", { cwd: appRoot, env: process.env, timeout: 60000 });
+    result = run("pytest --tb=short -q 2>&1 | tail -5", { cwd: appRoot, env: testEnv, timeout: 60000 });
   }
 
   if (!runner) {

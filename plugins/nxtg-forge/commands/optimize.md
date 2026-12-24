@@ -55,7 +55,7 @@ Task(
 Task(
   subagent_type: "performance",
   prompt: "Analyze dependency health: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" outdated`, check for unused deps
-           (`npx --no-install depcheck`, if it is installed), report bundle size from dist/ if it exists.
+           (`node_modules/.bin/depcheck`, if it is installed), report bundle size from dist/ if it exists.
            Read-only."
 )
 
@@ -107,7 +107,7 @@ Use Grep to find `export` declarations, then check if they're imported in other 
 node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" outdated
 
 # Check for unused dependencies
-npx --no-install depcheck 2>/dev/null || echo "Install depcheck: npm i -g depcheck"
+[ -x node_modules/.bin/depcheck ] && node_modules/.bin/depcheck || echo "depcheck is not installed in this project"
 
 # Check bundle impact of large deps
 node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" ls --depth=0

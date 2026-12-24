@@ -18,8 +18,9 @@ export const hasLock = (appRoot) => LOCKS.some((f) => existsSync(join(appRoot, f
  * Run `npm <args>` on a copy of the project's package.json and lockfile. Returns { raw, reason }: npm's output, or why
  * it was not run. When the project names its own registry it is not run: its package names may be private, and the
  * user's registry is not the one they belong to.
+ * `prepare` may change the copied package.json.
  */
-export function npmOnCopy(appRoot, args, timeout = 30000) {
+export function npmOnCopy(appRoot, args, { prepare = (pkg) => pkg, timeout = 30000 } = {}) {
   let dir = null;
   try {
     let npmrc = "";
@@ -35,7 +36,7 @@ export function npmOnCopy(appRoot, args, timeout = 30000) {
     dir = mkdtempSync(join(tmpdir(), "forge-audit-"));
     for (const lock of LOCKS) if (existsSync(join(appRoot, lock))) writeFileSync(join(dir, lock), readProjectFile(join(appRoot, lock), LOCK_MAX));
     const pkg = json(join(appRoot, "package.json")) || {};
-    writeFileSync(join(dir, "package.json"), JSON.stringify(Object.fromEntries(KEPT.filter((k) => k in pkg).map((k) => [k, pkg[k]]))));
+    writeFileSync(join(dir, "package.json"), JSON.stringify(prepare(Object.fromEntries(KEPT.filter((k) => k in pkg).map((k) => [k, pkg[k]])))));
     // npm exits non-zero when it has findings: its output counts, not its status.
     const r = spawnSync("npm", [...args, "--ignore-scripts", "--no-update-notifier"], { cwd: dir, env: npmEnv(), encoding: "utf8", timeout, maxBuffer: LOCK_MAX, stdio: ["ignore", "pipe", "ignore"] });
     if (r.error) return { raw: null, reason: `npm could not run (${r.error.code})` };
@@ -47,7 +48,7 @@ export function npmOnCopy(appRoot, args, timeout = 30000) {
   }
 }
 
-/** `npm ls` reads the installed tree, so it runs in the project: without the check for a newer npm it asks no registry. */
+/** `npm ls` reads the installed tree, so it runs in the project: without the check for a newer npm it sends no request. */
 export function npmList(appRoot, args) {
   const r = spawnSync("npm", ["ls", ...args, "--no-update-notifier", "--offline"], { cwd: appRoot, env: toolEnv(), encoding: "utf8", timeout: 60000, maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
   return r.error ? { raw: null, reason: `npm could not run (${r.error.code})` } : { raw: r.stdout.trim(), reason: null };
@@ -55,7 +56,9 @@ export function npmList(appRoot, args) {
 
 /** What `npm outdated` says, with the locked version as the current one: the copy has nothing installed. */
 export function npmOutdated(appRoot) {
-  const { raw, reason } = npmOnCopy(appRoot, ["outdated", "--json"]);
+  // npm leaves a development or optional package out when it is not installed, and in the copy nothing is.
+  const prepare = ({ name, dependencies, devDependencies, optionalDependencies }) => ({ name, dependencies: { ...optionalDependencies, ...devDependencies, ...dependencies } });
+  const { raw, reason } = npmOnCopy(appRoot, ["outdated", "--json"], { prepare, timeout: 60000 });
   if (reason) return { raw, reason };
   let all; try { all = JSON.parse(raw || "{}"); } catch { return { raw: null, reason: "npm gave no answer (no network?)" }; }
   if (all.error) return { raw: null, reason: `npm: ${all.error.summary || all.error.code}` };

@@ -8,6 +8,6 @@ forge_absolute_path() {
     rest="${rest#*:}"
     case "$one" in /*) kept="${kept:+$kept:}$one" ;; esac
   done
-  [ -z "$kept" ] || export PATH="$kept"
+  export PATH="${kept:-/usr/local/bin:/usr/bin:/bin}"
 }
 forge_absolute_path

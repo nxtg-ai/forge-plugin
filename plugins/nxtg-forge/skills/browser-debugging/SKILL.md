@@ -65,7 +65,7 @@ transcript. Use `127.0.0.1` for the API: `localhost` may resolve to `::1`, where
 
 **Sign-in.** Since v3.4.1 the dashboard opens on a sign-in screen. To get past it, the user runs
 this **in their own terminal, not through Claude** (it prints the token):
-`cd forge-ui && npx tsx src/server/auth/print-auth-url.ts` (a release archive: `node dist/server/auth/print-auth-url.js`),
+`cd forge-ui && node_modules/.bin/tsx src/server/auth/print-auth-url.ts` (a release archive: `node dist/server/auth/print-auth-url.js`),
 then opens the printed link.
 
 ## Core tools (Playwright MCP)

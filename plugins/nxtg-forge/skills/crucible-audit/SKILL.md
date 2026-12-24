@@ -121,7 +121,7 @@ done
 python -m pytest --cov=src --cov-report=term-missing 2>&1 | grep -E "(api|cli|main|__main__|app)\." | grep -v "100%"
 
 # JavaScript: check coverage of route/handler files
-npx --no-install jest --coverage 2>&1 | grep -E "(route|handler|controller|app)\." | grep -v "100"
+node_modules/.bin/jest --coverage 2>&1 | grep -E "(route|handler|controller|app)\." | grep -v "100"
 ```
 **Severity**: HIGH — if users can't reach tested code, tests don't matter.
 

@@ -316,7 +316,7 @@ Task(
 )
 
 # Run type check INLINE while the 2 slow Tasks execute
-Bash: npx --no-install tsc --noEmit 2>&1 | head -30
+Bash: node_modules/.bin/tsc --noEmit 2>&1 | head -30   # not there: not installed; do not fetch it with npx
 # (adjust for project: cargo check, mypy --quiet, pyright, etc.)
 ```
 

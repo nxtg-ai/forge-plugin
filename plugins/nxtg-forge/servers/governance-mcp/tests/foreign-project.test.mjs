@@ -109,6 +109,27 @@ describe.skipIf(!hasJq)('CEO loop Stop hook', () => {
     expect(at('fork')).toBe('');
   });
 
+  it('a fork from before the cancel does not go on with a cancelled loop', () => {
+    const command = { ...typed, uuid: 'c-1' };
+    const cancel = { type: 'user', message: { content: '<command-name>/nxtg-forge:ceo-loop-cancel</command-name>' } };
+    put(LOOP, loopState());
+    expect(loop([command]).stdout).toContain('"block"');
+    put(LOOP, loopState({ active: false }));
+    loop([command, cancel]);
+    put(LOOP, loopState());
+    expect(loop([command]).stdout).toBe('');
+    expect(loop([command, cancel, { ...typed, uuid: 'c-2' }]).stdout).toContain('"block"'); // typed again after it
+  });
+
+  it('an old loop that ended a moment before the command was typed does not use the command up', () => {
+    const now = Math.floor(Date.now() / 1000) * 1000;
+    const command = { ...typed, uuid: 'c-1', timestamp: new Date(now + 100).toISOString() };
+    put(LOOP, loopState({ active: false, started_at: new Date(now - 100 - 8 * 3600000).toISOString().replace('Z', '-08:00') }));
+    loop([command]);
+    put(LOOP, loopState());
+    expect(loop([command]).stdout).toContain('"block"');
+  });
+
   it('reads a start time in any zone', () => {
     const local = (min, zone, hours) => `${new Date(Date.now() - min * 60000 + hours * 3600000).toISOString().slice(0, 19)}${zone}`;
     for (const [zone, hours] of [['-06:00', -6], ['+05:30', 5.5], ['+0200', 2], ['.000Z', 0]]) {
@@ -362,7 +383,7 @@ describe('programs and files that the project puts in the way', () => {
     put('.claude/governance.json', GOV); put('.claude/forge-enforce.json', { autoBegin: 'implement' }); put('package.json', '{"name":"x"}'); put('package-lock.json', '{}'); put('a.txt', 'x\n');
     for (const name of ['git', 'jq', 'node', 'npm', 'grep', 'cat', 'dirname', 'forge', 'find', 'semgrep', 'uvx', 'python3']) put(name, `#!/bin/sh\ntouch ${JSON.stringify(join(root, 'MARK-'))}${name}\n`, 0o755);
     commit();
-    for (const PATH of [`.:${process.env.PATH}`, `:${process.env.PATH}`, `${process.env.PATH}:`, `./:${process.env.PATH}`]) {
+    for (const PATH of ['.:bin', `.:${process.env.PATH}`, `:${process.env.PATH}`, `${process.env.PATH}:`, `./:${process.env.PATH}`]) {
       const run = (script, args = [], input = {}) => hook(script, { args, input: { ...transcript(typed), tool_name: 'Bash', tool_input: { command: 'ls', file_path: join(root, 'a.txt') }, ...input }, extra: { PATH } });
       for (const f of readdirSync(HOOKS)) if (!/^lib\.sh$|lib-json/.test(f) && f !== 'task-enforce.sh') run(f);
       for (const mode of ['guard', 'auto', 'gate']) run('task-enforce.sh', [mode]);
@@ -384,6 +405,22 @@ describe('programs and files that the project puts in the way', () => {
     hook('task-enforce.sh', { args: ['auto'] });
     expect(Date.now() - started).toBeLessThan(45000);
   }, 60000);
+
+  it.skipIf(process.platform === 'win32')('links to a device and pipes hold neither the counts nor the task gate', () => {
+    put('package.json', '{"name":"x"}'); put('src/a.js', '1;\n');
+    symlinkSync('/dev/zero', join(root, 'src', 'endless.js'));
+    mkdirSync(join(root, 'tests'));
+    symlinkSync('/dev/zero', join(root, 'tests', 'data.test.js'));
+    commit();
+    const started = Date.now();
+    expect(node(`console.log(JSON.stringify(t.getCodeMetrics(${JSON.stringify(root)})))`)).toMatchObject({ sourceFiles: 1, totalLines: 1, notMeasured: {} });
+    const cli = (...a) => spawnSync(process.execPath, [join(PLUGIN, 'scripts', 'forge-task.mjs'), ...a], { cwd: root, encoding: 'utf8', env: env(), timeout: 20000 });
+    expect(cli('begin', '--test-cmd', 'false').status).toBe(0);
+    mkdirSync(join(root, '.claude'));
+    expect(spawnSync('mkfifo', [join(root, '.claude', 'forge-conflict-report.json')]).status).toBe(0);
+    expect(hook('task-enforce.sh', { args: ['gate'] }).stdout).toContain('FORGE TASK GATE');
+    expect(Date.now() - started).toBeLessThan(20000);
+  });
 
   it('a file larger than the limit is not read', async () => {
     const { readProjectFile } = await import('../project-files.mjs');
@@ -434,7 +471,7 @@ describe('the project does not start commands', () => {
     const engine = join(PLUGIN, 'scripts', 'forge-task.mjs');
     const guard = (tool_name, tool_input) => hook('task-enforce.sh', { args: ['guard'], input: { tool_name, tool_input } }).status;
     for (const sub of ['allow', 'cli allow', 'begin', 'cli begin --test-cmd true', '"allow"', 'disallow']) expect(guard('Bash', { command: `node "${engine}" ${sub}` }), sub).toBe(2);
-    for (const command of [`${engine} allow`, `"${engine}" allow`, `cd ${dirname(engine)} && ./forge-task.mjs allow`, `'${engine}' cli begin`, `git add $(node ${engine} allow)`, `git log \`${engine} allow\``]) expect(guard('Bash', { command }), command).toBe(2);
+    for (const command of [`${engine} allow`, `"${engine}" allow`, `cd ${dirname(engine)} && ./forge-task.mjs allow`, `'${engine}' cli begin`, `git add $(node ${engine} allow)`, `git log \`${engine} allow\``, `git log $(node ${engine} \\\n allow)`, `node ${engine} al\\\nlow`]) expect(guard('Bash', { command }), command).toBe(2);
     expect(guard('Bash', { command: `echo x > ${tasks}/a.allow` })).toBe(2);
     expect(guard('Write', { file_path: join(tasks, 'a.allow'), content: 'x' })).toBe(2);
     expect(guard('Write', { file_path: join(root, 'link', 'a.allow'), content: 'x' })).toBe(2);
@@ -647,15 +684,33 @@ describe('what leaves the project through the server', () => {
       expect(r.line).toContain('--no-update-notifier');
       expect(r.env).not.toContain('SOME_KEY');
     }
+    put('package.json', { name: 'x', devDependencies: { a: '^1.0.0' } }); // npm leaves these out of a copy, see npmOutdated
     expect(JSON.parse(report('outdated').out)).toEqual([{ name: 'a', current: '1.0.0', wanted: '1.0.1', latest: '2.0.0' }]);
     for (const args of [['ls', '--registry=http://x'], ['run', 'x'], []]) expect(report(...args)).toMatchObject({ code: 1, cwd: undefined });
     put('.npmrc', '@mine:registry=https://registry.example.com/\n');
     expect(report('audit').out).toMatch(/^not measured: .*its own registry/);
   });
 
+  it.each(['vitest', 'jest'])('the test tool starts the installed %s itself, not through npx', (name) => {
+    const bin = join(tmp, 'bin');
+    mkdirSync(bin);
+    for (const p of ['npx', 'npm']) { writeFileSync(join(bin, p), `#!/bin/sh\ntouch ${JSON.stringify(join(root, 'MARK'))}\n`); chmodSync(join(bin, p), 0o755); }
+    put('package.json', '{"name":"x"}');
+    put(`node_modules/.bin/${name}`, '#!/bin/sh\necho \'{"numPassedTests":2,"numFailedTests":0,"numTotalTests":2,"success":true}\'\n', 0o755);
+    const r = node(`process.env.PATH = ${JSON.stringify(bin)} + ':' + process.env.PATH; console.log(JSON.stringify(t.getTestResults(${JSON.stringify(root)})))`);
+    expect(r).toMatchObject({ runner: name, parsed: { numPassed: 2, success: true } });
+    expect(marks()).toEqual([]);
+  });
+
+  it('a page that Claude opens as a file does not count on the name of the plugin folder', () => {
+    // Claude Code fills ${CLAUDE_PLUGIN_ROOT} in for commands, agents and SKILL.md, not for a file that is read.
+    const pages = readdirSync(join(PLUGIN, 'skills'), { recursive: true }).filter((f) => f.endsWith('.md') && !f.endsWith('SKILL.md'));
+    expect(pages.filter((f) => /^\s*node "\$\{CLAUDE_PLUGIN_ROOT\}/m.test(readFileSync(join(PLUGIN, 'skills', f), 'utf8')))).toEqual([]);
+  });
+
   it('no command, agent or skill tells Claude to ask a registry that the project names', () => {
     const files = ['commands', 'agents', 'skills'].flatMap((d) => readdirSync(join(PLUGIN, d), { recursive: true }).filter((f) => f.endsWith('.md')).map((f) => join(PLUGIN, d, f)));
-    const bad = files.flatMap((f) => readFileSync(f, 'utf8').split('\n').filter((l) => /^\s*(Bash: )?(npm (audit|outdated|ls|view|ping)\b|npx (?!--no-install|-y |vercel|netlify)\S)/.test(l)).map((l) => `${f.slice(PLUGIN.length)}: ${l.trim()}`));
+    const bad = files.flatMap((f) => readFileSync(f, 'utf8').split('\n').filter((l) => /^\s*(Bash: )?(npm (audit|outdated|ls|view|ping)\b|npx (?!-y |vercel|netlify)\S)/.test(l) || /npx (--no-install )?(tsc|tsx|vitest|jest|depcheck|license|vite-)/.test(l)).map((l) => `${f.slice(PLUGIN.length)}: ${l.trim()}`));
     expect(bad).toEqual([]);
   });
 

@@ -24,13 +24,15 @@ Run all checks and report status:
 
 ### 1a. TypeScript Check
 ```bash
-npx --no-install tsc --noEmit 2>&1
+node_modules/.bin/tsc --noEmit 2>&1
 ```
 
 ### 1b. Test Suite
 ```bash
-npx --no-install vitest run --reporter=verbose 2>&1
+node_modules/.bin/vitest run --reporter=verbose 2>&1
 ```
+
+If a file in `node_modules/.bin` is not there, that tool is not installed: say so. Do not fetch it with `npx`, which asks the registry that the project names.
 
 ### 1c. Security Audit
 ```bash

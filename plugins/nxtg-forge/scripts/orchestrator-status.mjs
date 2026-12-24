@@ -13,7 +13,7 @@
 // another reason). A forge that is installed but silent is never reported as not installed.
 // The --json "orchestrator" value is the state.
 import { spawn } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { realpathSync } from 'node:fs';
 
@@ -53,7 +53,9 @@ export function toolResult(reply) {
 // Starts the launcher and asks it, over MCP stdio, for tools/list and forge_get_state.
 export function probe({ root, launcher, timeoutMs = Number(process.env.FORGE_ORCHESTRATOR_TIMEOUT_MS) || 8000 }) {
   return new Promise((done) => {
-    const child = spawn('bash', [launcher], { cwd: root, env: { ...process.env, FORGE_PROJECT_ROOT: root }, stdio: ['pipe', 'pipe', 'ignore'] });
+    // Only absolute entries: through "." a program named bash in the project would be started.
+    const absolute = (process.env.PATH ?? '').split(delimiter).filter((d) => isAbsolute(d)).join(delimiter);
+    const child = spawn('bash', [launcher], { cwd: root, env: { ...process.env, PATH: absolute, FORGE_PROJECT_ROOT: root }, stdio: ['pipe', 'pipe', 'ignore'] });
     const replies = new Map();
     let buf = '';
     let finished = false;

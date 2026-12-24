@@ -7,14 +7,14 @@
 ```bash
 # vitest
 npm test                                  # project-configured test script
-npx --no-install vitest run                            # single run (CI mode)
-npx --no-install vitest                                # watch mode
-npx --no-install vitest run path/to/one.test.ts        # one file
-npx --no-install vitest run --coverage                 # with coverage
+node_modules/.bin/vitest run                            # single run (CI mode)
+node_modules/.bin/vitest                                # watch mode
+node_modules/.bin/vitest run path/to/one.test.ts        # one file
+node_modules/.bin/vitest run --coverage                 # with coverage
 
 # jest
-npx --no-install jest
-npx --no-install jest --coverage
+node_modules/.bin/jest
+node_modules/.bin/jest --coverage
 
 # node:test (built-in runner)
 node --test                               # all *.test.mjs / test/ files
@@ -84,7 +84,7 @@ regression. Tests green locally + CI green on the default branch *before* any re
 # Node repo — illustrative
 - run: npm ci
 - run: npm run lint
-- run: npm test            # or: npx --no-install vitest run --coverage
+- run: npm test            # or: node_modules/.bin/vitest run --coverage
 
 # Python repo — illustrative
 - run: pip install -e '.[test]'
