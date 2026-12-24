@@ -144,8 +144,8 @@ const SECRETS = [
 ];
 const EVAL = { pattern: "(^|[^[:alnum:]_$])eval[[:space:]]*[(]", known: 'eval("1")' };
 const SECRET_EXTS = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "py", "go", "rs"];
-// Not a secret: a placeholder, a template, a word for the field itself, or text for people to read.
-const PLACEHOLDER = /^[$<{%*.-]|\$\{|^(your|change|replace)([-_ ]|$)|^changeme|^x{3,}|^todo\b|example|placeholder|dummy|redacted|\s|^(password|passwd|secret|api[-_]?key|string|str|text|none|null|undefined|test)[:*?!.]*$/i;
+// Not a secret: a placeholder, a template, a word for the field itself, or text for people to read (it has a space).
+const PLACEHOLDER = /^[$<{%*.-]|\$\{|^(your|change|replace)([-_ ]|$)|^changeme|^x{3,}|^todo\b|example|placeholder|dummy|redacted|[^\S\r]|^(password|passwd|secret|api[-_]?key|string|str|text|none|null|undefined|test)[:*?!.]*$/i;
 const IN_TESTS = /(^|\/)(tests?|specs?|fixtures|testdata|__tests__|__mocks__|__fixtures__)\//;
 
 /**
@@ -167,35 +167,58 @@ function scan(root, { pattern, known }, exts, flags) {
   return { found: at < 0 ? lines : lines.slice(0, at), unread: at < 0 ? null : lines[at].slice(1) };
 }
 
-/** True when the line is in a test module of a Rust file: from #[cfg(test)] to the brace that closes the module. */
-function inRustTests(root, file, line) {
-  if (!file.endsWith(".rs")) return false;
+/** Which lines of a Rust file are in a test module, from #[cfg(test)] to the brace that closes it: 1 at each line number. */
+function rustTestLines(root, file) {
   try {
-    const lines = readProjectFile(join(root, file)).split("\n");
-    for (let i = 0; i < Math.min(lines.length, line); i++) {
+    const text = readProjectFile(join(root, file));
+    if (!text.includes("#[cfg(test)]")) return [];
+    const lines = text.split("\n");
+    const inTests = new Uint8Array(lines.length + 1);
+    for (let i = 0; i < lines.length; i++) {
       const indent = /^(\s*)#\[cfg\(test\)\]/.exec(lines[i])?.[1];
       if (indent === undefined) continue;
       let mod = i;
       while (mod < lines.length && !/\bmod\s+\w+/.test(lines[mod]) && (mod === i || /^\s*(#|\/\/|$)/.test(lines[mod]))) mod++;
-      if (!/\bmod\s+\w+\s*\{\s*$/.test(lines[mod] ?? "")) { i = Math.max(i, mod); if (line === i + 1) return true; continue; } // one line
-      const end = lines.findIndex((l, j) => j > mod && l.startsWith(`${indent}}`));
-      if (line > i && (end < 0 || line <= end + 1)) return true;
-      i = end < 0 ? lines.length : end;
+      if (!/\bmod\s+\w+\s*\{\s*$/.test(lines[mod] ?? "")) { i = Math.max(i, mod); inTests[i + 1] = 1; continue; } // one line
+      const brace = `${indent}}`;
+      let end = mod + 1;
+      while (end < lines.length && !lines[end].startsWith(brace)) end++;
+      inTests.fill(1, i + 1, end + 2);
+      i = end;
     }
-  } catch { /* then it counts */ }
-  return false;
+    return inTests;
+  } catch { return []; } // then it counts
+}
+
+/** One line of `scan` in its parts. The value is what stands between the last two quotes. Every step reads the line once. */
+function secretParts(l) {
+  const [place, file, line] = /^([^]*?):(\d+):/.exec(l) ?? [];
+  if (!place) return null;
+  const text = l.slice(place.length);
+  const open = text.lastIndexOf(text.at(-1), text.length - 2);
+  const op = /(:?=|:)\s*[rbfu]{0,2}#*$/i.exec(text.slice(0, Math.max(open, 0)));
+  return op && { file, line: Number(line), name: text.slice(0, op.index).trim(), op: op[1], value: text.slice(open + 1, -1) };
 }
 
 /** Findings of one kind of secret, without the value: it would end up in a chat, a log or a report. */
 function hardcodedSecrets(root, kind) {
+  const until = Date.now() + 15000;
   const all = scan(root, kind, SECRET_EXTS, "i");
   if (!all) return null;
-  const found = all.found.map((l) => /^(.*?):(\d+):(.*?)(:?=|:)\s*[rbfu]{0,2}#*(["'`])(.+)\5$/i.exec(l)).filter(Boolean)
-    .filter(([, file, , , op, , value]) => !IN_TESTS.test(file) && !TEST_FILE_NAME.test(file) && !PLACEHOLDER.test(value)
-      // After a colon it can be a label or a type as well: there it has to look like a secret.
-      && (op !== ":" || (value.length >= 8 && /\d/.test(value) && /[a-z]/i.test(value))))
-    .filter(([, file, line]) => !inRustTests(root, file, Number(line)))
-    .map(([, file, line, name, op, , value]) => `${value.length > 3 ? file.replaceAll(value, "***") : file}:${line}: ${name.trim()} ${op} "***"`);
+  const found = [];
+  let rust = {}; // the lines of one file come one after the other, so it is read once
+  for (const l of all.found) {
+    if (Date.now() > until) return { found, unread: UNFINISHED };
+    const { file, line, name, op, value } = secretParts(l) ?? {};
+    if (!file || IN_TESTS.test(file) || TEST_FILE_NAME.test(file) || PLACEHOLDER.test(value)) continue;
+    // After a colon it can be a label or a type as well: there it has to look like a secret.
+    if (op === ":" && !(value.length >= 8 && /\d/.test(value) && /[a-z]/i.test(value))) continue;
+    if (file.endsWith(".rs")) {
+      if (rust.file !== file) rust = { file, inTests: rustTestLines(root, file) };
+      if (rust.inTests[line]) continue;
+    }
+    found.push(`${value.length > 3 ? file.replaceAll(value, "***") : file}:${line}: ${name} ${op} "***"`);
+  }
   return { found, unread: all.unread };
 }
 
@@ -817,7 +840,7 @@ export function getSecurityScan(root = process.env.FORGE_PROJECT_ROOT || process
   // Check for eval
   const { found: evals = [], unread = UNFINISHED } = grepBlocked ? { unread: null } : scan(appRoot, EVAL, ["ts", "js"], "") ?? {};
   if (unread) notMeasured.push(`eval() scan: ${unread}`);
-  const evalLines = new Set(evals.map((l) => /^.*?:\d+:/.exec(l)?.[0]));
+  const evalLines = new Set(evals.map((l) => /^[^]*?:\d+:/.exec(l)?.[0]));
   if (evalLines.size) findings.push({ severity: "high", category: "injection", label: "eval() usage", count: evalLines.size });
 
   // Check for .env in git (use governance root for git commands)
