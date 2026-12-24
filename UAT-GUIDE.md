@@ -773,11 +773,11 @@ Once the release is pushed to GitHub, use `/nxtg-forge:update` on the target mac
 /nxtg-forge:update
 ```
 
-This command works around [Claude Code #29071](https://github.com/anthropics/claude-code/issues/29071) (stale marketplace cache) by running `git pull --ff-only` on the marketplace clone before triggering `claude plugin update`. It also validates governance config and hooks after updating.
+This command refreshes the marketplace and updates the installed Forge plugins. A plugin that still has its earlier name (`forge@forge`) is moved to `nxtg-forge@nxtg-forge`. It also validates governance config and hooks after updating.
 
 After `/nxtg-forge:update` completes, **restart Claude Code** to load the new MCP server code.
 
-**Do NOT use `claude plugin update forge` directly** — it fetches without merging, leaving you on the old version.
+In a terminal, use the full name: `claude plugin update nxtg-forge@nxtg-forge`. `claude plugin update forge` finds nothing.
 
 ### Notes
 

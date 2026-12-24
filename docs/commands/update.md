@@ -1,6 +1,6 @@
 # /nxtg-forge:update
 
-> Update the Forge plugin to the latest version with a built-in workaround for Claude Code's stale marketplace cache (bug #29071).
+> Update the Forge plugin to the latest version, also when it was installed under its earlier name.
 
 | | |
 |---|---|
@@ -12,7 +12,7 @@
 
 ## What It Does
 
-`/nxtg-forge:update` handles the full plugin update lifecycle, including a workaround for a known Claude Code issue (#29071) where `plugin update` fetches new content but never merges it into the local marketplace clone. The command first detects your current installation (plugin name, scope, marketplace version), then manually pulls the latest from the marketplace git clone, and finally runs the standard update command. If the standard update fails, it escalates through progressively more aggressive methods: scope-specific updates, full reinstall, and finally a nuclear clean install.
+`/nxtg-forge:update` asks Claude Code which Forge plugins are installed, refreshes the marketplace, and updates exactly those, each in its own scope. A plugin from before v3.6.0 has an earlier name (`forge@forge` or `nxtg-forge@forge`) that `claude plugin update` does not find. The command installs `nxtg-forge@nxtg-forge` for it first and removes the old one only after that has worked.
 
 After the plugin update, the command also checks your project configuration: verifying `governance.json` is valid, checking if the schema needs migration, and confirming hooks are configured. This ensures that both the plugin and your project config are current.
 
@@ -34,7 +34,7 @@ The critical detail: after any update, commands, agents, and skills only reload 
 
 - **After a new Forge release**: Update to get the latest commands, agents, and skills.
 - **When commands seem outdated**: If a command is missing features documented online, you may be on a stale version.
-- **Troubleshooting plugin issues**: The escalation chain (standard update -> reinstall -> clean install) resolves most plugin problems.
+- **When `claude plugin update` says "not found"**: The plugin has its earlier name; this command moves it.
 
 For initial installation, use `claude plugin marketplace add nxtg-ai/forge-plugin && claude plugin install nxtg-forge`. For project-level initialization, use `/nxtg-forge:init`.
 
@@ -49,18 +49,15 @@ For initial installation, use `claude plugin marketplace add nxtg-ai/forge-plugi
 ```
 ## Forge Update
 
-**Installed:** nxtg-forge (local)
-**Marketplace version:** vX.Y.Z
-
-Syncing marketplace... SYNCED: vX.Y.Z
-Updating plugin... Updated.
+installed=nxtg-forge@nxtg-forge 3.14.15 scope=user
+available=3.14.16
+now=nxtg-forge@nxtg-forge 3.14.16 scope=user
 
 ## Update Complete
 
 | Component | Status |
 |-----------|--------|
-| Marketplace | synced to vX.Y.Z |
-| Plugin | updated |
+| Plugin | updated to v3.14.16 |
 | Governance | valid |
 | Hooks | active |
 
@@ -75,16 +72,33 @@ Updating plugin... Updated.
 
 Reports the available version without making any changes. Useful for checking whether an update is available before committing to it.
 
-### Example 3: Recovery from Failed Update
-
-If the standard update fails, the command automatically escalates:
+### Example 3: Installed under the earlier name
 
 ```
-Method A (standard update): failed - "not found"
-Method B (scope-specific): failed
-Method C (reinstall): success
+installed=forge@forge 3.5.1 scope=user
+old-name=forge@forge
+moved=forge@forge -> nxtg-forge@nxtg-forge scope=user
+now=nxtg-forge@nxtg-forge 3.14.16 scope=user
+```
 
-Updated. Restart your Claude Code session to load the new version.
+## Updating in a terminal
+
+A version before 3.14.17 still has the earlier update command, which does not move an old name. Use these commands there.
+
+```bash
+claude plugin marketplace update nxtg-forge
+claude plugin update nxtg-forge@nxtg-forge
+claude plugin update nxtg-forge-orchestrator@nxtg-forge   # if you have it
+```
+
+If the update says "not found", you installed the plugin under its earlier name (before 3.6.0, March 2026). Remove it and install it again:
+
+```bash
+claude plugin list                          # shows forge@forge or nxtg-forge@forge
+claude plugin uninstall forge@forge         # the name that the list shows
+claude plugin marketplace remove forge
+claude plugin marketplace add nxtg-ai/forge-plugin
+claude plugin install nxtg-forge@nxtg-forge
 ```
 
 ## Power Use Cases
@@ -105,13 +119,12 @@ If you are testing a pre-release version with `--plugin-dir`, use `/nxtg-forge:u
 
 | Level | What You Get |
 |-------|-------------|
-| **L1 Vibe Coder** | Full plugin update with marketplace sync, escalation chain, and config check |
+| **L1 Vibe Coder** | Plugin update, move from the earlier name, and config check |
 
 ## Tips & Gotchas
 
 - You MUST restart Claude Code after updating. Updated commands, agents, skills, and MCP server code only load on session start.
-- The marketplace sync workaround (git pull on the local clone) is necessary because Claude Code's `plugin update` has a known bug where it fetches but does not merge.
-- If all four update methods fail, the command provides manual terminal commands you can run outside Claude Code.
+- If a step fails, the command shows the failed step and the terminal commands above. The plugin that was installed stays.
 - The `--config` flag is useful when you manually updated the plugin and just need to verify project compatibility.
 
 ---

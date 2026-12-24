@@ -30,6 +30,28 @@ claude plugin install nxtg-forge
 
 That's it. No build step. No config files.
 
+### Update
+
+Run `/nxtg-forge:update`, or in a terminal:
+
+```bash
+claude plugin marketplace update nxtg-forge
+claude plugin update nxtg-forge@nxtg-forge
+claude plugin update nxtg-forge-orchestrator@nxtg-forge   # if you have it
+```
+
+Then start a new Claude Code session.
+
+If the update says "not found", you installed the plugin under its earlier name (before 3.6.0, March 2026). Remove it and install it again:
+
+```bash
+claude plugin list                          # shows forge@forge or nxtg-forge@forge
+claude plugin uninstall forge@forge         # the name that the list shows
+claude plugin marketplace remove forge
+claude plugin marketplace add nxtg-ai/forge-plugin
+claude plugin install nxtg-forge@nxtg-forge
+```
+
 ### What each part needs
 
 | Part | Needs | Without it |
