@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generateDashboard, whichCmd } from '../tools.mjs';
+import { generateDashboard, getTestResults, whichCmd } from '../tools.mjs';
 import { classify, LINES } from '../../../scripts/orchestrator-status.mjs';
 import * as status from '../../../scripts/status-report.mjs';
 
@@ -21,6 +21,21 @@ it('whichCmd finds name.exe on Windows, and only there', () => {
   expect(whichCmd('git', join(tmp, 'bin'), 'win32')).toBe(git);
   expect(whichCmd('git', join(tmp, 'bin'), 'linux')).toBeNull();
   expect(whichCmd('jq', join(tmp, 'bin'), 'win32')).toBeNull();
+});
+
+describe('forge_run_tests', () => {
+  it.each(['vitest', 'jest'])('%s is measured also when no other tool is on the PATH', (runner) => {
+    put(`p/node_modules/.bin/${runner}`, `#!/bin/sh\nfor a; do case "$a" in --outputFile=*) echo '{"numPassedTests":1,"numFailedTests":0,"numTotalTests":1,"success":true}' > "\${a#*=}" ;; esac; done\n`);
+    put('p/package.json', '{}'); mkdirSync(join(tmp, 'empty'));
+    vi.stubEnv('PATH', join(tmp, 'empty'));
+    expect(getTestResults(join(tmp, 'p'))).toMatchObject({ runner, parsed: { numPassed: 1, numTotal: 1 } });
+  });
+
+  it('finds pytest in a Windows environment folder', () => {
+    put('p/.venv/Scripts/pytest.exe', '#!/bin/sh\necho "1 passed"\n'); mkdirSync(join(tmp, 'empty'));
+    vi.stubEnv('PATH', join(tmp, 'empty'));
+    expect(getTestResults(join(tmp, 'p'))).toEqual({ runner: 'pytest', raw: '1 passed', parsed: null });
+  });
 });
 
 describe('the orchestrator without bash', () => {
