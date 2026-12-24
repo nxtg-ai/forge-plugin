@@ -553,6 +553,8 @@ export const HEALTH_CHECK_MAX = {
 };
 /** The Type Safety result of a Rust project: there is no config to look for, the compiler checks every type. */
 const RUST_TYPE_SAFETY = { points: 10, status: "pass", note: "Rust, checked by its compiler" };
+/** The Type Safety result of a Go project: like Rust, there is no config to look for, the compiler checks every type. */
+const GO_TYPE_SAFETY = { points: 10, status: "pass", note: "Go, checked by its compiler" };
 
 /**
  * Compute the overall project health score across governance, git, testing, docs, and security dimensions.
@@ -642,6 +644,7 @@ export function getHealthScore(root = process.env.FORGE_PROJECT_ROOT || process.
       return { points: 7, status: "pass", note: "TypeScript (not strict)" };
     }
     if (metrics.projectType === "rust") return RUST_TYPE_SAFETY;
+    if (metrics.projectType === "go") return GO_TYPE_SAFETY;
     if (existsSync(join(appRoot, "jsconfig.json"))) {
       return { points: 4, status: "info", note: "jsconfig only" };
     }
@@ -1629,6 +1632,8 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
     }
     // The same rule as getCodeMetrics(): a Cargo.toml without a package.json beside it is a Rust project.
     if (isTracked("Cargo.toml") && !isTracked("package.json")) return RUST_TYPE_SAFETY;
+    // Go after the other manifests, as in getCodeMetrics(): a go.mod beside a package.json, Cargo.toml or pyproject.toml keeps its score.
+    if (isTracked("go.mod") && !isTracked("package.json") && !isTracked("Cargo.toml") && !isTracked("pyproject.toml")) return GO_TYPE_SAFETY;
     if (committed("jsconfig.json")) return { points: 4, status: "info", note: "jsconfig only" };
     return { points: 0, status: "info", note: "no type config" };
   })();
