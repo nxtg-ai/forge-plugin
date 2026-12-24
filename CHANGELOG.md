@@ -16,6 +16,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Fixed
 
+- **Every tool says the same about a project's tests.** Rust tests beside the code, Python's `tests.py` and Cypress files gave 0 test files next to a count of test cases, and the committed-tree score said there were no tests. A Rust or Python file that holds test cases now counts as a test file, and both scores use one definition of test and source files.
 - **`/nxtg-forge:update` works for installs from before v3.6.0.** They have the name `forge@forge`, which `claude plugin update` does not find, so the command left the old version in place. It now moves them to `nxtg-forge@nxtg-forge`. The README and the update page have the same steps for a terminal.
 
 ## [3.14.16] — 2026-12-24

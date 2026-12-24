@@ -118,10 +118,20 @@ export const BUILD_ARTIFACT_EXCLUDES = [...EXCLUDED_DIRS.map((d) => `-not -path 
 // took over 15 s per command on a large Rust or Node project, so the health tool never answered (DIRECTIVE-NXTG-20261201-05).
 // Every find starts with this: an excluded directory is pruned, never entered. GNU and BSD find both support it.
 export const PRUNE_EXCLUDED = `\\( -type d \\( ${EXCLUDED_DIRS.map((d) => `-name "${d}"`).join(" -o ")} \\) -prune \\) -o`;
-// A test file: JS/TS *.test.* / *.spec.* / __tests__/, Python test_* and *_test.py, Go *_test.go, and Rust
-// integration tests (*.rs under a tests/ folder). Rust and Go were missed, so a Rust project with hundreds of
-// tests had 0 test files and health said "No tests found".
-const TEST_FILE_EXPR = `\\( -name "*.test.*" -o -name "*.spec.*" -o -name "test_*" -o -name "*_test.py" -o -name "*_test.go" -o -path "*/__tests__/*" -o -path "*/tests/*.rs" \\)`;
+// A test file, by its name: JS/TS *.test.* / *.spec.* / *.cy.* / __tests__/, Python test_*, *_test.py and tests.py,
+// Go *_test.go, and Rust integration tests (*.rs under a tests/ folder).
+// Rust and Python also keep tests in files with any name, most often beside the code (Rust's #[cfg(test)] module).
+// Such a file is a test file because it holds test cases (TEST_CASE below), and it is still a source file. Without
+// that rule a Rust project had 0 test files beside its test cases, and one tool said "no tests" where another counted
+// them. TEST_FILE_NAME is the same list for a path from git (getGovernanceScore).
+const TEST_FILE_EXPR = `\\( -name "*.test.*" -o -name "*.spec.*" -o -name "*.cy.*" -o -name "tests.py" -o -name "test_*" -o -name "*_test.py" -o -name "*_test.go" -o -path "*/__tests__/*" -o -path "*/tests/*.rs" \\)`;
+const TEST_FILE_NAME = /(\.(test|spec|cy)\.[^/]*$|_test\.(go|py)$|(^|\/)test_[^/]*$|(^|\/)tests\.py$|(^|\/)tests\/(.*\/)?[^/]*\.rs$|(^|\/)__tests__\/)/;
+// One test case, for grep -E. [[:space:]], not \s: git grep uses the regex library of the system.
+const TEST_CASE = {
+  // #[test], #[tokio::test], #[actix_web::test], #[rstest], #[test_case], each with or without (arguments)
+  rust: "#\\[((tokio::|actix_web::)?test|rstest|test_case)[](]",
+  python: "^[[:space:]]*(async[[:space:]]+)?def[[:space:]]+test_",
+};
 
 /**
  * Find the directory that contains the project manifest (package.json, Cargo.toml, etc.).
@@ -330,9 +340,12 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
     { cwd: appRoot, shell: "/bin/bash" }
   );
 
-  // Count test files
-  const testFiles = countBlocked ? null : run(
-    `find . ${PRUNE_EXCLUDED} \\( ${TEST_FILE_EXPR} ${BUILD_ARTIFACT_EXCLUDES} \\) -print 2>/dev/null | wc -l`,
+  // Count test files: by name, and for Rust and Python also every file that holds a test case
+  const holdsCases = TEST_CASE[projectType];
+  const testFilesBlocked = countBlocked || (holdsCases ? toolsMissing(["grep", "sort"], "/bin/bash") : null);
+  const testFiles = testFilesBlocked ? null : run(
+    `{ find . ${PRUNE_EXCLUDED} \\( ${TEST_FILE_EXPR} ${BUILD_ARTIFACT_EXCLUDES} \\) -print 2>/dev/null; ${holdsCases
+      ? `find . ${PRUNE_EXCLUDED} \\( -name "${sourceExt}" ${BUILD_ARTIFACT_EXCLUDES} \\) -exec grep -lE "${holdsCases}" {} + 2>/dev/null;` : ""} } | ${holdsCases ? "sort -u | " : ""}wc -l`,
     { cwd: appRoot, shell: "/bin/bash" }
   );
 
@@ -381,7 +394,7 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
   const srcCount = count(sourceFiles);
   const tstCount = count(testFiles);
   if (srcCount === null) notMeasured.sourceFiles = countBlocked || "find failed or took over 15 s";
-  if (tstCount === null) notMeasured.testFiles = countBlocked || "find failed or took over 15 s";
+  if (tstCount === null) notMeasured.testFiles = testFilesBlocked || "find failed or took over 15 s";
   if (srcCount === null || tstCount === null) notMeasured.testFileRatio = notMeasured.testFiles || notMeasured.sourceFiles;
 
   // Count individual test cases by grepping for test declarations (~50ms)
@@ -395,9 +408,8 @@ export function getCodeMetrics(root = process.env.FORGE_PROJECT_ROOT || process.
       // Vitest modifiers with a call, skipIf(cond) and runIf(cond), are matched as a unit; the rest are bare words.
       // -exec grep ... {} + passes each path as its own argument, so a name with a space is not split (xargs split it).
       node: `find . ${PRUNE_EXCLUDED} \\( \\( -name "*.test.*" -o -name "*.spec.*" -o -name "*.cy.*" -o -path "*/__tests__/*" \\) ${excl} \\) -exec grep -E "^\\s*(it|test)((\\.(each|skip|only|todo|concurrent|sequential|fails)|\\.(skipIf|runIf)\\(([^()]|\\([^()]*\\))*\\))*)\\s*[(\\\`]" {} + 2>/dev/null | wc -l`,
-      // #[test], #[tokio::test], #[actix_web::test], #[rstest], #[test_case], each with or without (arguments)
-      rust: `find . ${PRUNE_EXCLUDED} \\( -name "*.rs" ${excl} \\) -exec grep -E "#\\[((tokio::|actix_web::)?test|rstest|test_case)[](]" {} + 2>/dev/null | wc -l`,
-      python: `find . ${PRUNE_EXCLUDED} \\( -name "*.py" ${excl} \\) -exec grep -E "^\\s*(async\\s+)?def\\s+test_" {} + 2>/dev/null | wc -l`,
+      rust: `find . ${PRUNE_EXCLUDED} \\( -name "*.rs" ${excl} \\) -exec grep -E "${TEST_CASE.rust}" {} + 2>/dev/null | wc -l`,
+      python: `find . ${PRUNE_EXCLUDED} \\( -name "*.py" ${excl} \\) -exec grep -E "${TEST_CASE.python}" {} + 2>/dev/null | wc -l`,
       go: `find . ${PRUNE_EXCLUDED} \\( -name "*_test.go" ${excl} \\) -exec grep -E "^func (Test|Fuzz)[A-Za-z0-9_]*\\(\\w+ \\*testing\\.[TF]\\)" {} + 2>/dev/null | wc -l`,
     };
     const cmd = patterns[projectType];
@@ -1497,13 +1509,16 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
   }
 
   // ── 2. Test Coverage density (20 pts) — committed-tree file counts ────────────
+  // The same test files and source files as getCodeMetrics(), but over the whole commit and every language in it.
   const allTracked = gitQ("ls-files").split("\n").filter(Boolean);
-  const srcRe    = /\.(js|ts|mjs|cjs|py|rs|go)$/;
-  const testRe   = /(\.(test|spec)\.(js|ts|mjs|cjs|py|rs|go)$|_test\.(go|py)$|(^|\/)test_[^/]*\.py$|(^|\/)tests\/(.*\/)?[^/]*\.rs$|\/__tests__\/)/;
-  const buildRe  = /\/(node_modules|dist|build|dist-ui|coverage|\.nyc_output|__pycache__|\.pytest_cache|target)\//;
-  const configRe = /\.config\.(js|ts|mjs|cjs)$/;
-  const srcFiles  = allTracked.filter(f => srcRe.test(f) && !testRe.test(f) && !buildRe.test(`/${f}/`) && !configRe.test(f));
-  const testFiles = allTracked.filter(f => testRe.test(f)                    && !buildRe.test(`/${f}/`));
+  const srcRe    = /\.(js|jsx|ts|tsx|mjs|cjs|mts|cts|py|rs|go)$/;
+  const configRe = /\.config\.[^/]*$/;
+  const counted  = (f) => !f.split("/").slice(0, -1).some((dir) => EXCLUDED_DIRS.includes(dir));
+  const holdCases = (pattern, ext) => gitQ("grep", "-lE", pattern, "HEAD", "--", ext).split("\n").filter(Boolean).map((f) => f.slice("HEAD:".length));
+  const srcFiles  = allTracked.filter(f => srcRe.test(f) && !TEST_FILE_NAME.test(f) && !configRe.test(f) && counted(f));
+  const testFiles = [...new Set([
+    ...allTracked.filter(f => TEST_FILE_NAME.test(f)), ...holdCases(TEST_CASE.rust, "*.rs"), ...holdCases(TEST_CASE.python, "*.py"),
+  ])].filter(counted);
 
   if (testFiles.length > 0 && srcFiles.length > 0) {
     const density = testFiles.length / srcFiles.length;
@@ -1513,7 +1528,7 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
       name: "Test Coverage",
       status: testScore >= 15 ? "pass" : "warn",
       points: testScore,
-      note: `${testFiles.length} tests / ${srcFiles.length} sources (${density.toFixed(1)}/file) — committed-tree density`,
+      note: `${testFiles.length} test files / ${srcFiles.length} source files (${density.toFixed(1)}/file) — committed-tree density`,
     });
   } else if (testFiles.length > 0) {
     score += 5;
