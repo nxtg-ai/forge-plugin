@@ -78,6 +78,19 @@ describe('Type Safety on a Go project', () => {
   });
 });
 
+describe('Type Safety on a Python project', () => {
+  const PY = (config) => `[project]\nname = "demo"\nversion = "0.1.0"\n\n${config}`;
+  const ADD = 'def add(a: int, b: int) -> int:\n    return a + b\n';
+
+  it('scores a strict mypy or pyright config, 7 without the strict setting, 0 with neither', () => {
+    expect(typeSafety(project({ 'pyproject.toml': PY('[tool.mypy]\nstrict = true\n'), 'add.py': ADD }))).toEqual(both(10, 'mypy (strict)'));
+    expect(typeSafety(project({ 'pyproject.toml': PY('[tool.pyright]\ntypeCheckingMode = "strict"\n'), 'add.py': ADD }))).toEqual(both(10, 'pyright (strict)'));
+    expect(typeSafety(project({ 'pyproject.toml': PY('[tool.mypy]\nwarn_unused_ignores = true\n'), 'add.py': ADD }))).toEqual(both(7, 'mypy (not strict)'));
+    expect(typeSafety(project({ 'pyproject.toml': PY('[tool.pyright]\ntypeCheckingMode = "basic"\n'), 'add.py': ADD }))).toEqual(both(7, 'pyright (not strict)'));
+    expect(typeSafety(project({ 'pyproject.toml': PY('[tool.black]\nline-length = 100\n'), 'add.py': ADD }))).toEqual(both(0, 'no type config'));
+  });
+});
+
 describe('Type Safety on a Rust project', () => {
   it('counts a Cargo project as typed', () => {
     expect(typeSafety(project({ 'Cargo.toml': CARGO, 'src/lib.rs': LIB }))).toEqual(RUST);
