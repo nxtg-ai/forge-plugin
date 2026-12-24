@@ -18,11 +18,11 @@ Forge is designed as a graduated system. Start with what you need. Go deeper whe
 
 <!-- VISUAL: A-01 — three-levels.svg -->
 
-| Level | Name | What You Get | Install Time |
-|-------|------|-------------|-------------|
-| **L1** | Vibe Coder | 33 AI agents, 24 slash commands, automated quality checks inside Claude Code | 30 seconds |
-| **L2** | Pro Builder | Multi-tool orchestration, file locking, task planning, knowledge capture, TUI dashboard | 60 seconds |
-| **L3** | Ship Lord | Web dashboard with a health score, Infinity Terminal (a shell that survives a closed tab or a network drop) | 2 minutes |
+| Level | Name | What You Get |
+|-------|------|-------------|
+| **L1** | Vibe Coder | 33 AI agents, 24 slash commands, automated quality checks inside Claude Code |
+| **L2** | Pro Builder | Multi-tool orchestration, file locking, task planning, knowledge capture, TUI dashboard |
+| **L3** | Ship Lord | Web dashboard with a health score, Infinity Terminal (a shell that survives a closed tab or a network drop) |
 
 Each level builds on the last. Nothing forces you to go deeper. **Adoption follows the pain.**
 
@@ -64,5 +64,5 @@ No shared code between the three. MCP is the only integration layer. Use any com
 
 ## Next Steps
 
-- [Quick Start (L1)](C-02-quick-start-l1.md) — Install the plugin, run your first command. 60 seconds.
+- [Quick Start (L1)](C-02-quick-start-l1.md) — Install the plugin, run your first command.
 - [Upgrade to Pro Builder (L2)](C-03-upgrade-to-pro-builder.md) — Add multi-tool orchestration when you need it.

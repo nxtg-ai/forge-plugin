@@ -55,8 +55,7 @@ Do not stop to ask before the review: the computed block is already the full fiv
 
 ### Agent Team Execution
 
-When the Task tool is available, spawn all 5 dimension agents simultaneously
-for ~5x faster analysis vs sequential:
+When the Task tool is available, spawn all 5 dimension agents in parallel:
 
 ```
 Task(

@@ -13,7 +13,7 @@
 
 Domain Knowledge is the foundational context skill for the entire NXTG-Forge ecosystem. It teaches agents what NXTG-Forge is (a self-deploying AI development infrastructure), what problem it solves (static scaffolding tools lack intelligence, context awareness, and state management), and how its components work together (specifications, agent orchestration, state management, gap analysis, MCP integration).
 
-Without this skill, agents treat NXTG-Forge as a generic code project. With it, they understand the product vision ("From Specification to Production in Minutes, Not Days"), the Clean Architecture foundation, the six-agent orchestration model, and the intelligence loop that turns problems into documented, automated prevention.
+Without this skill, agents treat NXTG-Forge as a generic code project. With it, they understand the product vision, the Clean Architecture foundation, the six-agent orchestration model, and the intelligence loop that turns problems into documented, automated prevention.
 
 The skill is a living document that accumulates institutional knowledge from real debugging sessions. It includes lessons learned (such as the multi-device CORS issue caused by hardcoded localhost URLs) alongside the architectural overview and workflow documentation.
 

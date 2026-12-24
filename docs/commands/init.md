@@ -1,6 +1,6 @@
 # /nxtg-forge:init
 
-> Initialize NXTG-Forge governance in any project with a 60-second setup wizard that detects your stack and captures your vision.
+> Initialize NXTG-Forge governance in any project with a guided setup wizard that detects your stack and captures your vision.
 
 | | |
 |---|---|
@@ -81,7 +81,7 @@ Your Next Steps:
 
 ## Power Use Cases
 
-Run `/nxtg-forge:init` followed immediately by `/nxtg-forge:gap-analysis` to get a full assessment of an unfamiliar codebase within minutes. The init captures vision, and the gap analysis maps every testing, documentation, security, and architecture weakness against that vision.
+Run `/nxtg-forge:init` followed immediately by `/nxtg-forge:gap-analysis` to get a full assessment of an unfamiliar codebase. The init captures vision, and the gap analysis maps every testing, documentation, security, and architecture weakness against that vision.
 
 For monorepos, run `/nxtg-forge:init` in each sub-project directory separately. Each gets its own governance state file tuned to its stack.
 
@@ -103,7 +103,7 @@ For monorepos, run `/nxtg-forge:init` in each sub-project directory separately. 
 
 - The wizard creates `.claude/governance.json`, not a `.claude/forge/` directory. The old monorepo pattern is retired.
 - Agents, commands, skills, and hooks are loaded from the plugin automatically. Init does not copy them into your project.
-- If you skip the vision question, downstream commands like `/nxtg-forge:status` will show a blank directive. Take 10 seconds to describe what you are building.
+- If you skip the vision question, downstream commands like `/nxtg-forge:status` will show a blank directive. One or two sentences on what you are building are enough.
 
 ---
 

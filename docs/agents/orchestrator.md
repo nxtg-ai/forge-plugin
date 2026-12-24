@@ -72,7 +72,7 @@ Orchestrator:
   - Shows plan: Phase 2 of 3, 60% complete
   - Reports: No vision drift detected
   - Recommends: "Continue with the WebSocket handler (in-progress) or pick up EventStore (next dependency)"
-  - Result: Full context in 5 seconds, clear next step
+  - Result: Full context and a clear next step
 ```
 
 ### Example 2: Soundboarding an Approach

@@ -15,7 +15,7 @@ NXTG-Forge grows with you. Start where you are, level up when you're ready.
 **What you get:** All 33 agents, 24 slash commands, 27 skills, and 27 hook registrations (including 4 blocking security guards) — working inside Claude Code. The health score needs Node.js 20 or newer, and the security guards need `jq`.
 
 **Start here:**
-1. [/nxtg-forge:init](commands/init.md) — 60-second setup wizard
+1. [/nxtg-forge:init](commands/init.md) — guided setup wizard
 2. [/nxtg-forge:status](commands/status.md) — see your project's health at a glance
 3. [/nxtg-forge:feature](commands/feature.md) — build your first feature with agent orchestration
 
@@ -60,7 +60,7 @@ NXTG-Forge grows with you. Start where you are, level up when you're ready.
 
 ---
 
-## The Architecture in 30 Seconds
+## The Architecture in Short
 
 ```mermaid
 graph TD
@@ -119,7 +119,7 @@ No code dependencies between products. MCP is the only integration layer. Each w
 | Guide | What It Covers |
 |-------|---------------|
 | [C-01: What is Forge?](C-01-what-is-forge.md) | Conceptual overview — problem, solution, architecture |
-| [C-02: Quick Start (L1)](C-02-quick-start-l1.md) | Get running in 5 minutes |
+| [C-02: Quick Start (L1)](C-02-quick-start-l1.md) | Install the plugin and run your first command |
 | [C-03: Upgrade to Pro Builder](C-03-upgrade-to-pro-builder.md) | L2 install + what changes |
 | [C-04: Full Platform](C-04-full-platform.md) | L3 dashboard setup |
 | [C-05: First Governed Project](C-05-first-governed-project.md) | End-to-end walkthrough: init → plan → build → ship |
