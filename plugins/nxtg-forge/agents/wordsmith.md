@@ -116,7 +116,7 @@ Best for: landing pages, email subject lines, blog intros.
 # Your CI takes 47 minutes.                          ← Problem
 Every push is a coin flip. Devs alt-tab to Slack     ← Agitate
 and forget what they were building.
-Forge runs your full suite in 90 seconds.             ← Solve
+Relay runs your full suite in 90 seconds.             ← Solve
 ```
 
 ### AIDA (Attention — Interest — Desire — Action)
@@ -385,8 +385,8 @@ A changelog is not a commit log. It tells the story of what changed for the user
 ## 3.2.0 — 2026-03-15
 
 ### What's New
-- **Parallel builds**: `forge build` now runs tasks in parallel by default.
-  4x faster on projects with 10+ targets. Disable with `--sequential`.
+- **Parallel builds**: `relay build` now runs tasks in parallel by default.
+  Disable with `--sequential`.
 
 ### Fixed
 - Config parser no longer crashes on trailing commas in JSON files.

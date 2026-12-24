@@ -1,6 +1,6 @@
 # Design Vanguard
 
-> The opinionated design partner that replaces 90% of designer decisions -- bringing deep knowledge of design systems, accessibility, motion, typography, and color theory to every component and interface.
+> The opinionated design partner -- bringing deep knowledge of design systems, accessibility, motion, typography, and color theory to every component and interface.
 
 | | |
 |---|---|
@@ -70,7 +70,7 @@ Design Vanguard:
     spacing, standardize on semantic color tokens
   - Provides: before/after specs with exact token values
   - Result: Detailed audit with specific fixes that reduce
-    visual noise by ~40%.
+    visual noise.
 ```
 
 ### Example 3: Error Message Redesign

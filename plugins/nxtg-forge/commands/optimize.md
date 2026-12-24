@@ -41,8 +41,7 @@ writing any files. Never apply fixes without prior approval.
 
 ## Agent Team Execution (Analysis Phase)
 
-When the Task tool is available, spawn 3 parallel agents for the analysis phase
-to reduce analysis time ~3x vs sequential:
+When the Task tool is available, spawn 3 parallel agents for the analysis phase:
 
 ```
 Task(

@@ -14,6 +14,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 - **The marketplace serves v3.14.18.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.18` at its release commit, so `claude plugin update` delivers it.
 - The `wordsmith` agent page names the plugin's own install command in its example.
+- **Figures that nobody measured are gone** from the documentation, the agents and the commands, for example "60-second setup", "~5x faster" and "90% of designer decisions". Goals, thresholds and examples stay.
+- The page on the core skill describes the state in `.forge/`, the checkpoints and the two MCP servers as they are, and the skill counts all 24 commands and 14 hook scripts. The dashboard guide names `.claude/VISION.md` as the source of the vision and lists the commands that forge-ui offers.
 
 ### Fixed
 

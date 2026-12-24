@@ -926,7 +926,7 @@ POSITIONING DECISION:
 
 2. **Show what they're missing, not what they can't do.** Blurred premium content, grayed-out buttons with tooltips, "Pro" badges next to locked features. Curiosity converts better than restriction.
 
-3. **Upgrade flow must be < 3 clicks.** Feature gate → pricing page → checkout → done. Every extra step loses 20-40% of potential conversions.
+3. **Upgrade flow must be < 3 clicks.** Feature gate → pricing page → checkout → done. Every extra step loses customers.
 
 4. **Trial trumps paywall for complex products.** If the value takes time to realize (analytics, monitoring, CI/CD), a 14-day trial of the full product converts better than feature gates. Let them feel the full power, then take it away.
 
@@ -961,7 +961,7 @@ Expansion (paid → higher tier) 5-10% quarterly    ____%
 
 3. **Optimize for LTV, not first-month revenue.** A customer who pays $29/mo for 3 years is worth more than one who pays $299 once and churns. Retention is the foundation of SaaS economics.
 
-4. **Expansion revenue is cheaper than acquisition.** It costs 5-7x more to acquire a new customer than to expand an existing one. Design your product so that success leads to higher spend.
+4. **Expansion revenue is cheaper than acquisition.** An existing customer already knows and trusts the product. Design your product so that success leads to higher spend.
 
 5. **Transparency builds trust.** Published pricing, clear upgrade paths, no hidden fees, no surprise invoices. Customers who trust your pricing stay longer.
 

@@ -4,7 +4,6 @@
 
 | | |
 |---|---|
-| **Level** | L3 Ship Lord |
 | **Category** | Governance |
 | **Syntax** | `/nxtg-forge:dashboard` |
 

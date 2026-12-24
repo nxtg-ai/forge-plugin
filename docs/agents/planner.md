@@ -113,7 +113,7 @@ Planner:
 
 ## Tips & Gotchas
 
-- **Do**: Let the Planner ask its clarifying questions before rushing to implementation. The requirements phase catches 80% of mid-sprint surprises.
+- **Do**: Let the Planner ask its clarifying questions before rushing to implementation. A question answered now is cheaper than a surprise in the middle of the work.
 - **Don't**: Skip plan approval. The Planner will present a plan and wait for your explicit "yes" before writing anything. This is a feature, not friction.
 - **Do**: Use the Planner for refactoring, not just new features. Its current-state/target-state analysis with rollback strategies makes large restructurings safe.
 - **Don't**: Ask the Planner to write implementation code. It designs and delegates. If you want code, approve the plan and let it spawn Builder.

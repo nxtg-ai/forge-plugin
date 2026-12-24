@@ -85,7 +85,7 @@ Run `/nxtg-forge:status-enhanced` before and after a dependency upgrade cycle to
 
 ## Tips & Gotchas
 
-- This command runs the full test suite and type checker, so expect it to take 15-60 seconds depending on project size.
+- This command runs the full test suite and type checker, so it takes at least as long as they do.
 - The health score formula is deterministic: Tests = 25 * (passing/total), Types = 25 - 5*errors - 1*anyCasts, Security = 25 - 10*critical - 5*high - 2*moderate, Quality = 25 - consoleLogs - TODOs/5. All minimums are 0.
 - If a data source fails (e.g., no test runner configured), that dimension shows "N/A" and the score is calculated from available dimensions.
 - The commit heatmap uses `git log` date filtering, which may behave differently across timezones.

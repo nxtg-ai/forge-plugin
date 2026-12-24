@@ -1,6 +1,6 @@
 # Core NXTG-Forge
 
-> Provides comprehensive platform knowledge of the NXTG-Forge system -- state management, agent orchestration, checkpoint recovery, and MCP integration -- so agents understand the infrastructure they operate within.
+> The reference for the Forge platform itself -- the `forge` commands, the slash commands, the state in `.forge/`, the MCP servers, the agents, and the hooks -- so that Claude works from what exists instead of guessing.
 
 | | |
 |---|---|
@@ -11,50 +11,53 @@
 
 ## What It Provides
 
-This skill is the system manual for NXTG-Forge itself. It teaches agents how the platform works: how state is tracked in `.claude/state.json`, how agents are coordinated through an orchestration layer, how checkpoints enable zero-context recovery, and how MCP servers are auto-detected and configured. Any agent operating within an NXTG-Forge project needs this knowledge to maintain state correctly, hand off work cleanly, and leverage the platform's recovery capabilities.
+This skill is the map of NXTG-Forge. It lists the real subcommands of the `forge` program, all 24 `/nxtg-forge:*` commands, the fields of `.forge/state.json`, the tools of the two Forge MCP servers, the 33 agents, and the hooks. It also says what does not exist: there is no `forge checkpoint` or `forge restore`, for example, because those are slash commands.
 
-Without this skill, agents would treat each session as a blank slate, ignore state updates, skip checkpoints, and fail to leverage MCP integrations that are already configured. The result is lost context, duplicated work, and brittle workflows that break on session interruption. This skill ensures agents are good citizens of the NXTG-Forge ecosystem.
-
-The knowledge is operational: it covers the specific JSON structure of state files, the agent handoff protocol (what information must be passed between agents), the checkpoint creation and restoration workflow, and the MCP auto-detection system that scans project dependencies for needed integrations.
+Without this skill, Claude tends to guess from names. It would look for state in `.claude/`, type a `forge` subcommand that was never built, or expect every `forge_*` tool to come from the same server.
 
 ## When It Activates
 
-- When you are working inside any NXTG-Forge managed project
-- When an agent needs to update project state or create a checkpoint
-- When recovering from a session interruption or context loss
-- When configuring MCP servers or checking project health
+- When you work inside a project that uses Forge, or on Forge itself
+- When you ask what a `forge` command or a `/nxtg-forge:*` command does
+- When you ask how state, checkpoints or drift work, or which MCP tool to call
+- When you want to know which agent fits a task
 
 Skills load automatically based on context. The user does not invoke them -- they activate when relevant.
 
 ## The Knowledge Inside
 
-### State Management as Source of Truth
+### State Lives in `.forge/`
 
-The skill defines `state.json` as the single source of truth for project status. It encodes the exact structure: project metadata (name, type, forge version), development state (current phase, feature lists by status), active agents, and quality metrics (test coverage, linting status). Agents are taught to update state after every significant change -- completing a feature, changing phases, updating coverage numbers. Stale state means broken recovery, so the skill emphasizes frequent, accurate updates.
+The orchestrator keeps the project's state in `.forge/state.json`: the tools it found, the task counts, the active file locks, the brain, and the current phase. That file is a cache that is quick to read. The full history is in `.forge/events.jsonl`, where entries are only ever added. The `forge` program writes both; `forge sync` brings the cache back in line with the task files. `.claude/` holds the settings of Claude Code and the files of the plugin, such as `.claude/governance.json`, and not the orchestrator's state.
 
-### Agent Coordination Protocol
+### Checkpoints Are Slash Commands
 
-NXTG-Forge uses specialized agents (Lead Architect, Backend Master, CLI Artisan, Platform Builder, Integration Specialist, QA Sentinel). The skill teaches the handoff protocol: when one agent finishes its work, it must document what was done, what was decided, and what the next agent needs to know. A handoff from Lead Architect to Backend Master includes domain model locations, use case specifications, API endpoint designs, and database schemas. Vague handoffs like "implement user stuff" are explicitly flagged as anti-patterns.
+`/nxtg-forge:checkpoint` writes down the commit, the branch and the governance state in `.claude/checkpoints/`. `/nxtg-forge:restore` shows what would change, puts the governance state back when you agree, and names the git commands for the code; it does not run them. Both come with the plugin and work without the `forge` program.
+
+### Two MCP Servers, Two Health Tools
+
+The plugin's own server is always there when Node.js is. The orchestrator's server needs the `forge` program. Both name their tools `forge_*`, and each has a health tool of its own: `forge_get_governance_health` in the plugin, `forge_get_health` in the orchestrator. The skill says which tool belongs to which server.
+
+### Agents and Role Skills Are Different Things
+
+The 33 agents, such as `planner` or `guardian`, can be started. The role skills, such as `agent-lead-architect` or `agent-backend-master`, are knowledge that Claude loads; they cannot be started.
 
 ## How to Leverage It
 
-When starting work in an NXTG-Forge project, check state first. The skill teaches agents to read `state.json` before making any changes, ensuring they understand the current phase, active features, and quality metrics. After completing significant work, update state and create a checkpoint.
+Ask about Forge in plain words. To pick up work after a break, start with the state and not with the memory of a chat.
 
-### Example: Session Recovery
+### Example: Picking Up After a Break
 
 ```
 User: "Continue where we left off on the authentication feature"
 
-What happens: The skill activates and guides the agent to read state.json for current
-progress, check the last checkpoint for context, identify in-progress work, and
-resume from exactly where the previous session ended.
+What happens: The skill points Claude to the recorded state: `forge status`
+or /nxtg-forge:status, then .forge/state.json, then forge_check_drift to see
+whether the work still follows the plan, and the list of checkpoints in case
+something has to be brought back. Then the open task goes on.
 ```
 
-## Power Applications
-
-The skill enables autonomous multi-session development. Because agents know how to save state, create checkpoints, and recover context, a complex feature can span multiple sessions without information loss. Each session picks up where the last one left off, with full awareness of what was completed, what failed, and what remains.
-
-It also enables parallel agent work. When two agents know the handoff protocol, they can divide a feature (one handles backend, another handles tests) and merge their work through state updates.
+Without the orchestrator, there is no `.forge/state.json`. Then `/nxtg-forge:status`, git and the checkpoints are the sources.
 
 ## Related Skills
 
@@ -66,8 +69,8 @@ It also enables parallel agent work. When two agents know the handoff protocol, 
 
 ## Tips
 
-- State updates should happen after every completed feature or milestone, not at end of session.
-- Checkpoint descriptions should be specific enough to enable recovery without reading code.
+- Save a checkpoint before a risky change, with a name that says what comes next.
+- If `forge_get_tasks` returns nothing, check that the `forge` program is installed before you take the task board for empty.
 
 ---
 

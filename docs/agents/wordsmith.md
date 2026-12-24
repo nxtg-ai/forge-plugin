@@ -92,7 +92,7 @@ Wordsmith:
     Problem: "Your CI takes 47 minutes."
     Agitate: "Every push is a coin flip. Devs alt-tab to Slack
              and forget what they were building."
-    Solve:   "Forge runs your full suite in 90 seconds."
+    Solve:   "Relay runs your full suite in 90 seconds."
   - Hero section: Benefit headline, not feature headline
   - Feature blocks: Each leads with the benefit, not the feature
     Feature: "Hot module replacement"
