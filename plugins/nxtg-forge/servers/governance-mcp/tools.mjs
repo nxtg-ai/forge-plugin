@@ -569,9 +569,9 @@ export function pythonTypeSafety(text) {
   const strict = new Set();
   let section = null;
   for (const line of String(text).split("\n")) {
-    const header = /^\s*\[+\s*([^\]]+?)\s*\]+/.exec(line);
+    const header = /^\s*\[\[?([^[\]]+)\]/.exec(line);
     if (header) {
-      section = header[1];
+      section = header[1].trim();
       if (section === "tool.mypy" || section === "tool.pyright") present.add(section);
       continue;
     }
@@ -1668,12 +1668,12 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
     }
     // The same rule as getCodeMetrics(): a Cargo.toml without a package.json beside it is a Rust project.
     if (isTracked("Cargo.toml") && !isTracked("package.json")) return RUST_TYPE_SAFETY;
-    // Go after the other manifests, as in getCodeMetrics(): a go.mod beside a package.json, Cargo.toml or pyproject.toml keeps its score.
     // A pyproject.toml without a package.json or Cargo.toml beside it is a Python project, as in getCodeMetrics().
     if (isTracked("pyproject.toml") && !isTracked("package.json") && !isTracked("Cargo.toml")) {
       const py = pythonTypeSafety(committed("pyproject.toml"));
       if (py) return py;
     }
+    // Go after the other manifests, as in getCodeMetrics(): a go.mod beside a package.json, Cargo.toml or pyproject.toml keeps its score.
     if (isTracked("go.mod") && !isTracked("package.json") && !isTracked("Cargo.toml") && !isTracked("pyproject.toml")) return GO_TYPE_SAFETY;
     if (committed("jsconfig.json")) return { points: 4, status: "info", note: "jsconfig only" };
     return { points: 0, status: "info", note: "no type config" };
