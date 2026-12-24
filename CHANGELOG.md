@@ -10,7 +10,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Changed
+
+- **The marketplace serves v3.14.18.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.18` at its release commit, so `claude plugin update` delivers it.
+- The `wordsmith` agent page names the plugin's own install command in its example.
+
 ## [3.14.18] — 2026-12-24
+
+**Two checks said yes without having looked; both work now.** The [release notes](https://github.com/nxtg-ai/forge-plugin/releases/tag/v3.14.18) say what to do if you relied on them.
+
+### Fixed
+
+- **An enforced task (`/nxtg-forge:task`) no longer lets Claude stop without a check.** From v3.12.0 to v3.14.17 the gate opened, without a word, when Claude was in another folder (a repository inside the project, a submodule, a git worktree, a folder that is gone, or any subfolder when the project has no git), and when something could not be read: a test file without read permission or larger than 2 GB, the task's own record, or when Node.js did not start. Now a task holds for its whole project, wherever Claude is, and a check that cannot be made blocks and says why. `/nxtg-forge:task abort` always ends the task.
+- **A file made of very long or very many empty lines no longer holds up the security scan or the gap analysis;** before, it could take minutes.
+- Forge's hooks no longer read a project's settings file above 16 MB.
 
 ### Changed
 

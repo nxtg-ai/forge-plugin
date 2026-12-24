@@ -98,7 +98,7 @@ Wordsmith:
     Feature: "Hot module replacement"
     Benefit: "See changes the moment you save -- no refresh,
              no lost state"
-  - CTA: "npm install forge" (not "Learn more" or "Get started")
+  - CTA: "claude plugin install nxtg-forge" (not "Learn more" or "Get started")
   - Result: Landing page copy that names the pain, amplifies it,
     and presents the product as the relief.
 ```
