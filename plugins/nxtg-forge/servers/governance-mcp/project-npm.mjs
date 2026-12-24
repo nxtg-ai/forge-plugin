@@ -1,10 +1,10 @@
 // How our own code runs npm for the open project. The project may come from someone else, and npm takes settings from
 // its .npmrc: a registry, a proxy, and values that npm fills in from the environment (${NAME}) and sends there. So npm
 // runs on a copy of the dependency lists in a private folder, where only the user's own npm settings count.
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { spawnTied } from "./child.mjs";
 import { MAX_BYTES, readProjectFile } from "./project-files.mjs";
 import { npmEnv, toolEnv } from "./project-git.mjs";
 
@@ -12,6 +12,7 @@ const LOCKS = ["package-lock.json", "npm-shrinkwrap.json"]; // npm prefers the s
 const LOCK_MAX = 4 * MAX_BYTES;
 const KEPT = ["name", "version", "dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "overrides", "workspaces"];
 const json = (path) => { try { return JSON.parse(readProjectFile(path)); } catch { return null; } };
+const notRun = (r) => r.error?.code || (r.status === 127 ? "ENOENT" : null);
 export const hasLock = (appRoot) => LOCKS.some((f) => existsSync(join(appRoot, f)));
 
 /**
@@ -38,8 +39,8 @@ export function npmOnCopy(appRoot, args, { prepare = (pkg) => pkg, timeout = 300
     const pkg = json(join(appRoot, "package.json")) || {};
     writeFileSync(join(dir, "package.json"), JSON.stringify(prepare(Object.fromEntries(KEPT.filter((k) => k in pkg).map((k) => [k, pkg[k]])))));
     // npm exits non-zero when it has findings: its output counts, not its status.
-    const r = spawnSync("npm", [...args, "--ignore-scripts", "--no-update-notifier"], { cwd: dir, env: npmEnv(), encoding: "utf8", timeout, maxBuffer: LOCK_MAX, stdio: ["ignore", "pipe", "ignore"] });
-    if (r.error) return { raw: null, reason: `npm could not run (${r.error.code})` };
+    const r = spawnTied("npm", [...args, "--ignore-scripts", "--no-update-notifier"], { cwd: dir, env: npmEnv(), encoding: "utf8", timeout, maxBuffer: LOCK_MAX, stdio: ["ignore", "pipe", "ignore"] });
+    if (notRun(r)) return { raw: null, reason: `npm could not run (${notRun(r)})` };
     return { raw: r.stdout.trim(), reason: null };
   } catch (err) {
     return { raw: null, reason: `could not prepare it (${err.code || err.message})` };
@@ -50,8 +51,8 @@ export function npmOnCopy(appRoot, args, { prepare = (pkg) => pkg, timeout = 300
 
 /** `npm ls` reads the installed tree, so it runs in the project: without the check for a newer npm it sends no request. */
 export function npmList(appRoot, args) {
-  const r = spawnSync("npm", ["ls", ...args, "--no-update-notifier", "--offline"], { cwd: appRoot, env: toolEnv(), encoding: "utf8", timeout: 60000, maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
-  return r.error ? { raw: null, reason: `npm could not run (${r.error.code})` } : { raw: r.stdout.trim(), reason: null };
+  const r = spawnTied("npm", ["ls", ...args, "--no-update-notifier", "--offline"], { cwd: appRoot, env: toolEnv(), encoding: "utf8", timeout: 60000, maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+  return notRun(r) ? { raw: null, reason: `npm could not run (${notRun(r)})` } : { raw: r.stdout.trim(), reason: null };
 }
 
 /** What `npm outdated` says, with the locked version as the current one: the copy has nothing installed. */
