@@ -10,7 +10,7 @@ A number a file states is checked; a file does not have to state one. Each red l
 import json, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-DOCS = ["README.md", "CLAUDE.md", "FORGE-DIFFERENTIATORS.md", "docs/README.md", "docs/LEVELS.md", "docs/GLOSSARY.md",
+DOCS = ["README.md", "CLAUDE.md", "FORGE-DIFFERENTIATORS.md", "UAT-GUIDE.md", "docs/README.md", "docs/LEVELS.md", "docs/GLOSSARY.md",
         "docs/C-02-quick-start-l1.md", "docs/C-12-three-levels.md", "docs/C-12-mcp-tools.md",
         "docs/agents/README.md", "docs/commands/README.md"]
 # How each count is worded. "12 MCP tools" alone is not here: it can mean the orchestrator's.
