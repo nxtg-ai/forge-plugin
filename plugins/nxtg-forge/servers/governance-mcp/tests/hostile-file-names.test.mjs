@@ -129,3 +129,30 @@ describe('hostile file names in getCodeMetrics', () => {
     expect(metrics.sourceFiles).toBe(1);
   });
 });
+
+describe('hostile file names in getGovernanceScore', () => {
+  it('no tracked file or folder name runs a command', () => {
+    const base = join(tmp, 'score');
+    const root = join(base, 'proj');
+    const app = join(root, '$(touch CANARY_FOLDER)');
+    mkdirSync(app, { recursive: true });
+    writeFileSync(join(app, 'package.json'), '{"name":"hostile","version":"1.0.0"}');
+    writeFileSync(join(app, 'README.md'), '# hostile\n');
+    for (const n of HOSTILE) writeFileSync(join(root, `${n}.js`), 'export const a = 1;\n'.repeat(600));
+    const git = (...args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
+    git('init', '-q');
+    git('add', '.');
+    expect(git('-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'fixture').status).toBe(0);
+    const script = `const t = await import(${JSON.stringify(pathToFileURL(TOOLS).href)});
+      console.log(JSON.stringify(t.getGovernanceScore(${JSON.stringify(root)})));`;
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      encoding: 'utf8', cwd: base, timeout: 60000, env: { ...process.env, FORGE_TEST_MODE: '1' },
+    });
+    expect(r.status, r.stderr).toBe(0);
+    expect([base, root].flatMap((d) => readdirSync(d).filter((f) => f.startsWith('CANARY')))).toEqual([]);
+    const { checks } = JSON.parse(r.stdout.trim().split('\n').pop());
+    expect(checks.find((c) => c.name === 'README').points).toBe(10);
+    // git quotes the names that hold a quote or a backslash, and the score skips those two; every other name is read.
+    expect(checks.find((c) => c.name === 'File Size').note).toBe(`${HOSTILE.length - 2} committed files over 500 lines`);
+  });
+});

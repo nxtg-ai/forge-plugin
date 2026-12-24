@@ -8,8 +8,8 @@
  * process.cwd(), allowing tests to point at a fixture directory.
  */
 
-import { execSync, spawn } from "child_process";
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, lstatSync, mkdtempSync, accessSync, constants as fsConstants } from "fs";
+import { execFileSync, execSync, spawn } from "child_process";
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, lstatSync, realpathSync, mkdtempSync, accessSync, constants as fsConstants } from "fs";
 import { join, dirname, delimiter } from "path";
 import { fileURLToPath } from "url";
 import { tmpdir } from "os";
@@ -1390,7 +1390,7 @@ export const GOVERNANCE_SCORE_RUBRIC = {
       { check: "Test Coverage", max: 20, input: "git ls-files density (test/source file ratio)", mode: "density" },
       { check: "README",        max: 10, input: "git ls-files README.md" },
       { check: "CLAUDE.md",     max: 10, input: "git ls-files CLAUDE.md" },
-      { check: "Type Safety",   max: 10, input: "git show HEAD:tsconfig.json compilerOptions, or HEAD:Cargo.toml" },
+      { check: "Type Safety",   max: 10, input: "git show HEAD:tsconfig.json compilerOptions, or git ls-files Cargo.toml" },
       { check: "File Size",     max: 10, input: "git show HEAD:<src> line count" },
       { check: "Security",      max: 15, input: "git ls-files .env + git grep HEAD (secrets/eval)", note: "npm-audit excluded (env-band)" },
     ],
@@ -1415,21 +1415,21 @@ export const GOVERNANCE_SCORE_RUBRIC = {
 export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || process.cwd()) {
   const appRoot = findApplicationRoot(root);
 
-  // Run git silently — returns '' on non-zero exit or any error
-  const gitQ = (args) => {
+  // Run git silently — returns '' on non-zero exit or any error. No shell: a file name is one argument.
+  const gitQ = (...args) => {
     try {
-      return execSync(`git -C ${JSON.stringify(root)} ${args}`, {
-        encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], timeout: 10000,
+      return execFileSync("git", ["-C", root, ...args], {
+        encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], timeout: 10000, maxBuffer: 64 * 1024 * 1024,
       }).trim();
     } catch { return ""; }
   };
 
-  const headSha = gitQ("rev-parse HEAD");
+  const headSha = gitQ("rev-parse", "HEAD");
   let score = 0;
   const checks = [];
 
   // ── 1. Governance (15 pts) ────────────────────────────────────────────────────
-  if (gitQ("ls-files .claude/governance.json")) {
+  if (gitQ("ls-files", ".claude/governance.json")) {
     score += 15;
     checks.push({ name: "Governance", status: "pass", points: 15 });
   } else {
@@ -1463,10 +1463,13 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
   }
 
   // ── 3. README (10 pts) ───────────────────────────────────────────────────────
-  const repoRoot = gitQ("rev-parse --show-toplevel") || root;
-  const relApp = appRoot.startsWith(repoRoot) ? appRoot.slice(repoRoot.length).replace(/^\//, "") : "";
-  const readmePath = relApp ? `${relApp}/README.md` : "README.md";
-  if (gitQ(`ls-files ${JSON.stringify(readmePath)}`)) {
+  const repoRoot = gitQ("rev-parse", "--show-toplevel") || root;
+  // git prints the real path; the root can be a symlink (/var on macOS), so compare real paths.
+  const realApp = realpathSync(appRoot);
+  const relApp = realApp.startsWith(repoRoot) ? realApp.slice(repoRoot.length).replace(/^\//, "") : "";
+  const inApp = (name) => (relApp ? `${relApp}/${name}` : name);
+  const isTracked = (name) => gitQ("ls-files", "--", `:(top,literal)${inApp(name)}`) !== "";
+  if (isTracked("README.md")) {
     score += 10;
     checks.push({ name: "README", status: "pass", points: 10 });
   } else {
@@ -1474,7 +1477,7 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
   }
 
   // ── 4. CLAUDE.md (10 pts) ────────────────────────────────────────────────────
-  if (gitQ("ls-files CLAUDE.md")) {
+  if (gitQ("ls-files", "CLAUDE.md")) {
     score += 10;
     checks.push({ name: "CLAUDE.md", status: "pass", points: 10 });
   } else {
@@ -1482,10 +1485,8 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
   }
 
   // ── 5. Type Safety (0-10 pts) — read committed tsconfig / jsconfig / Cargo.toml ─
-  const tsPath = relApp ? `${relApp}/tsconfig.json` : "tsconfig.json";
-  const jsPath = relApp ? `${relApp}/jsconfig.json` : "jsconfig.json";
   const tsTypeSafety = (() => {
-    const tsContent = gitQ(`show HEAD:${tsPath}`);
+    const tsContent = gitQ("show", `HEAD:${inApp("tsconfig.json")}`);
     if (tsContent) {
       try {
         const co = JSON.parse(tsContent).compilerOptions || {};
@@ -1498,9 +1499,8 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
       } catch { return { points: 7, status: "pass", note: "TypeScript" }; }
     }
     // The same rule as getCodeMetrics(): a Cargo.toml without a package.json beside it is a Rust project.
-    const committed = (name) => gitQ(`show HEAD:${relApp ? `${relApp}/` : ""}${name}`) !== "";
-    if (committed("Cargo.toml") && !committed("package.json")) return RUST_TYPE_SAFETY;
-    if (gitQ(`show HEAD:${jsPath}`)) return { points: 4, status: "info", note: "jsconfig only" };
+    if (isTracked("Cargo.toml") && !isTracked("package.json")) return RUST_TYPE_SAFETY;
+    if (gitQ("show", `HEAD:${inApp("jsconfig.json")}`)) return { points: 4, status: "info", note: "jsconfig only" };
     return { points: 0, status: "info", note: "no type config" };
   })();
   score += tsTypeSafety.points;
@@ -1508,7 +1508,7 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
 
   // ── 6. File Size (10 pts) — committed source files > 500 lines ───────────────
   const largeCount = srcFiles.filter(f => {
-    const content = gitQ(`show HEAD:${f}`);
+    const content = gitQ("show", `HEAD:${f}`);
     return content && content.split("\n").length > 500;
   }).length;
   if (largeCount === 0) {
@@ -1523,30 +1523,16 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
   let securityPoints = 15;
   const securityNotes = [];
 
-  if (gitQ("ls-files .env")) {
+  if (gitQ("ls-files", ".env")) {
     securityPoints -= 5;
     securityNotes.push("secrets in git");
   }
 
   const secretPat = "sk_live_|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9_]{36}|xoxb-|AIza[0-9A-Za-z_-]{35}";
-  const secretHits = (() => {
-    try {
-      return execSync(
-        `git -C ${JSON.stringify(root)} grep -lE '${secretPat}' HEAD -- '*.js' '*.ts' '*.mjs' '*.py' 2>/dev/null | head -1`,
-        { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], timeout: 10000 }
-      ).trim();
-    } catch { return ""; }
-  })();
+  const secretHits = gitQ("grep", "-lE", secretPat, "HEAD", "--", "*.js", "*.ts", "*.mjs", "*.py");
   if (secretHits) { securityPoints -= 5; securityNotes.push("hardcoded secrets"); }
 
-  const evalHits = (() => {
-    try {
-      return execSync(
-        `git -C ${JSON.stringify(root)} grep -lE 'eval\\s*\\(' HEAD -- '*.js' '*.ts' '*.mjs' 2>/dev/null | head -1`,
-        { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], timeout: 10000 }
-      ).trim();
-    } catch { return ""; }
-  })();
+  const evalHits = gitQ("grep", "-lE", "eval\\s*\\(", "HEAD", "--", "*.js", "*.ts", "*.mjs");
   if (evalHits) { securityPoints -= 5; securityNotes.push("eval() usage"); }
 
   securityPoints = Math.max(0, securityPoints);

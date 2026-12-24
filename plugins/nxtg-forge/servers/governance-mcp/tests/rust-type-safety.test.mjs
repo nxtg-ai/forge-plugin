@@ -1,7 +1,7 @@
 // A Rust project has no tsconfig.json, and needs none: its compiler checks every type. The Type Safety
 // check looked for a TypeScript config only, so every Cargo project scored 0 of 10 with "no type config".
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'fs';
 import { dirname, join } from 'path';
 import { tmpdir } from 'os';
 import { execFileSync } from 'child_process';
@@ -45,8 +45,20 @@ describe('Type Safety on a Rust project', () => {
     expect(typeSafety(project({ 'README.md': '# demo\n', 'app/Cargo.toml': CARGO, 'app/src/lib.rs': LIB }))).toEqual(RUST);
   });
 
+  it('counts it when the folder name has a space', () => {
+    expect(typeSafety(project({ 'my crate/Cargo.toml': CARGO, 'my crate/src/lib.rs': LIB }))).toEqual(RUST);
+  });
+
+  it.skipIf(process.platform === 'win32')('counts it when the project folder is reached through a symlink', () => {
+    const link = `${project({ 'app/Cargo.toml': CARGO, 'app/src/lib.rs': LIB })}-link`;
+    symlinkSync(link.replace(/-link$/, ''), link);
+    dirs.push(link);
+    expect(typeSafety(link)).toEqual(RUST);
+  });
+
   it('does not count a JavaScript project that has a Cargo.toml beside its package.json', () => {
     expect(typeSafety(project({ 'package.json': PKG, 'Cargo.toml': CARGO, 'index.js': '1;\n' }))).toEqual(both(0, 'no type config'));
+    expect(typeSafety(project({ 'package.json': '', 'Cargo.toml': CARGO, 'index.js': '1;\n' }))).toEqual(both(0, 'no type config'));
   });
 
   it('still scores a tsconfig.json first, and a project with no config 0', () => {
