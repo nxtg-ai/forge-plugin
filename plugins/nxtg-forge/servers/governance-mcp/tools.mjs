@@ -238,7 +238,7 @@ export function getGitStatus(root = process.env.FORGE_PROJECT_ROOT || process.cw
   const branch = run(`${GIT} rev-parse --abbrev-ref HEAD`, { cwd: gitRoot });
   const commitCount = run(`${GIT} rev-list --count HEAD`, { cwd: gitRoot });
   const lastCommit = run(`${GIT} log -1 --format="%h %s (%cr)"`, { cwd: gitRoot });
-  const status = run(`${GIT} status --porcelain --ignore-submodules=dirty`, { cwd: gitRoot });
+  const status = run(`${GIT} status --porcelain`, { cwd: gitRoot });
   if (status === null) return unmeasured("git status failed");
   const contributors = run(`${GIT} shortlog -sn --no-merges HEAD | head -5`, { cwd: gitRoot });
 
@@ -707,12 +707,15 @@ function npmAudit(appRoot) {
       return { raw: null, reason: "the project's .npmrc names its own registry; run npm audit yourself if you trust it" };
     }
     dir = mkdtempSync(join(tmpdir(), "forge-audit-"));
-    writeFileSync(join(dir, "package-lock.json"), readFileSync(join(appRoot, "package-lock.json")));
+    for (const lock of ["package-lock.json", "npm-shrinkwrap.json"]) { // npm prefers the second when both are there
+      if (existsSync(join(appRoot, lock))) writeFileSync(join(dir, lock), readFileSync(join(appRoot, lock)));
+    }
     const pkg = readJson(join(appRoot, "package.json")) || {};
     const kept = ["name", "version", "dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "overrides", "workspaces"];
     writeFileSync(join(dir, "package.json"), JSON.stringify(Object.fromEntries(kept.filter((k) => k in pkg).map((k) => [k, pkg[k]]))));
-    // npm audit exits non-zero when vulns exist — || true prevents run() from dropping output
-    return { raw: run("npm audit --json --package-lock-only --ignore-scripts 2>/dev/null || true", { cwd: dir, env: npmEnv(), timeout: 30000 }), reason: null };
+    // npm audit exits non-zero when vulns exist — || true prevents run() from dropping output.
+    // --prefix: npm does not look for a project or a workspace in the folders above (TMPDIR can be inside one).
+    return { raw: run("npm audit --json --prefix=. --package-lock-only --ignore-scripts 2>/dev/null || true", { cwd: dir, env: npmEnv(), timeout: 30000 }), reason: null };
   } catch (err) {
     return { raw: null, reason: `could not prepare the audit (${err.code || err.message})` };
   } finally {

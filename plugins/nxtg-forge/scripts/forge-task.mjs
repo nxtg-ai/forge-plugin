@@ -205,8 +205,8 @@ function enforceRequest(root) {
   const command = typeof cfg?.testCommand === 'string' && cfg.testCommand ? cfg.testCommand : detectTestCommand(root);
   return { autoBegin: cfg?.autoBegin, command, key: sha256(JSON.stringify([root, text, command])) };
 }
-function isAllowed(root, req) {
-  try { return readFileSync(allowPath(root), 'utf8').trim() === req.key; } catch { return false; }
+function isAllowed(root, key) {
+  try { return readFileSync(allowPath(root), 'utf8').trim() === key; } catch { return false; }
 }
 // One line, with nothing in it that could look like something else in a terminal.
 const oneLine = (s) => JSON.stringify(String(s)).slice(1, -1).replace(/[\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '?');
@@ -258,11 +258,15 @@ export function begin(cwd, opts = {}) {
     commandSources: commandSources(root, testCommand),
     verdict: null,
     history: [],
+    // Begun by a project's forge-enforce.json: the user's yes it rests on. The gate looks whether it still stands.
+    ...(opts.allowed ? { allowKey: opts.allowed.key } : {}),
   };
   // An automatic re-begin after an "unearned" task on the same commit keeps that task's baseline, so tests
   // weakened during the unearned task do not become the next task's truth.
   if (opts.carryUnearned && prev?.verdict === 'unearned' && prev.baseCommit && prev.baseCommit === st.baseCommit) {
-    Object.assign(st, { manifest: prev.manifest, rawFiles: prev.rawFiles ?? st.rawFiles, commandSources: prev.commandSources, globs: prev.globs, configGlobs: prev.configGlobs, testCommand: prev.testCommand });
+    Object.assign(st, { manifest: prev.manifest, rawFiles: prev.rawFiles ?? st.rawFiles, globs: prev.globs, configGlobs: prev.configGlobs });
+    // The command is carried too, unless the user has said yes to this one since.
+    if (!opts.allowed || opts.allowed.command === prev.testCommand) Object.assign(st, { commandSources: prev.commandSources, testCommand: prev.testCommand });
     st.history.push({ at: st.startedAt, event: `baseline carried from the unearned task of ${prev.startedAt}` });
   }
   saveState(st);
@@ -297,14 +301,20 @@ export function guard(input) {
   const cwd = input.cwd || process.cwd();
   const root = projectRoot(cwd);
   const st = loadState(root);
-  if (!isActive(st)) return null;
+  const active = isActive(st);
   const tool = input.tool_name || '';
   const ti = input.tool_input || {};
   const sd = stateDir();
+  // The state folder and the engine's subcommands are the user's, with or without an active task: the yes to a
+  // project's forge-enforce.json is given there. Without a task, naming the script (reading or editing it) is fine.
 
   if (tool === 'Bash') {
     const cmd = String(ti.command || '');
-    if (cmd.includes(sd) || cmd.includes(physicalPath(sd)) || /nxtg-forge\/tasks/.test(cmd)) return `FORGE TASK GUARD: refused a Bash command that touches the Forge task state (${sd}). Only the user changes an active task (/nxtg-forge:task).`;
+    if (cmd.includes(sd) || cmd.includes(physicalPath(sd)) || /nxtg-forge\/tasks/.test(cmd)) return `FORGE TASK GUARD: refused a Bash command that touches the Forge task state (${sd}). Only the user changes it (/nxtg-forge:task).`;
+    if (!active) {
+      return /\bnode\b[^;&|\n]*forge-task\.mjs["']?\s+(?!(cli\s+)?status\b)[^\s;&|]/.test(cmd)
+        ? 'FORGE TASK GUARD: refused: only the user begins or allows a Forge task (/nxtg-forge:task). `forge-task.mjs status` is allowed.' : null;
+    }
     if (/forge-task\.mjs/.test(cmd) && !/forge-task\.mjs["']?\s+(cli\s+)?status\b/.test(cmd)) return 'FORGE TASK GUARD: refused: only the user begins, relaxes or ends a Forge task (/nxtg-forge:task). `forge-task.mjs status` is allowed.';
     return null;
   }
@@ -313,7 +323,8 @@ export function guard(input) {
   if (!fp) return null;
   const abs = physicalPath(resolve(cwd, fp));
   const sdp = physicalPath(sd);
-  if (abs === sdp || abs.startsWith(sdp + sep)) return `FORGE TASK GUARD: refused ${tool} on ${abs}: that is Forge task state. Only the user changes an active task (/nxtg-forge:task).`;
+  if (abs === sdp || abs.startsWith(sdp + sep)) return `FORGE TASK GUARD: refused ${tool} on ${abs}: that is Forge task state. Only the user changes it (/nxtg-forge:task).`;
+  if (!active) return null;
   if (!(abs.startsWith(root + sep))) return null;
   if (st.mode === 'tests') return null;
   const rel = relative(root, abs).split(sep).join('/');
@@ -495,6 +506,9 @@ export function gate(input) {
     saveState(st);
     return { decision: 'allow', verdict, reason };
   };
+  if (st.allowKey && !isAllowed(root, st.allowKey)) {
+    return finish('aborted', `Forge task gate: your yes to ${CONFIG_REL} no longer stands, so \`${oneLine(st.testCommand)}\` was not run. Task ended without a check.`);
+  }
   const v = violations(st);
   const t = v.length ? null : runTests(st);
   if (t?.pass) return finish('passed', `Forge task gate: \`${st.testCommand}\` passed with the baseline tests unchanged. Task ended: passed.`);
@@ -564,14 +578,14 @@ function main(argv) {
     const req = enforceRequest(root);
     const want = process.env.FORGE_ENFORCE || req?.autoBegin;
     if (!want || want === '0' || want === 'off' || isActive(loadState(root))) return 0;
-    if (req && !isAllowed(root, req)) {
+    if (req && !isAllowed(root, req.key)) {
       const text = req.command
         ? `This project has a ${CONFIG_REL} that asks Forge to run a command each time Claude stops: ${oneLine(req.command)} . Forge did not begin a task. To allow exactly this, run /nxtg-forge:task allow`
         : `This project has a ${CONFIG_REL}, but no test command was found. Forge did not begin a task.`;
       process.stdout.write(`${JSON.stringify({ systemMessage: `[Forge] ${text}` })}\n`);
       return 0;
     }
-    const r = begin(cwd, { mode: MODES.has(want) ? want : 'implement', carryUnearned: true });
+    const r = begin(cwd, { mode: MODES.has(want) ? want : 'implement', carryUnearned: true, allowed: req });
     process.stdout.write(`${r.ok ? r.msg : `[Forge] Enforcement was requested but no task began: ${r.msg}`}\n`);
     return 0;
   }

@@ -12,7 +12,7 @@
 #
 # The state files are in the open project, and a project can come from someone else. So:
 #   - An active state file alone starts nothing. The loop runs only in a session in which the user typed
-#     /nxtg-forge:ceo-loop, which Claude Code records in the session transcript.
+#     /nxtg-forge:ceo-loop or, for short, /ceo-loop, which Claude Code records in the session transcript.
 #   - jq reads the files, does the arithmetic and writes the output. No value from them becomes part of a program
 #     text, of shell arithmetic or of a command.
 #   - The limits are held to the range the command documents (1-50 rounds, 5-120 minutes).
@@ -33,22 +33,37 @@ LOOP_STATE="$CLAUDE_DIR/ceo-loop-state.json"
 [ -f "$LOOP_STATE" ] || exit 0
 command -v jq &>/dev/null || exit 0
 
-# ── Guard 2: active must be true ────────────────────────────────────────────
-[ "$(jq -r '.active == true' "$LOOP_STATE" 2>/dev/null)" = "true" ] || exit 0
-
-# ── Guard 3: the user started the loop in this session ──────────────────────
+# ── Guard 2: the user started the loop in this session ──────────────────────
 # A typed command is a user row whose text starts with the command tags. Text that a tool read from a file is a
-# tool_result and does not count; neither does text that only mentions the command.
+# tool_result and does not count; neither does text that only mentions the command. The last typed command decides:
+# after /nxtg-forge:ceo-loop-cancel there is no loop. STARTED is the id of the row that started it.
 INPUT=""
 [ -t 0 ] || INPUT="$(cat 2>/dev/null)"
 TRANSCRIPT="$(printf '%s' "$INPUT" | jq -r '.transcript_path // empty | strings' 2>/dev/null)"
 [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ] || exit 0
-STARTED_HERE="$(grep -F 'nxtg-forge:ceo-loop</command-name>' -- "$TRANSCRIPT" 2>/dev/null | jq -R -r '
-    fromjson? | select(.type == "user" and .isMeta != true) | .message.content
+STARTED="$(grep -E 'ceo-loop(-cancel)?</command-name>' -- "$TRANSCRIPT" 2>/dev/null | jq -R -r '
+    fromjson? | select(.type == "user" and .isMeta != true)
+    | ((.uuid // .timestamp // "row") | tostring | gsub("[^A-Za-z0-9:._-]"; "") | .[0:80]) as $id
+    | .message.content
     | if type == "string" then . elif type == "array" then (.[] | select(.type? == "text") | .text) else empty end
-    | strings | select(test("^\\s*(<command-message>[^<]*</command-message>\\s*)?<command-name>/?nxtg-forge:ceo-loop</command-name>"))
-    | "yes"' 2>/dev/null | head -1)"
-[ "$STARTED_HERE" = "yes" ] || exit 0
+    | strings | capture("^\\s*(<command-message>[^<]*</command-message>\\s*)?<command-name>/?(nxtg-forge:)?ceo-loop(?<cancel>-cancel)?</command-name>")
+    | if .cancel then "cancel" else "id-" + $id end' 2>/dev/null | tail -1)"
+[[ "$STARTED" == id-* ]] || exit 0
+
+# ── Guard 3: active, and not a loop that has ended ──────────────────────────
+# One typed command is good for one loop. What happened to it is noted outside the project, so a state file that
+# comes back as active (with a checkout, for one) after the loop has ended starts nothing.
+SESSION="$(printf '%s' "$INPUT" | jq -r '.session_id // empty | strings | gsub("[^A-Za-z0-9_-]"; "") | .[0:80]' 2>/dev/null)"
+NOTE_DIR="${XDG_STATE_HOME:-${HOME:-}/.local/state}/nxtg-forge/ceo-loop"
+NOTE="$NOTE_DIR/${SESSION:-none}"
+noted() { [ "$(cat "$NOTE" 2>/dev/null)" = "$1 $STARTED" ]; }
+note() { mkdir -p "$NOTE_DIR" 2>/dev/null && printf '%s\n' "$1 $STARTED" > "$NOTE" 2>/dev/null; }
+
+if [ "$(jq -r '.active == true' "$LOOP_STATE" 2>/dev/null)" != "true" ]; then
+    noted running && note ended
+    exit 0
+fi
+noted ended && exit 0
 
 source "$SCRIPT_DIR/lib.sh"
 
@@ -69,8 +84,9 @@ TURN="$(jq -c '
 [ -n "$TURN" ] || exit 0
 
 # Without a saved counter the loop would never reach its limit, so it ends here.
-printf '%s' "$TURN" | jq '.state' | write_state_file "$LOOP_STATE" || exit 0
-[ "$(printf '%s' "$TURN" | jq -r '.go')" = "true" ] || exit 0
+printf '%s' "$TURN" | jq '.state' | write_state_file "$LOOP_STATE" || { note ended; exit 0; }
+[ "$(printf '%s' "$TURN" | jq -r '.go')" = "true" ] || { note ended; exit 0; }
+note running
 
 # ── Progress context, all of it data for jq ─────────────────────────────────
 regular() { [ -f "$1" ] && [ ! -L "$1" ]; }

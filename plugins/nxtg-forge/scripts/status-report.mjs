@@ -308,7 +308,7 @@ const git = (root, args) => {
 export function gitData(root) {
   if (git(root, ['rev-parse', '--is-inside-work-tree']) !== 'true') return { isRepo: false };
   const notMeasured = statusBlocked(root);
-  const porcelain = notMeasured ? [] : (git(root, ['status', '--porcelain', '--ignore-submodules=dirty']) ?? '').split('\n').filter(Boolean);
+  const porcelain = notMeasured ? [] : (git(root, ['status', '--porcelain']) ?? '').split('\n').filter(Boolean);
   const log = git(root, ['log', '-5', '--format=%h%x09%s']);
   return {
     isRepo: true,

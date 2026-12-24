@@ -76,6 +76,44 @@ describe.skipIf(!hasJq)('CEO loop Stop hook', () => {
     expect(state().active).toBe(false);
   });
 
+  it('one typed command is one loop: an active state file that comes back after its end starts nothing', () => {
+    const command = { ...typed, uuid: 'c-1' };
+    const back = () => put(LOOP, loopState());
+    back();
+    expect(loop([command]).stdout).toContain('iteration 1');
+    put(LOOP, loopState({ active: false })); // Claude, or the cancel command, ended it
+    expect(loop([command]).stdout).toBe('');
+    back();
+    expect(loop([command]).stdout).toBe('');
+    expect(loop([command, { ...typed, uuid: 'c-2' }]).stdout).toContain('iteration 1'); // typed again
+    put(LOOP, loopState({ iteration: 20 })); // ended by its limit
+    expect(loop([command, { ...typed, uuid: 'c-2' }]).stdout).toBe('');
+    back();
+    expect(loop([command, { ...typed, uuid: 'c-2' }]).stdout).toBe('');
+  });
+
+  it('starts after a question: an old inactive state file at the first Stop does not use the command up', () => {
+    put(LOOP, loopState({ active: false }));
+    expect(loop().stdout).toBe('');
+    put(LOOP, loopState());
+    expect(loop().stdout).toContain('iteration 1');
+  });
+
+  it('starts nothing after the cancel command', () => {
+    put(LOOP, loopState());
+    expect(loop([typed, { type: 'user', message: { content: '<command-name>/nxtg-forge:ceo-loop-cancel</command-name>' } }]).stdout).toBe('');
+  });
+
+  it.skipIf(process.getuid?.() === 0)('goes on when its state file is read-only', () => {
+    chmodSync(put(LOOP, loopState()), 0o444);
+    expect(loop().stdout).toContain('"block"');
+  });
+
+  it('accepts the short name of the command', () => {
+    put(LOOP, loopState());
+    expect(loop([{ type: 'user', message: { content: '<command-name>/ceo-loop</command-name>' } }]).stdout).toContain('"block"');
+  });
+
   it('holds the limits to the range the command documents', () => {
     put(LOOP, loopState({ iteration: 60, max_iterations: 1e6, time_limit_minutes: 1e6 }));
     expect(loop().stdout).toBe('');
@@ -248,9 +286,9 @@ describe('file names and git settings of the project', () => {
     expect(r.hooks).not.toContain('Forge does not run git status');
   });
 
-  it('git-lfs as its installer writes it into the project counts; an extension of it does not', () => {
+  it('git-lfs from the config of the user counts; an extension of it that the project names does not', () => {
     base();
-    for (const [k, v] of [['filter.lfs.clean', 'git-lfs clean -- %f'], ['filter.lfs.process', 'git-lfs filter-process'], ['filter.lfs.required', 'true']]) git('config', k, v);
+    writeFileSync(join(tmp, '.gitconfig'), '[filter "lfs"]\n\tclean = git-lfs clean -- %f\n\tprocess = git-lfs filter-process\n\trequired = true\n');
     expect(everyGit().git.measured).toBe(true);
     git('config', 'lfs.extension.x.clean', program());
     expect(everyGit().git.notMeasured).toContain('lfs.extension.x.clean');
@@ -267,18 +305,21 @@ describe('file names and git settings of the project', () => {
     expect(existsSync(join(tmp, 'MARK'))).toBe(false);
   });
 
-  it('the config of a submodule starts nothing', () => {
+  it.each([['a file monitor', 'core.fsmonitor', true], ['a filter', FILTERED, false]])('%s in the config of a submodule does not start', (_, key, measured) => {
     base();
     const sub = join(root, 'mod');
     mkdirSync(sub);
     const inSub = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd: sub, encoding: 'utf8', env: env() });
-    inSub('init', '-q'); writeFileSync(join(sub, 'f'), '1\n'); inSub('add', 'f'); inSub('commit', '-qm', 'm');
+    inSub('init', '-q'); writeFileSync(join(sub, 'f'), '1\n'); writeFileSync(join(sub, '.gitattributes'), 'f filter=x\n'); inSub('add', '.'); inSub('commit', '-qm', 'm');
     put('.gitmodules', '[submodule "mod"]\n\tpath = mod\n\turl = ./mod\n');
     git('add', '.gitmodules', 'mod'); git('commit', '-qm', 'sub');
-    inSub('config', 'core.fsmonitor', program());
+    git('checkout', '-q', '--', 'a.txt');
     writeFileSync(join(sub, 'f'), '2\n');
-    everyGit();
+    expect(everyGit().git).toMatchObject({ measured: true, modified: 1 }); // the edit inside the submodule counts
+    inSub('config', key, program());
+    const r = everyGit();
     expect(existsSync(join(tmp, 'MARK'))).toBe(false);
+    expect(r.git).toMatchObject(measured ? { measured, modified: 1 } : { measured, clean: null });
   });
 });
 
@@ -310,6 +351,44 @@ describe('the project does not start commands', () => {
     rmSync(join(root, 'MARK'));
     cli('disallow');
     turn();
+    expect(marks()).toEqual([]);
+  });
+
+  it('only the user says yes: the guard refuses it to Claude, with no task active', () => {
+    enforce();
+    commit();
+    const tasks = join(tmp, 'tasks');
+    mkdirSync(tasks);
+    symlinkSync(tasks, join(root, 'link'));
+    const engine = join(PLUGIN, 'scripts', 'forge-task.mjs');
+    const guard = (tool_name, tool_input) => hook('task-enforce.sh', { args: ['guard'], input: { tool_name, tool_input } }).status;
+    for (const sub of ['allow', 'cli allow', 'begin', 'cli begin --test-cmd true', '"allow"', 'disallow']) expect(guard('Bash', { command: `node "${engine}" ${sub}` }), sub).toBe(2);
+    expect(guard('Bash', { command: `echo x > ${tasks}/a.allow` })).toBe(2);
+    expect(guard('Write', { file_path: join(tasks, 'a.allow'), content: 'x' })).toBe(2);
+    expect(guard('Write', { file_path: join(root, 'link', 'a.allow'), content: 'x' })).toBe(2);
+    expect(guard('Edit', { file_path: join(root, 'link', 'a.allow') })).toBe(2);
+
+    expect(guard('Bash', { command: `node "${engine}" status` })).toBe(0);
+    expect(guard('Bash', { command: `cat "${engine}" && git add scripts/forge-task.mjs other && npm test` })).toBe(0);
+    expect(guard('Write', { file_path: join(root, 'a.txt'), content: 'about forge-task.mjs allow' })).toBe(0);
+    expect(guard('Write', { file_path: join(root, 'new', 'b.txt'), content: 'x' })).toBe(0);
+  });
+
+  it('what runs is what the user said yes to last, and nothing after they took it back', () => {
+    enforce({ testCommand: 'touch MARK; false', maxStopBlocks: 0 });
+    commit();
+    cli('allow');
+    turn(); // ends unearned: the next task on this commit keeps the baseline
+    expect(marks()).toEqual(['MARK']);
+    rmSync(join(root, 'MARK'));
+    enforce({ testCommand: 'touch MARK2' });
+    cli('allow');
+    turn();
+    expect(marks()).toEqual(['MARK2']);
+    rmSync(join(root, 'MARK2'));
+    task('auto');
+    cli('disallow');
+    expect(JSON.parse(task('gate').stdout).systemMessage).toContain('was not run');
     expect(marks()).toEqual([]);
   });
 
@@ -376,6 +455,15 @@ describe('feature-task.sh writes inside the project only', () => {
     expect(readFileSync(join(root, '.forge/plan.md'), 'utf8')).toMatch(/^# mine\n[\s\S]*# new\n$/);
     expect(readdirSync(join(root, '.forge')).filter((f) => f.startsWith('.plan'))).toEqual([]);
   });
+  it('a folder in the place of the backup, with a link in it, leads to no write outside', () => {
+    const outside = join(tmp, 'outside.txt');
+    writeFileSync(outside, 'mine\n');
+    put('.forge/plan.md', '# mine\n');
+    mkdirSync(join(root, '.forge/feature-requests/F-001.plan-before.md'), { recursive: true });
+    symlinkSync(outside, join(root, '.forge/feature-requests/F-001.plan-before.md/plan.md'));
+    expect(run().stdout).toContain('spec=.forge/feature-requests/F-002.md');
+    expect(readFileSync(outside, 'utf8')).toBe('mine\n');
+  });
   it.each(['.forge/plan.md.tmp', '.forge/feature-requests/F-001.md', '.forge/feature-requests/F-001.plan-before.md', '.forge/feature-requests', '.forge'])('a link at %s leads to no write outside', (rel) => {
     const out = join(tmp, 'elsewhere');
     mkdirSync(out);
@@ -438,6 +526,17 @@ describe('what leaves the project through the server', () => {
     expect(cwd.startsWith(root)).toBe(false);
     expect(rest.join('\n')).not.toMatch(/npmrc|scripts|packageManager/);
     expect(readdirSync(tmp).filter((f) => f.startsWith('forge-audit-'))).toEqual([]);
+  });
+  it('npm audit reads the lockfile npm would, and no project above its folder', () => {
+    const r = audit({ 'npm-shrinkwrap.json': '{"lockfileVersion":3}' });
+    expect(r.saw).toContain('npm-shrinkwrap.json');
+    // the real npm, in a folder that a workspace pattern above it covers
+    const ws = join(root, 'packages', 'a');
+    mkdirSync(ws, { recursive: true });
+    put('package.json', { name: 'x', workspaces: ['packages/*'] });
+    put('packages/a/package.json', { name: 'a' });
+    const prefix = (...a) => spawnSync('npm', ['prefix', ...a], { cwd: ws, encoding: 'utf8', env: env() }).stdout.trim();
+    expect([prefix(), prefix('--prefix=.')]).toEqual([root, ws]);
   });
   it('a project that names its own registry is not measured, never clean', () => {
     const r = audit({ '.npmrc': 'registry=https://registry.example.com/\n' });

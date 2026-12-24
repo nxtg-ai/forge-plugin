@@ -4,15 +4,17 @@
 // only the project's config names. What the user's own global config says still counts.
 // The bash twin is git() and git_status_program() in hooks/scripts/lib.sh.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 /**
  * Options in front of every git command: no file monitor, no hooks, no signature check, no bare repository that git
  * found by itself, and no write to the index (which would fire a hook). Given with -c, which every git version reads.
+ * The empty core.fsmonitor is off in every version ("false" was a program name before git 2.36). A monitor that the
+ * user set up is off here as well: it only makes git faster.
  */
-export const GIT_ARGS = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false", "-c", "safe.bareRepository=explicit"];
+export const GIT_ARGS = ["--no-optional-locks", "-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false", "-c", "safe.bareRepository=explicit"];
 /** The same, as the start of a shell command. */
 export const GIT = `git ${GIT_ARGS.join(" ")}`;
 
@@ -37,14 +39,15 @@ export function npmEnv(env = process.env) {
 /**
  * The setting of the project's own git config that would make `git status` or `git diff` start a program, or null.
  * Those are the filters, which git runs on changed files; they cannot be switched off without naming each one.
- * A filter that the user's global or system config names the same way is the user's, and so is git-lfs as its own
- * installer writes it. Reading the config starts nothing.
+ * A filter that the user's global or system config names the same way is the user's. Reading the config starts nothing.
+ * git status also looks into submodules, so their configs are read too.
  */
-export function statusProgram(dir) {
-  const git = (...args) => {
-    const r = spawnSync("git", [...GIT_ARGS, "-C", dir, "config", ...args], { encoding: "utf8", env: toolEnv(), timeout: 10000 });
+export function statusProgram(dir, depth = 0) {
+  const run = (...args) => {
+    const r = spawnSync("git", [...GIT_ARGS, "-C", dir, ...args], { encoding: "utf8", env: toolEnv(), timeout: 10000, maxBuffer: 256 * 1024 * 1024 });
     return r.status === 0 ? r.stdout : "";
   };
+  const git = (...args) => run("config", ...args);
   for (const scope of ["--local", "--worktree"]) {
     const found = git(scope, "--includes", "-z", "--get-regexp", "^(filter\\..*\\.(clean|process)|lfs\\.extension\\..*\\.(clean|smudge))$");
     for (const entry of found.split("\0").filter(Boolean)) {
@@ -52,10 +55,19 @@ export function statusProgram(dir) {
       const key = at < 0 ? entry : entry.slice(0, at);
       const value = at < 0 ? null : entry.slice(at + 1);
       if (value === "") continue; // an empty value switches the filter off
-      if (/^filter\.lfs\.(clean|process)$/.test(key) && /^git-lfs (clean -- %f|filter-process)$/.test(value ?? "")) continue;
       if (value !== null && ["--global", "--system"].some((s) => git(s, "--includes", "-z", "--get-all", key).split("\0").slice(0, -1).includes(value))) continue;
       return key;
     }
+  }
+  const top = run("rev-parse", "--show-toplevel").replace(/\n$/, "");
+  if (!top) return null;
+  for (const entry of run("ls-files", "-s", "-z", "--full-name", "--", ":/").split("\0")) {
+    if (!entry.startsWith("160000 ")) continue;
+    const sub = join(top, entry.slice(entry.indexOf("\t") + 1));
+    if (!existsSync(join(sub, ".git"))) continue;
+    if (depth >= 5) return "submodules more than 5 deep";
+    const key = statusProgram(sub, depth + 1);
+    if (key) return key;
   }
   return null;
 }

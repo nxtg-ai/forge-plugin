@@ -19,23 +19,20 @@ fi
 # The Node twin is servers/governance-mcp/project-git.mjs.
 git() {
     GIT_ALLOW_PROTOCOL=none GIT_NO_LAZY_FETCH=1 GIT_TERMINAL_PROMPT=0 command git --no-optional-locks \
-        -c core.fsmonitor=false -c core.hooksPath=/dev/null -c log.showSignature=false -c safe.bareRepository=explicit "$@"
+        -c core.fsmonitor= -c core.hooksPath=/dev/null -c log.showSignature=false -c safe.bareRepository=explicit "$@"
 }
 
 # Prints the setting of the project's own git config that would make `git status` or `git diff` start a program, and
 # returns 0; returns 1 when there is none. A filter that the user's global or system config names the same way is the
-# user's, and so is git-lfs as its own installer writes it. Reading the config starts nothing.
+# user's. Reading the config starts nothing. git status also looks into submodules, so their configs are read too.
 git_status_program() {
-    local scope entry key value
+    local depth="${1:-0}" scope entry key value top
     for scope in --local --worktree; do
         while IFS= read -r -d '' entry; do
             key="${entry%%$'\n'*}"
             if [ "$key" != "$entry" ]; then
                 value="${entry#*$'\n'}"
                 [ -n "$value" ] || continue # an empty value switches the filter off
-                case "$key=$value" in
-                    "filter.lfs.clean=git-lfs clean -- %f"|"filter.lfs.process=git-lfs filter-process") continue ;;
-                esac
                 if { git config --global --includes --get-all "$key"; git config --system --includes --get-all "$key"; } 2>/dev/null \
                     | grep -Fxq -- "$value"; then continue; fi
             fi
@@ -43,6 +40,14 @@ git_status_program() {
             return 0
         done < <(git config "$scope" --includes -z --get-regexp '^(filter\..*\.(clean|process)|lfs\.extension\..*\.(clean|smudge))$' 2>/dev/null)
     done
+    top="$(git rev-parse --show-toplevel 2>/dev/null)" && [ -n "$top" ] || return 1
+    while IFS= read -r -d '' entry; do
+        [[ "$entry" == 160000\ * ]] || continue
+        entry="$top/${entry#*$'\t'}"
+        [ -e "$entry/.git" ] || continue
+        if [ "$depth" -ge 5 ]; then echo "submodules more than 5 deep"; return 0; fi
+        if (cd "$entry" 2>/dev/null && git_status_program $((depth + 1))); then return 0; fi
+    done < <(git ls-files -s -z --full-name -- :/ 2>/dev/null)
     return 1
 }
 
@@ -213,13 +218,14 @@ log_debug() {
 # Replace an existing file directly in $CLAUDE_DIR with stdin. The project may come from someone else, so a
 # link in it can lead out of the project: nothing is written when the folder or the file is a link, and the
 # temporary file gets a new random name (mktemp refuses an existing path), never a fixed one that a project could
-# bring as a link. The file keeps its mode. Returns 1 and leaves the file alone when anything fails.
+# bring as a link. The file keeps its mode, and its
+# owner can write it. Returns 1 and leaves the file alone when anything fails.
 write_state_file() {
     local file="$1" dir tmp
     dir="$(dirname "$file")"
     if [ -L "$dir" ] || [ -L "$file" ] || [ ! -f "$file" ]; then return 1; fi
     tmp="$(mktemp "$dir/.forge-write.XXXXXX" 2>/dev/null)" || return 1
-    if cp -p "$file" "$tmp" 2>/dev/null && cat > "$tmp" && [ -s "$tmp" ] && mv -f "$tmp" "$file"; then
+    if cp -p "$file" "$tmp" 2>/dev/null && chmod u+w "$tmp" && cat > "$tmp" && [ -s "$tmp" ] && mv -f "$tmp" "$file"; then
         return 0
     fi
     rm -f "$tmp"
@@ -475,7 +481,7 @@ get_file_extension() {
 
 # Check if a command is available
 has_command() {
-    command -v "$1" &> /dev/null
+    command -v -- "$1" &> /dev/null
 }
 
 # Check for required Python tools
@@ -517,7 +523,7 @@ require_git() {
 # Names of the changed files, or nothing when git diff may not run here
 changed_files() {
     project_git_ok || return 0
-    git diff --name-only --no-ext-diff --no-textconv --ignore-submodules=dirty "$@" 2>/dev/null
+    git diff --name-only --no-ext-diff --no-textconv "$@" 2>/dev/null
 }
 
 # Get current branch
@@ -532,7 +538,7 @@ get_current_branch() {
 # Check for uncommitted changes
 has_uncommitted_changes() {
     if is_git_repo && project_git_ok; then
-        ! git diff-index --quiet --no-ext-diff --no-textconv --ignore-submodules=dirty HEAD -- 2>/dev/null
+        ! git diff-index --quiet --no-ext-diff --no-textconv HEAD -- 2>/dev/null
     else
         return 1
     fi
@@ -543,7 +549,7 @@ count_uncommitted_files() {
     if is_git_repo && ! project_git_ok; then
         echo "not measured:"
     elif is_git_repo; then
-        git status --porcelain --ignore-submodules=dirty 2>/dev/null | wc -l
+        git status --porcelain 2>/dev/null | wc -l
     else
         echo "0"
     fi
@@ -558,7 +564,7 @@ has_meaningful_uncommitted_changes() {
     fi
 
     local dirty_files
-    dirty_files=$(git status --porcelain --ignore-submodules=dirty 2>/dev/null)
+    dirty_files=$(git status --porcelain 2>/dev/null)
     [ -z "$dirty_files" ] && return 1
 
     # Threshold 1: more than 10 dirty entries
