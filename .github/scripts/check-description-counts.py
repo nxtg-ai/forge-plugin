@@ -10,14 +10,14 @@ A number a file states is checked; a file does not have to state one. Each red l
 import json, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-DOCS = ["README.md", "CLAUDE.md", "FORGE-DIFFERENTIATORS.md", "docs/README.md", "docs/LEVELS.md", "docs/GLOSSARY.md",
+DOCS = ["README.md", "CLAUDE.md", "FORGE-DIFFERENTIATORS.md", "UAT-GUIDE.md", "docs/README.md", "docs/LEVELS.md", "docs/GLOSSARY.md",
         "docs/C-02-quick-start-l1.md", "docs/C-12-three-levels.md", "docs/C-12-mcp-tools.md",
         "docs/agents/README.md", "docs/commands/README.md"]
 # How each count is worded. "12 MCP tools" alone is not here: it can mean the orchestrator's.
 PHRASES = {
-    "agents": r"(\d+) (?:specialized |AI )?agents\b|^### (\d+) Agents$|(\d+) agent definitions\b",
+    "agents": r"(\d+) (?:specialized |AI )?agents\b|^### (\d+) Agents$|(\d+) agent (?:definitions|specs|\.md files)\b",
     "commands": r"(\d+) (?:slash )?commands\b|^### (\d+) Slash Commands$",
-    "skills": r"(\d+) (?:knowledge )?skills\b|^### (\d+) Skills$|(\d+) skill directories\b",
+    "skills": r"(\d+) (?:knowledge )?skills\b|^### (\d+) Skills$|(\d+) skill directories\b|(\d+) (?:skill|knowledge) modules\b",
     "hook_registrations": r"(\d+) hook registrations\b",
     "hook_scripts": r"(\d+) hook scripts\b|^### (\d+) Hook Scripts$",
     "blocking_guards": r"(\d+) blocking security guards\b",

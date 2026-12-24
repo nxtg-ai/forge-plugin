@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { NODE_TOOLS } from './lib/checks.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
-const PARTS = ['.github/scripts', 'README.md', 'CLAUDE.md', 'FORGE-DIFFERENTIATORS.md', 'docs', 'plugins/nxtg-forge'];
+const PARTS = ['.github/scripts', 'README.md', 'CLAUDE.md', 'FORGE-DIFFERENTIATORS.md', 'UAT-GUIDE.md', 'docs', 'plugins/nxtg-forge'];
 const PLUGIN_JSON = 'plugins/nxtg-forge/.claude-plugin/plugin.json';
 const SERVER = 'plugins/nxtg-forge/servers/governance-mcp/index.mjs';
 
