@@ -232,8 +232,10 @@ const TEST_FILE_EXPR = `\\( -name "*.test.*" -o -name "*.spec.*" -o -name "*.cy.
 const TEST_FILE_NAME = /(\.(test|spec|cy)\.[^/]*$|_test\.(go|py)$|(^|\/)test_[^/]*$|(^|\/)tests\.py$|(^|\/)tests\/(.*\/)?[^/]*\.rs$|(^|\/)__tests__\/)/;
 // One test case, for grep -E. [[:space:]], not \s: git grep uses the regex library of the system.
 const TEST_CASE = {
-  // #[test], #[tokio::test], #[actix_web::test], #[rstest], #[test_case], each with or without (arguments)
-  rust: "#\\[((tokio::|actix_web::)?test|rstest|test_case)[](]",
+  // #[test], any path in front of ::test (#[tokio::test], #[sqlx::test(migrations = "db")], ...), *_test attributes
+  // (#[wasm_bindgen_test]), #[rstest], #[test_case], each with or without (arguments); #[cfg(test)] and names that
+  // only start with "test" (#[my_crate::testing]) do not count
+  rust: "#\\[(([A-Za-z_][A-Za-z0-9_]*::)*test|[A-Za-z_][A-Za-z0-9_]*_test|rstest|test_case)[](]",
   python: "^[[:space:]]*(async[[:space:]]+)?def[[:space:]]+test_",
 };
 
