@@ -445,8 +445,8 @@ For each detected technology, report:
 ## Parallel Analysis Execution
 
 For comprehensive health checks, spawn 4 Task agents simultaneously and run
-architecture analysis inline. This reduces total analysis time ~4x vs sequential
-execution while keeping architecture checks (grep/glob — seconds) in-process.
+architecture analysis inline. The architecture checks are plain grep and glob calls
+and need no agent of their own.
 
 ```
 # Spawn 4 slow Tasks simultaneously

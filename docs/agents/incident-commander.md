@@ -1,6 +1,6 @@
 # Incident Commander
 
-> The calm in the storm -- a crisis response specialist that brings Google SRE structure to chaos, classifies severity in seconds, and ensures every incident leaves the system stronger than before.
+> The calm in the storm -- a crisis response specialist that brings Google SRE structure to chaos, classifies severity first, and ensures every incident leaves the system stronger than before.
 
 | | |
 |---|---|

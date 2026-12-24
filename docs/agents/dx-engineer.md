@@ -72,8 +72,8 @@ DX Engineer:
     3. Error on first run due to missing dependency (4 min wasted)
   - Prescribes: sensible defaults (eliminate config), inline API
     key instructions in error, auto-install missing dependency
-  - Projected TTHW after fixes: ~4 minutes
-  - Result: Concrete fix list that cuts onboarding time by 72%.
+  - Result: Concrete fix list, and a second timed run after
+    the fixes to show what they changed.
 ```
 
 ### Example 3: SDK API Design Review

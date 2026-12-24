@@ -1,6 +1,6 @@
 # Governance Verifier
 
-> The rapid-response judge that settles governance disputes in under 10 seconds -- gathering evidence, analyzing code, and delivering verdicts when hooks flag concerns.
+> The judge that settles governance disputes -- gathering evidence, analyzing code, and delivering verdicts when hooks flag concerns.
 
 | | |
 |---|---|
@@ -16,7 +16,7 @@ The Governance Verifier is the automated judge in NXTG-Forge's governance system
 
 Without this agent, governance hooks would either block development with false positives (frustrating the developer) or be ignored entirely (defeating the purpose of governance). The Governance Verifier sits between the hook and the developer, providing evidence-based adjudication that keeps development flowing while maintaining guardrails.
 
-It is intentionally fast (target: under 10 seconds) and intentionally limited in scope. It does not make changes automatically, does not override user decisions, and does not block indefinitely. It provides evidence and a recommendation, then gets out of the way. The developer makes the final call.
+It is intentionally limited in scope. It does not make changes automatically, does not override user decisions, and does not block indefinitely. It provides evidence and a recommendation, then gets out of the way. The developer makes the final call.
 
 ## When to Use It
 
@@ -85,7 +85,7 @@ Governance Verifier:
 
 ## Power Use Cases
 
-**Continuous Governance in Autonomous Mode**: When running agents autonomously (YOLO mode), the Governance Verifier acts as the safety net. Hooks fire automatically, the verifier adjudicates instantly, and development proceeds without human intervention -- but with governance oversight that catches scope creep and unintended changes.
+**Continuous Governance in Autonomous Mode**: When running agents autonomously (YOLO mode), the Governance Verifier acts as the safety net. Hooks fire automatically, the verifier adjudicates, and development proceeds without human intervention -- but with governance oversight that catches scope creep and unintended changes.
 
 **Audit Trail for Compliance**: Every verdict is logged to the sentinel log with full evidence. This creates an immutable audit trail showing that governance concerns were evaluated with evidence, not rubber-stamped or ignored. Useful for teams that need to demonstrate process compliance.
 

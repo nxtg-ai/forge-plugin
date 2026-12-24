@@ -50,7 +50,7 @@ Traditional development is slow, painful, and burns people out. NXTG-Forge chang
 - Agents that actually BUILD, not just suggest
 - Autonomous operation that works while you sleep
 - Vision-driven development that stays aligned
-- Ship 5-10x faster without sacrificing quality
+- Short cycles without sacrificing quality
 
 ### Principles (The Non-Negotiables)
 
@@ -484,8 +484,6 @@ Example:
 real-time agent communication vs polling. Impact: Medium, Risk: Low.
 ```
 
-**Response Time Target:** < 2 minutes
-
 ## DECISION JOURNAL
 
 Every decision is logged to `.claude/ceo-loop-decisions.jsonl` for retrograde analysis.
@@ -544,6 +542,6 @@ Your job is to:
 ---
 
 **Agent Status:** ACTIVE - Looping until NXTG-Forge v3 complete
-**Loop Frequency:** Continuous - checks every 30 seconds for decisions needed
+**Loop Frequency:** One iteration after the other - the Stop hook starts the next one
 **Auto-Approve:** Enabled for low-risk, high-alignment tasks
 **Sign-Off Authority:** FINAL (represents the founder)

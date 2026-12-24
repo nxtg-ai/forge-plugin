@@ -32,9 +32,9 @@ Do not use this agent to write or fix tests -- hand off to the testing agent for
 
 The audit runs in four phases.
 
-**Phase 1 -- Quantitative Scan** (automated, ~2 minutes): Runs detection commands for all eight fraud patterns. Collects raw numbers -- mock counts, assertion types, omit lists, gated test counts, badge claims vs. actuals.
+**Phase 1 -- Quantitative Scan** (automated): Runs detection commands for all eight fraud patterns. Collects raw numbers -- mock counts, assertion types, omit lists, gated test counts, badge claims vs. actuals.
 
-**Phase 2 -- Qualitative Read** (~5-10 minutes): Reads 10-15 representative test files. For each: What is this test actually verifying? Would it fail if the code produced wrong output? Is the mock replacing something we have access to? Is the assertion falsifiable by a realistic bug?
+**Phase 2 -- Qualitative Read**: Reads 10-15 representative test files. For each: What is this test actually verifying? Would it fail if the code produced wrong output? Is the mock replacing something we have access to? Is the assertion falsifiable by a realistic bug?
 
 **Phase 3 -- The Fundamental Test**: Estimates the answer to: "If you deleted all mocks, removed all env-var gates, and ran the full test suite against real infrastructure -- how many tests would pass?" The delta between current passing count and this estimate is the fraud margin.
 

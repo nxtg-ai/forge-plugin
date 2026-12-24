@@ -33,7 +33,7 @@ graph LR
 ## Command Selection Guide
 
 **First time using Forge?**
-→ [/nxtg-forge:init](init.md) — 60-second setup, then [/nxtg-forge:status](status.md) to see your project
+→ [/nxtg-forge:init](init.md) — guided setup, then [/nxtg-forge:status](status.md) to see your project
 
 **Want to build something?**
 → [/nxtg-forge:feature](feature.md) orchestrates the full cycle, or [/nxtg-forge:spec](spec.md) for just the design
@@ -57,7 +57,7 @@ Project health, quality metrics, and compliance — the bird's-eye view.
 
 | Command | What It Does |
 |---------|-------------|
-| [/nxtg-forge:init](init.md) | 60-second setup wizard — detects your stack, captures your vision, creates governance config |
+| [/nxtg-forge:init](init.md) | Guided setup wizard — detects your stack, captures your vision, creates governance config |
 | [/nxtg-forge:status](status.md) | Project health at a glance — git, tests, security, governance, orchestrator state |
 | [/nxtg-forge:status-enhanced](status-enhanced.md) | Deep status with dependency analysis, code quality trends, workstream breakdown |
 | [/nxtg-forge:gap-analysis](gap-analysis.md) | Optional review prompt with no accuracy claim: fixed checks across 5 dimensions (testing, docs, security, architecture, performance), then a model review |

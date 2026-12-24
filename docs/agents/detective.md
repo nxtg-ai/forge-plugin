@@ -96,11 +96,11 @@ Detective:
 
 ## Power Use Cases
 
-**Parallel Multi-Agent Analysis**: The Detective spawns four specialist agents simultaneously, each analyzing one dimension. While they run, it performs architecture analysis inline. Five dimensions analyzed in the time of one.
+**Parallel Multi-Agent Analysis**: The Detective spawns four specialist agents simultaneously, each analyzing one dimension. While they run, it performs architecture analysis inline.
 
 **Trend Analysis Over Sessions**: Run the Detective at the start and end of each development session. Compare health scores to see whether your session improved or degraded the codebase. Combined with `forge_capture_knowledge`, findings persist across sessions so you can track trends over weeks.
 
-**Onboarding Accelerator**: Point the Detective at an unfamiliar codebase before reading any code yourself. Its technology detection and gap analysis gives you a mental model of the project in 30 seconds that would take an hour of manual exploration.
+**Onboarding Accelerator**: Point the Detective at an unfamiliar codebase before reading any code yourself. Its technology detection and gap analysis gives you a first mental model of the project.
 
 ## Combines With
 
@@ -120,7 +120,7 @@ Detective:
 
 ## Tips & Gotchas
 
-- **Do**: Run the Detective before starting work on an unfamiliar codebase. The technology detection and gap analysis save hours of exploration.
+- **Do**: Run the Detective before starting work on an unfamiliar codebase. The technology detection and gap analysis show you where to look first.
 - **Don't**: Expect the Detective to fix issues. It is an analyst, not a builder. Use its findings to inform Planner or Guardian actions.
 - **Do**: Use the Detective's prioritized recommendations to decide what to work on. Impact-ranked suggestions prevent you from optimizing the wrong thing.
 - **Don't**: Run the Detective on a single file. It is designed for project-level analysis. For file-level issues, use Refactor or the specific domain specialist.
