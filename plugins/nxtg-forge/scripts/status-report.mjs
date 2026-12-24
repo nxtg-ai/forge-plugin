@@ -231,6 +231,7 @@ export function render(d) {
     ['Runner', clip(cell(d.tests.runner || 'none detected'), 60)],
     ['Coverage', d.tests.coverage ? clip(cell(d.tests.coverage), 60) : 'not scored'],
   ]));
+  if (d.tests.notMeasured) out.push(`Not measured: ${d.tests.notMeasured}.`);
 
   out.push('## Governance');
   if (!d.governance?.initialized) out.push('Not initialized. Run `/nxtg-forge:init` (or `forge init`) to set up Forge here.');
@@ -431,6 +432,7 @@ export async function gather(root, { tools, orchestrator, now = () => new Date()
       // A count governance-mcp could not take is null, shown as "not measured", never as 0.
       testFiles: metrics ? metrics.testFiles : null,
       testCases: metrics ? metrics.testCaseCount : null,
+      notMeasured: metrics?.notMeasured?.testFiles ?? metrics?.notMeasured?.testCaseCount ?? null,
       runner: runner(root, metrics?.projectType),
       coverage: cov ? `${cov.points}/20${cov.note ? ` (${cov.note})` : ''}` : null,
     },
