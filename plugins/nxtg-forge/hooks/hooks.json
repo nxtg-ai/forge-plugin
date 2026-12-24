@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-command-guard.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-command-guard.sh\"",
             "timeout": 5
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-secret-shield.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-secret-shield.sh\"",
             "timeout": 5
           }
         ]
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-secret-shield.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-secret-shield.sh\"",
             "timeout": 5
           }
         ]
@@ -37,7 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-secret-shield.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-secret-shield.sh\"",
             "timeout": 5
           }
         ]
@@ -47,7 +47,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-secret-shield.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-secret-shield.sh\"",
             "timeout": 5
           }
         ]
@@ -57,7 +57,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-injection-guard.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-injection-guard.sh\"",
             "timeout": 5
           }
         ]
@@ -67,7 +67,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-injection-guard.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-injection-guard.sh\"",
             "timeout": 5
           }
         ]
@@ -77,7 +77,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-injection-guard.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-injection-guard.sh\"",
             "timeout": 5
           }
         ]
@@ -87,7 +87,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-sql-guard.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-sql-guard.sh\"",
             "timeout": 5
           }
         ]
@@ -97,7 +97,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-sql-guard.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-sql-guard.sh\"",
             "timeout": 5
           }
         ]
@@ -107,7 +107,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-sql-guard.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-sql-guard.sh\"",
             "timeout": 5
           }
         ]
@@ -117,7 +117,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/task-enforce.sh guard",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/task-enforce.sh\" guard",
             "timeout": 15
           }
         ]
@@ -128,7 +128,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/pre-task.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/pre-task.sh\"",
             "timeout": 10
           }
         ]
@@ -137,7 +137,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/task-enforce.sh auto",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/task-enforce.sh\" auto",
             "timeout": 60
           }
         ]
@@ -148,7 +148,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/ceo-loop-stop.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/ceo-loop-stop.sh\"",
             "timeout": 10
           }
         ]
@@ -157,7 +157,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/post-task.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/post-task.sh\"",
             "timeout": 15
           }
         ]
@@ -166,7 +166,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/audit-root-cleanliness.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/audit-root-cleanliness.sh\"",
             "timeout": 10
           }
         ]
@@ -175,7 +175,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/smoke-test-reminder.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/smoke-test-reminder.sh\"",
             "timeout": 10
           }
         ]
@@ -184,7 +184,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/task-enforce.sh gate",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/task-enforce.sh\" gate",
             "timeout": 600
           }
         ]
@@ -193,7 +193,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/required-output.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/required-output.sh\"",
             "timeout": 15
           }
         ]
@@ -205,7 +205,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/enforce-file-placement.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/enforce-file-placement.sh\"",
             "timeout": 10
           }
         ]
@@ -215,7 +215,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/governance-check.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/governance-check.sh\"",
             "timeout": 10
           }
         ]
@@ -225,7 +225,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/governance-check.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/governance-check.sh\"",
             "timeout": 10
           }
         ]
@@ -235,7 +235,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/governance-check.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/governance-check.sh\"",
             "timeout": 10
           }
         ]
@@ -245,7 +245,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-semgrep-scan.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-semgrep-scan.sh\"",
             "timeout": 15
           }
         ]
@@ -255,7 +255,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-semgrep-scan.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-semgrep-scan.sh\"",
             "timeout": 15
           }
         ]
@@ -265,7 +265,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-semgrep-scan.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/security-semgrep-scan.sh\"",
             "timeout": 15
           }
         ]

@@ -10,9 +10,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [3.14.20] — 2026-12-24
+
 ### Changed
 
 - **The marketplace serves v3.14.19.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.19` at its release commit, so `claude plugin update` delivers it.
+- The skill on the Claude Code framework shows hook commands with quotes around the plugin path.
+
+### Security
+
+- **The hooks work when a folder name has a space in it.** Claude Code keeps plugins in your home folder, or in the folder that `CLAUDE_CONFIG_DIR` names. With a space in that path, for example `/home/First Last`, no hook of the plugin started, and Claude Code went on without them: the four security guards, the checks of an enforced task and the CEO loop were off. Affected are versions 3.6.0 to 3.14.19. Updating is enough.
+- **The guards for secrets, code injection and SQL also check notebook edits.** They were called for a notebook, but did not look at its file name or its new cell text. Affected are versions 3.8.0 to 3.14.19.
 
 ## [3.14.19] — 2026-12-24
 

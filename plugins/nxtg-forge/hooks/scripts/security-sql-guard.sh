@@ -19,6 +19,9 @@ if [ "$TOOL_NAME" = "Write" ]; then
     CONTENT=$(security_json_field "$INPUT" tool_input.content) || security_fail_closed
 elif [ "$TOOL_NAME" = "Edit" ]; then
     CONTENT=$(security_json_field "$INPUT" tool_input.new_string) || security_fail_closed
+elif [ "$TOOL_NAME" = "NotebookEdit" ]; then
+    FILE_PATH=$(security_json_field "$INPUT" tool_input.notebook_path) || security_fail_closed
+    CONTENT=$(security_json_field "$INPUT" tool_input.new_source) || security_fail_closed
 else
     exit 0
 fi

@@ -334,7 +334,10 @@ Real, non-obvious traps — verified against this plugin's own source (`agents/*
   `2` *denies* the tool call (stderr goes to Claude); advisory hooks must exit `0`. A slow
   `SessionStart`/`UserPromptSubmit` hook delays every turn — set a `timeout`.
 - **Use `${CLAUDE_PLUGIN_ROOT}`, never absolute paths, in plugin command/hook bodies.**
-  Absolute paths break when the plugin installs to a different machine/location.
+  Absolute paths break when the plugin installs to a different machine/location. Put quotes
+  around the whole path: `bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/x.sh"`. Without them a space
+  in the user's folder name splits the path, the hook does not start, and Claude Code goes on
+  without it: a blocking guard is then off.
 - **An MCP entry file that runs `server.connect()` at import time breaks test harnesses.**
   `governance-mcp/index.mjs` guards it (`if (!process.env.FORGE_TEST_MODE) server.connect(...)`)
   and dropped its `#!/usr/bin/env node` shebang because the shebang blocked vitest's ESM

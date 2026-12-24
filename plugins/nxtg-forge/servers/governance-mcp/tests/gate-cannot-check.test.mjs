@@ -333,7 +333,7 @@ describe('a damaged state', () => {
 describe('the time limit of the Stop hook', () => {
   it('the engine and hooks.json name the same limit', () => {
     const all = Object.values(JSON.parse(readFileSync(join(PLUGIN, 'hooks', 'hooks.json'), 'utf8')).hooks.Stop).flatMap((e) => e.hooks);
-    expect(all.find((x) => x.command.endsWith('task-enforce.sh gate')).timeout).toBe(engine.HOOK_SEC);
+    expect(all.find((x) => x.command.endsWith('task-enforce.sh" gate')).timeout).toBe(engine.HOOK_SEC);
   });
 
   it('a test command gets at most what is left of it, whatever the task asks for', () => {

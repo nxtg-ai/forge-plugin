@@ -50,12 +50,19 @@ const BAD = [
   ['secret-shield', { tool_name: 'Edit', tool_input: { file_path: '/repo/.env', new_string: 'A=1' } }],
   ['injection-guard', { tool_name: 'Write', tool_input: { file_path: 'x.py', content: 'x = eval(input())\n' } }],
   ['sql-guard', { tool_name: 'Write', tool_input: { file_path: 'q.py', content: 'cur.execute("SELECT * FROM users WHERE id=" + uid)\n' } }],
+  // NotebookEdit sends notebook_path and new_source, not file_path and content.
+  ['secret-shield', { tool_name: 'NotebookEdit', tool_input: { notebook_path: '/home/u/.ssh/a.ipynb', new_source: 'x' } }],
+  ['injection-guard', { tool_name: 'NotebookEdit', tool_input: { notebook_path: 'a.ipynb', new_source: 'x = eval(input())\n' } }],
+  ['sql-guard', { tool_name: 'NotebookEdit', tool_input: { notebook_path: 'a.ipynb', new_source: 'cur.execute("SELECT * FROM users WHERE id=" + uid)\n' } }],
 ];
 const GOOD = [
   ['command-guard', { tool_name: 'Bash', tool_input: { command: 'ls -la "my dir"' } }],
   ['secret-shield', { tool_name: 'Read', tool_input: { file_path: '/repo/src/app.js' } }],
   ['injection-guard', { tool_name: 'Write', tool_input: { file_path: 'x.py', content: 'print(1)\n' } }],
   ['sql-guard', { tool_name: 'Write', tool_input: { file_path: 'q.py', content: 'cur.execute("SELECT * FROM users WHERE id=%s", (uid,))\n' } }],
+  ['secret-shield', { tool_name: 'NotebookEdit', tool_input: { notebook_path: '/repo/a.ipynb', new_source: 'x = 1' } }],
+  ['injection-guard', { tool_name: 'NotebookEdit', tool_input: { notebook_path: 'a.ipynb', new_source: 'x = 1' } }],
+  ['sql-guard', { tool_name: 'NotebookEdit', tool_input: { notebook_path: 'a.ipynb', new_source: 'x = 1' } }],
 ];
 
 describe.each(HAS_JQ ? ['jq', 'awk', 'none'] : ['awk', 'none'])('guards, arm=%s', (arm) => {
