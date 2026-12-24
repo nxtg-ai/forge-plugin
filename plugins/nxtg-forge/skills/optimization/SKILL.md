@@ -101,8 +101,8 @@ Deep catalog with concrete code lives in [reference/patterns.md](reference/patte
 - **Dimension 1 (large files) only matches `*.ts`, not `*.tsx`.** In forge-ui (React 19)
   the biggest files are `.tsx` and won't appear in the >300-line list. Re-run the find
   with `-name "*.tsx"` for the UI repo.
-- **The command is TypeScript/npm-shaped.** It scans `src/`, runs `npm outdated`,
-  `depcheck`. It says nothing about forge-orchestrator (Rust) — there you profile with
+- **The command is TypeScript/npm-shaped.** It scans `src/`, reports outdated packages
+  through `npm-report.mjs` and runs an installed `depcheck`. It says nothing about forge-orchestrator (Rust) — there you profile with
   `cargo flamegraph`, size-optimize via the release profile (`opt-level=z`, LTO,
   stripped, already set in that repo's `Cargo.toml`), not `depcheck`.
 - **Caching is the #1 source of correctness bugs, not just a speed win.** Every cache
