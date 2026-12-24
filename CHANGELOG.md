@@ -14,6 +14,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 - **The marketplace serves v3.14.16.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.16` at its release commit, so `claude plugin update` delivers the security fixes.
 
+### Fixed
+
+- **Every tool says the same about a project's tests.** Rust tests beside the code, Python's `tests.py` and Cypress files gave 0 test files next to a count of test cases, and the committed-tree score said there were no tests. A Rust or Python file that holds test cases now counts as a test file, and both scores use one definition of test and source files.
+
 ## [3.14.16] — 2026-12-24
 
 **Security release: update if you open projects that came from someone else.** The [release notes](https://github.com/nxtg-ai/forge-plugin/releases/tag/v3.14.16) say who is affected and how to update.

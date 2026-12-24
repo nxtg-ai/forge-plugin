@@ -122,7 +122,7 @@ describe("test files by language", () => {
       "src/lib.rs": "pub fn a() -> u8 { 1 }\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn a() {}\n}\n",
     });
     const m = getCodeMetrics(root);
-    expect(m.testFiles).toBe(0);
+    expect(m.testFiles).toBe(1); // lib.rs holds them, so it is a test file as well as a source file
     expect(m.testCaseCount).toBe(1);
     const check = getHealthScore(root).checks.find((c) => c.name === "Test Coverage");
     expect(check.note).not.toBe("No tests found");
