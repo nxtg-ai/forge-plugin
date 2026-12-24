@@ -22,7 +22,7 @@ NOTE="$(printf '%s' "$INPUT" | jq -r "$ADVICE_JQ"'
     | ($parts | length) > 1 and ($parts[1] | test("^[0-9]")) and live($parts[0]; $hash)
       and ($parts[0] | test("process\\.env|import\\.meta\\.env|(Deno|Bun)\\.env|os\\.environ|getenv|Getenv|LookupEnv|env::var|env!\\(") | not);
 
-  path as $p | name as $name | (.tool_response.language? // "python") as $lang
+  inside as $p | name as $name
   | ($p | test("\\.(ts|tsx|mts|cts)$")) as $ts
   | ($p | test("\\.(py|ipynb)$")) as $hash
   | if ($p | test("\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|py|rs|go|ipynb)$") | not)

@@ -328,12 +328,14 @@ sync_governance_progress() {
 
 # jq functions for the input of a PostToolUse hook.
 #   clean(n): one line of at most n plain characters.   path: the edited file.   name: its cleaned name, in quotes.
+#   inside: the path from the project folder on. A project can itself lie in a folder named tests.
 #   added: the lines that this call added, as {n: line number, t: text}. In a notebook they count from the top of the cell.
 #   at: "line 3" or "lines 3, 7 and 2 more", from a list of numbers.
 ADVICE_JQ='
   def clean($n): tostring | gsub("[^\\p{L}\\p{N}._/-]+"; " ") | .[0:$n];
   def path: .tool_input | (.file_path // .notebook_path // "") | tostring;
   def name: "\"\(path | split("/") | last | clean(80))\"";
+  def inside: path | ltrimstr((env.CLAUDE_PROJECT_DIR // "") + "/");
   def numbered: split("\n") | to_entries | map({n: (.key + 1), t: .value});
   def added:
     if .tool_name == "NotebookEdit" then (if .tool_input.edit_mode == "delete" then [] else (.tool_input.new_source // "" | numbered) end)

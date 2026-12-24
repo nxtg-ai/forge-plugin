@@ -16,7 +16,7 @@ FILE_PATH="$(printf '%s' "$INPUT" | jq -r "$ADVICE_JQ"'path' 2>/dev/null)" || ex
 case "$FILE_PATH" in "") exit 0 ;; /*) ;; *) FILE_PATH="./$FILE_PATH" ;; esac
 
 # Test files are left out: less noise.
-case "$FILE_PATH" in *__tests__*|*.test.*|*.spec.*|*/test/*|*/tests/*|*/fixtures/*) exit 0 ;; esac
+case "/${FILE_PATH#"${CLAUDE_PROJECT_DIR:-$PROJECT_ROOT}"/}" in *__tests__*|*.test.*|*.spec.*|*/test/*|*/tests/*|*/fixtures/*) exit 0 ;; esac
 
 TMP=""
 trap '[ -z "$TMP" ] || rm -rf "$TMP"' EXIT

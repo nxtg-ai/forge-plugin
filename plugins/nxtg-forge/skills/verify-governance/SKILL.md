@@ -2,8 +2,8 @@
 name: verify-governance
 description: >
   Adjudicate a flagged governance concern with evidence, then issue a JUSTIFIED or
-  REVERT verdict. Use when a Forge hook gives a note ("Forge advice") or
-  "Code governance", when a test-vs-implementation mismatch is suspected, when a change
+  REVERT verdict. Use when a Forge hook gives a note ("Forge advice"),
+  when a test-vs-implementation mismatch is suspected, when a change
   might be out of directive scope, or when the user asks to verify/justify a code or test
   change. Reads the real implementation before ruling — it never guesses.
 when_to_use: >

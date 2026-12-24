@@ -147,6 +147,16 @@ describe('all three', () => {
     expect(cast).toContain('as-any'); expect(cast).not.toMatch(/[\n$`{}]/);
     expect(existsSync(join(root, 'RAN'))).toBe(false);
   });
+  it('a project that lies in a folder named tests gets its notes', () => {
+    root = join(tmp, 'tests', 'app'); mkdirSync(join(root, 'tests'), { recursive: true });
+    expect(check(create('a.ts', 'a as any\n'))).toContain('as-any');
+    expect(check(create('tests/a.ts', 'a as any\n'))).toBeNull();
+    const bin = join(tmp, 'bin'); mkdirSync(bin); writeFileSync(join(bin, 'semgrep'), `#!/bin/sh\necho '{"results":[{"check_id":"r","start":{"line":1}}]}'\n`); chmodSync(join(bin, 'semgrep'), 0o755);
+    for (const f of ['a.py', 'tests/a.py']) writeFileSync(at(f), 'x\n');
+    const env = { PATH: `${bin}:${process.env.PATH}` };
+    expect(hook('security-semgrep-scan', create('a.py', 'x\n'), env)).toContain('WARNING r (line 1)');
+    expect(hook('security-semgrep-scan', create('tests/a.py', 'x\n'), env)).toBeNull();
+  });
   it('FORGE_QUIET_HOOKS=1 silences them', () => {
     const env = { FORGE_QUIET_HOOKS: '1' };
     expect(check(create('a.ts', 'a as any\n'), env)).toBeNull();
