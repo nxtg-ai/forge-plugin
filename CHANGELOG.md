@@ -10,12 +10,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Changed
+
+- **The marketplace serves v3.14.16.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.16` at its release commit, so `claude plugin update` delivers the security fixes.
+
 ## [3.14.16] — 2026-12-24
 
-What this release fixes, who should update and what behaves differently: see the [release notes](https://github.com/nxtg-ai/forge-plugin/releases/tag/v3.14.16).
+**Security release: update if you open projects that came from someone else.** The [release notes](https://github.com/nxtg-ai/forge-plugin/releases/tag/v3.14.16) say who is affected and how to update.
+
+### Security
+
+- A project can no longer make the hooks run its code, start a command or start the CEO loop ([GHSA-gr96-pf9j-5633](https://github.com/nxtg-ai/forge-plugin/security/advisories/GHSA-gr96-pf9j-5633)).
+- A file name or a link in a project can no longer make the hooks delete or replace files ([GHSA-7j4c-x9q9-f8wg](https://github.com/nxtg-ai/forge-plugin/security/advisories/GHSA-7j4c-x9q9-f8wg)).
+- The npm audit takes no settings from the project, and project text is plain text in the dashboard ([GHSA-4crp-p58x-7cv8](https://github.com/nxtg-ai/forge-plugin/security/advisories/GHSA-4crp-p58x-7cv8)).
 
 ### Changed
 
+- **`.claude/forge-enforce.json` needs your yes once per project:** `/nxtg-forge:task allow` shows the exact command. `/nxtg-forge:task disallow` takes the yes back.
+- The Stop hook no longer runs the project's tests. It reminds you when test files changed.
+- The CEO loop goes on only in the session where you started it, or when you resume that session.
+- Git status is "not measured" when the project's own git settings start a program that your global git config does not name. The npm audit is "not measured" when the project's `.npmrc` names its own registry. A project with only an `npm-shrinkwrap.json` is audited now.
 - **The docs name forge 1.8.8 as the minimum orchestrator version**, moved from 1.8.7. With an earlier version, a project that someone else made can make a program that forge starts run code from that project ([v1.8.8 release notes](https://github.com/nxtg-ai/forge-orchestrator/releases/tag/v1.8.8)). The live tests with both servers, and with the dashboard, now run on forge 1.8.8.
 - The brain and CLI guides say what forge 1.8.8 reads from a project's `.env`: only `OPENAI_API_KEY`, after your shell and `~/.forge/.env`.
 - **The optional dashboard install now pins forge-ui v3.5.16**, moved from v3.5.14. **If your project commits `.claude/governance.json`, upgrade:** with v3.5.14 and v3.5.15, the first start in a fresh clone could replace that file with the default one if it had no workstreams in it. To get the file back, stop forge-ui, run `git restore .claude/governance.json`, upgrade and start it again. For opening the dashboard from another device, v3.5.13 stays the minimum.
