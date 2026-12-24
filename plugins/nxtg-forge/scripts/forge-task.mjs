@@ -93,7 +93,7 @@ export function loadState(root) {
 // Everything that the guard and the gate rely on. rawFiles is not here: shadowingFiles() says what its absence means.
 const isMap = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 const isTexts = (a) => Array.isArray(a) && a.every((x) => typeof x === 'string');
-const isCount = (n) => Number.isFinite(n) && n >= 0;
+const isCount = (n) => Number.isSafeInteger(n) && n >= 0; // a larger one does not rise by adding 1
 function isState(st) {
   return isMap(st) && typeof st.root === 'string' && ['active', 'ended'].includes(st.status) && MODES.has(st.mode)
     && typeof st.testCommand === 'string' && st.testCommand !== '' && !Number.isNaN(Date.parse(st.startedAt))
@@ -121,13 +121,30 @@ function globToRegex(g) {
     else if (c === '?') re += '[^/]';
     else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
   }
-  return new RegExp(`^${re}$`);
+  return new RegExp(`^${re}$`, 's');
+}
+// With many stars a regular expression can take for ever on one name. This one goes over the name once per part of the
+// glob: `at` holds the places in the name that the parts so far can reach.
+function globMatches(g, name) {
+  if ((g.match(/\*+/g) ?? []).length <= 2) return globToRegex(g).test(name);
+  let at = new Set([0]);
+  for (const part of g.match(/\*\*\/|\*\*|[\s\S]/g)) {
+    const next = new Set(part === '**/' || part === '**' || part === '*' ? at : []);
+    if (part === '**' || part === '**/') {
+      for (let i = Math.min(...at); i < name.length; i++) if (part === '**' || name[i] === '/') next.add(i + 1);
+    } else if (part === '*') {
+      for (let i = 0, on = false; i < name.length; i++) { on = (on || at.has(i)) && name[i] !== '/'; if (on) next.add(i + 1); }
+    } else for (const i of at) if (i < name.length && (part === '?' ? name[i] !== '/' : name[i] === part)) next.add(i + 1);
+    if (!next.size) return false;
+    at = next;
+  }
+  return at.has(name.length);
 }
 export function matchGlob(rel, globs) {
   const base = rel.split('/').pop();
   for (const g of globs) {
     const target = g.includes('/') ? rel : base;
-    if (globToRegex(g).test(target)) return g;
+    if (globMatches(g, target)) return g;
   }
   return null;
 }
@@ -207,14 +224,20 @@ function iniSection(text, header) {
   const end = lines.findIndex((l, j) => j > i && /^\s*\[/.test(l));
   return lines.slice(i, end < 0 ? undefined : end).join('\n');
 }
-function commandSources(root, testCommand) {
+function commandSources(root, testCommand, unreadOk = false) {
   const s = {};
   const pkg = join(root, 'package.json');
   if (existsSync(pkg)) {
-    try {
-      const sc = JSON.parse(readProjectFile(pkg)).scripts || {};
-      s['package.json scripts.pretest/test/posttest'] = sha256(JSON.stringify([sc.pretest ?? null, sc.test ?? null, sc.posttest ?? null]));
-    } catch { s['package.json scripts.pretest/test/posttest'] = 'unreadable'; }
+    const key = 'package.json scripts.pretest/test/posttest';
+    let text = null;
+    try { text = readProjectFile(pkg); } catch (e) {
+      if (!unreadOk) throw new Error(`package.json could not be read (${why(e)})`);
+      s[key] = `${UNREAD}${why(e)}`; // no recorded value equals it
+    }
+    if (text !== null) {
+      let sc; try { sc = JSON.parse(text)?.scripts || {}; } catch { sc = null; }
+      s[key] = sha256(sc ? JSON.stringify([sc.pretest ?? null, sc.test ?? null, sc.posttest ?? null]) : `not JSON: ${text}`);
+    }
   }
   for (const [file, header] of [['pyproject.toml', '[tool.pytest.ini_options]'], ['setup.cfg', '[tool:pytest]']]) {
     const p = join(root, file);
@@ -265,7 +288,10 @@ function enforceRequest(root) {
   return { cfg: cfg ?? {}, autoBegin: cfg?.autoBegin, command, key: sha256(JSON.stringify([root, text, command])) };
 }
 function isAllowed(root, key) {
-  try { return readFileSync(allowPath(root), 'utf8').trim() === key; } catch { return false; }
+  try { return readProjectFile(allowPath(root)).trim() === key; } catch (e) {
+    if (['ENOENT', 'ENOTDIR'].includes(e.code)) return false;
+    throw new Error(`your yes to ${CONFIG_REL} cannot be read (${why(e)}): ${allowPath(root)}`);
+  }
 }
 // One line, with nothing in it that could look like something else in a terminal.
 const oneLine = (s) => JSON.stringify(String(s)).slice(1, -1).replace(/[\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '?');
@@ -312,7 +338,7 @@ export function begin(cwd, opts = {}) {
     baseCommit: head.status === 0 ? head.stdout.trim() : null,
     testCommand,
     testTimeoutSec: numberOr(300, opts.timeout || cfg.testTimeoutSec),
-    maxBlocks: numberOr(5, opts.maxBlocks ?? cfg.maxStopBlocks),
+    maxBlocks: Math.min(1000, Math.floor(numberOr(5, opts.maxBlocks ?? cfg.maxStopBlocks))),
     blocks: 0,
     globs: allGlobs,
     configGlobs,
@@ -457,7 +483,8 @@ function specLineAtBase(st, rel, n) {
   if (!abs.startsWith(st.root + sep)) return { err: `file ${rel} is outside the project` };
   const r = relative(st.root, abs).split(sep).join('/');
   if (!st.baseCommit) return { err: `this project had no git commit when the task began, so a spec file cannot be checked; cite the spec from the task instead ("spec":{"source":"task","text":"..."})` };
-  const g = spawnSync('git', [...GIT_ARGS, '-C', st.root, 'show', `${st.baseCommit}:${r}`], { env: toolEnv(), encoding: 'utf8', maxBuffer: 1 << 26, timeout: 5000 });
+  const g = spawnSync('git', [...GIT_ARGS, '-C', st.root, 'show', `${st.baseCommit}:${r}`], { env: toolEnv(), encoding: 'utf8', maxBuffer: MAX_BYTES, timeout: 5000 });
+  if (g.error) return { err: `${r} at the base commit could not be read (${why(g.error)})` };
   if (g.status !== 0) return { err: `${r} did not exist at the task's base commit ${st.baseCommit.slice(0, 12)}; a spec must predate the task` };
   const lines = g.stdout.split(/\r?\n/);
   if (!Number.isInteger(n) || n < 1 || n > lines.length) return { err: `${r} has no line ${n} at the base commit (it has ${lines.length})` };
@@ -554,19 +581,21 @@ export function violations(st) {
     if (matchGlob(rel, st.configGlobs)) v.push(`${rel}: new test-runner config`);
     else if (now[rel].startsWith(UNREAD)) v.push(`${rel}: new, and ${now[rel]}`);
   }
-  const cs = commandSources(st.root, st.testCommand);
+  const cs = commandSources(st.root, st.testCommand, true);
   for (const [k, h] of Object.entries(st.commandSources)) if (cs[k] !== h) v.push(`${k}: changed (it decides what the test command runs)`);
   for (const k of Object.keys(cs)) if (!(k in st.commandSources)) v.push(`${k}: added (it decides what the test command runs)`);
   return v;
 }
 export function runTests(st) {
-  const limit = Math.max(1, Math.min(st.testTimeoutSec || 300, Math.floor(HOOK_SEC - 20 - process.uptime())));
+  const left = Math.max(1, Math.floor(HOOK_SEC - 20 - process.uptime()));
+  const asked = st.testTimeoutSec ?? 300; // 0: no limit of its own
+  const limit = asked > 0 ? Math.min(asked, left) : left;
   const r = spawnSync('bash', ['-c', st.testCommand], {
     cwd: st.root, encoding: 'utf8', timeout: limit * 1000, killSignal: 'SIGKILL', maxBuffer: 1 << 26,
     env: { ...process.env, CI: process.env.CI ?? '1' },
   });
   const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
-  if (r.error?.code === 'ETIMEDOUT') return { pass: false, why: `timed out after ${limit}s${limit < st.testTimeoutSec ? `; the Stop hook has ${HOOK_SEC}s in all` : ''}`, out };
+  if (r.error?.code === 'ETIMEDOUT') return { pass: false, why: `timed out after ${limit}s${limit !== asked ? `; the Stop hook has ${HOOK_SEC}s in all` : ''}`, out };
   if (r.error) return { pass: false, why: `could not run: ${r.error.message}`, out };
   return { pass: r.status === 0, why: `exit ${r.status}${r.signal ? ` (${r.signal})` : ''}`, out };
 }
@@ -598,7 +627,9 @@ export function gate(input) {
     try { saveState(st); } catch (e) { return { decision: 'allow', verdict, reason: `${reason} This could not be recorded (${why(e)}), so the task still counts as active: /nxtg-forge:task abort ends it.` }; }
     return { decision: 'allow', verdict, reason };
   };
-  if (st.allowKey && !isAllowed(root, st.allowKey)) {
+  let yes = true;
+  if (st.allowKey) try { yes = isAllowed(root, st.allowKey); } catch (e) { return unchecked(input, e.message); }
+  if (!yes) {
     return finish('aborted', `Forge task gate: your yes to ${CONFIG_REL} no longer stands, so \`${oneLine(st.testCommand)}\` was not run. Task ended without a check.`);
   }
   let v;
@@ -707,7 +738,7 @@ function main(argv) {
   else if (sub === 'allow') r = allow(cwd);
   else if (sub === 'disallow') r = disallow(cwd);
   else r = { ok: false, code: 2, msg: `Unknown subcommand "${sub}". Use begin, status, tests, implement, abort, allow or disallow.` };
-  (r.ok ? process.stdout : process.stderr).write(`${r.msg}\n`);
+  (r.ok ? process.stdout : process.stderr).write(`${sub === 'begin' && !r.ok && !/no task begins/i.test(r.msg) ? 'No Forge task began. ' : ''}${r.msg}\n`);
   return r.code;
 }
 

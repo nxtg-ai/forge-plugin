@@ -2,7 +2,7 @@
 // state that is damaged, a node that dies. And nobody is held for ever by that.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,8 @@ afterEach(() => {
 });
 
 const write = (root, rel, body) => { mkdirSync(dirname(join(root, rel)), { recursive: true }); writeFileSync(join(root, rel), body); };
+// Dated a little later than now: a file time can be some milliseconds behind the clock.
+const report = (root, body) => { const f = join(root, '.claude/forge-conflict-report.json'); write(root, '.claude/forge-conflict-report.json', JSON.stringify(body)); utimesSync(f, new Date(Date.now() + 5000), new Date(Date.now() + 5000)); };
 const huge = (root, rel) => { if (!existsSync(join(root, rel))) write(root, rel, ''); truncateSync(join(root, rel), GB3); };
 function project(name = 'p') {
   const root = join(tmp, name);
@@ -109,6 +111,27 @@ it('auto with a node that does not start, and begin that fails: the text says th
   expect(hooks(root).cli('begin', '--test-cmd', 'false').stderr).toContain('no task began: tests/a.test.js could not be read');
 });
 
+it('begin with a package.json that cannot be read: no task begins, because a change of it could not be seen', () => {
+  const root = project(), h = hooks(root);
+  huge(root, 'package.json');
+  expect(h.cli('begin', '--test-cmd', 'true').stderr).toContain('no task began: package.json could not be read');
+  write(root, 'package.json', '{ not json');
+  h.begin(); write(root, 'package.json', '{ not json either');
+  expect(h.gate()).toMatchObject({ blocked: true, text: expect.stringContaining('package.json scripts') });
+});
+
+it.skipIf(root0)('the yes of the user that cannot be read is not a yes taken back: blocked, and the command is not run', () => {
+  const root = project(), h = hooks(root);
+  write(root, '.claude/forge-enforce.json', JSON.stringify({ autoBegin: 'implement', testCommand: `touch ${join(tmp, 'ran')}` }));
+  expect(h.cli('allow').status).toBe(0); h.auto();
+  expect(h.cli('status').stdout).toContain('active');
+  chmodSync(join(state, readdirSync(state).find((f) => f.endsWith('.allow'))), 0);
+  expect(h.gate()).toMatchObject({ blocked: true, text: expect.stringContaining('cannot be read') });
+  expect(h.gate(again)).toMatchObject({ blocked: false, text: expect.stringContaining('NOT CHECKED') });
+  expect(existsSync(join(tmp, 'ran'))).toBe(false);
+  expect(h.cli('status').stdout).toContain('active');
+});
+
 describe('a node that dies', () => {
   const DEAD = [['is killed', 'kill -9 $$'], ['runs out of memory', 'exit 134'], ['does not start', 'exit 1']];
   it.each(DEAD)('%s: the gate blocks and the guard refuses', (_, body) => {
@@ -152,6 +175,7 @@ describe('a damaged state', () => {
     ['not a state', (f) => writeFileSync(f, '{"a":1}')],
     ['cut off after it says ended', (f) => writeFileSync(f, readFileSync(f, 'utf8').replace('"active"', '"ended"').split('\n').slice(0, 6).join('\n'))],
     ['a pipe', (f) => { rmSync(f); expect(spawnSync('mkfifo', [f]).status).toBe(0); }],
+    ['with a count that cannot rise', (f) => { const st = JSON.parse(readFileSync(f, 'utf8')); writeFileSync(f, JSON.stringify({ ...st, blocks: 2 ** 53, maxBlocks: 2 ** 53 }, null, 2)); }],
     ...['maxBlocks', 'blocks', 'manifest', 'globs', 'testCommand', 'commandSources', 'mode'].map((k) => [`without ${k}`, (f) => { const st = JSON.parse(readFileSync(f, 'utf8')); delete st[k]; writeFileSync(f, JSON.stringify(st, null, 2)); }]),
     ['of another project', (f) => { const st = JSON.parse(readFileSync(f, 'utf8')); writeFileSync(f, JSON.stringify({ ...st, root: join(tmp, 'two') }, null, 2)); }],
     ['a folder', (f) => { rmSync(f); mkdirSync(f); writeFileSync(join(f, 'x'), 'x'); }],
@@ -231,10 +255,27 @@ describe('the time limit of the Stop hook', () => {
     expect(engine.gate({ cwd: root })).toMatchObject({ decision: 'block', reason: expect.stringContaining('not done after 240 s') });
   });
 
+  it('a time limit below a second and none at all stay as they were', () => {
+    expect(engine.runTests({ root: tmp, testCommand: 'sleep 0.8', testTimeoutSec: 0.2 })).toMatchObject({ pass: false, why: 'timed out after 0.2s' });
+    vi.spyOn(process, 'uptime').mockReturnValue(engine.HOOK_SEC - 21);
+    expect(engine.runTests({ root: tmp, testCommand: 'sleep 20', testTimeoutSec: 0 }).why).toContain('timed out after 1s; the Stop hook has 600s');
+  }, 15000);
+
+  it('a glob with many stars is answered at once, and as before', () => {
+    const t = Date.now();
+    expect(engine.matchGlob(`${'a'.repeat(200)}.txt`, [`${'a*'.repeat(30)}b`])).toBe(null);
+    expect(Date.now() - t).toBeLessThan(1000);
+    for (const [glob, yes, no] of [['**/a*/*b*/**', ['a/b/c', 'x/a1/2b3/c/d'], ['a/c/d', 'a/b']], ['*a*b*', ['xaybz', 'ab', 'dir/ab'], ['ba']], ['**/t/**/*.js', ['t/a.js', 'x/t/y/z/a.js'], ['t/a.ts', 'xt/a.js']], ['a?*b*c', ['axbc', 'axxbbc'], ['abc']]]) {
+      for (const n of yes) expect(engine.matchGlob(n, [glob]), `${glob} ${n}`).toBe(glob);
+      for (const n of no) expect(engine.matchGlob(n, [glob]), `${glob} ${n}`).toBe(null);
+    }
+    expect(engine.matchGlob('tests/a\nb.js', ['**/tests/**'])).toBe('**/tests/**');
+  });
+
   it('a report with very many conflicts is not worked through', () => {
     const root = project(), h = hooks(root);
     h.begin();
-    write(root, '.claude/forge-conflict-report.json', JSON.stringify({ conflicts: Array(101).fill({ test: { file: 'tests/a.test.js', line: 1, text: 'x' } }) }));
+    report(root, ({ conflicts: Array(101).fill({ test: { file: 'tests/a.test.js', line: 1, text: 'x' } }) }));
     expect(h.gate()).toMatchObject({ blocked: true, text: expect.stringContaining('more than 100 entries') });
   });
 
@@ -242,7 +283,7 @@ describe('the time limit of the Stop hook', () => {
     vi.stubEnv('FORGE_TASK_STATE_DIR', state);
     const root = project(), ran = join(tmp, 'ran');
     expect(hooks(root).cli('begin', '--test-cmd', `touch ${ran} && false`).status).toBe(0);
-    write(root, '.claude/forge-conflict-report.json', JSON.stringify({ conflicts: [{}] }));
+    report(root, ({ conflicts: [{}] }));
     vi.spyOn(process, 'uptime').mockImplementation(() => (existsSync(ran) ? engine.HOOK_SEC - 5 : 1));
     expect(engine.gate({ cwd: root })).toMatchObject({ decision: 'block', reason: expect.stringContaining('could not be checked: not done after 590 s') });
   });
