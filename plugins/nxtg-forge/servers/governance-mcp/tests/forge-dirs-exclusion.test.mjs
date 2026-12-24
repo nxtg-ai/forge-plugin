@@ -55,8 +55,10 @@ describe("getCodeMetrics ignores Forge's own folders", () => {
       writeFileSync(join(bare, ".nxtg-forge", "index.ts"), lines(50));
       writeFileSync(join(bare, "main.ts"), lines(10));
       const m = getCodeMetrics(bare);
-      expect(m.sourceFiles).toBe(1);
-      expect(m.totalLines).toBe(10);
+      // Without a manifest of its own the project's language is unknown. With the copy as root this would be "node".
+      expect(m.projectType).toBe("unknown");
+      expect(m.sourceFiles).toBe(null);
+      expect(m.largeFiles.map((l) => l.replace(/^\d+ /, ""))).toEqual(["./main.ts"]);
       expect(m.largeFiles.some((l) => l.includes(".nxtg-forge"))).toBe(false);
     } finally {
       rmSync(bare, { recursive: true, force: true });
