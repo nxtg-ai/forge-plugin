@@ -22,8 +22,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 - **Vitest's `skipIf`, `runIf`, `fails` and `sequential` tests count.** `testCaseCount` missed them (#221, thanks @jay23606).
 - **Rust test attributes with arguments count as test cases.** `#[tokio::test(flavor = "multi_thread")]` and `#[test_case(1)]` were not counted, because the pattern needed `]` right after the attribute name. Each `#[test_case(...)]` line is one case; `#[cfg(test)]` still does not count (#222, thanks @200msEthan).
-- **A Rust project no longer loses the 10 Type Safety points.** The check looked only for a TypeScript config, so a Cargo project scored 0 of 10 with "no type config". Rust's compiler checks every type, so a project with a `Cargo.toml`, no `package.json` and no `tsconfig.json` now gets the full 10.
-- **The committed-tree score passes file names to git as they are.** The library function `getGovernanceScore()` built shell commands from them, so a folder name with a space or a symlinked project folder lost points. No Forge command or MCP tool calls this function.
+- **A Rust project no longer loses the 10 Type Safety points.** The check looked only for a `tsconfig.json` or `jsconfig.json`, so a Cargo project without one scored 0 of 10 with "no type config". Rust's compiler checks every type, so a project with a `Cargo.toml`, no `package.json` and no `tsconfig.json` now gets the full 10.
+- **The committed-tree score runs git without a shell.** The library function `getGovernanceScore()` built shell commands from file names, so a project in a folder with a space in its name, or behind a symlink, lost points. No Forge command or MCP tool calls this function.
 
 ## [3.14.14] — 2026-12-23
 
