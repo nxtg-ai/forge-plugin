@@ -50,14 +50,14 @@ function measure(name, files) {
   for (const tool of ['grep', 'wc']) {
     const real = which(tool);
     expect(real, `${tool} on PATH`).toMatch(/^\//);
-    writeFileSync(join(bin, tool), `#!/bin/bash\n{ printf 'CALL ${tool}\\0'; printf '%s\\0' "$@"; } >> "$FORGE_ARGLOG"\nexec ${real} "$@"\n`);
+    writeFileSync(join(bin, tool), `#!/bin/bash\n{ printf 'CALL ${tool}\\0'; printf '%s\\0' "$@"; } >> '${log}'\nexec ${real} "$@"\n`);
     chmodSync(join(bin, tool), 0o755);
   }
   const script = `const t = await import(${JSON.stringify(pathToFileURL(TOOLS).href)});
     console.log(JSON.stringify(t.getCodeMetrics(${JSON.stringify(root)})));`;
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
     encoding: 'utf8', cwd: base, timeout: 60000,
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FORGE_ARGLOG: log, FORGE_TEST_MODE: '1' },
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FORGE_TEST_MODE: '1' },
   });
   expect(r.status, r.stderr).toBe(0);
   const metrics = JSON.parse(r.stdout.trim().split('\n').pop());

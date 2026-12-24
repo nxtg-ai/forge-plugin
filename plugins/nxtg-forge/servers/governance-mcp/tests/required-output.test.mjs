@@ -42,6 +42,9 @@ async function mutant(file, from, to) {
   const dir = join(tmp, 'scripts');
   mkdirSync(dir, { recursive: true });
   copyFileSync(join(SCRIPTS, 'orchestrator-status.mjs'), join(dir, 'orchestrator-status.mjs'));
+  const server = join(tmp, 'servers', 'governance-mcp'); // the scripts import project-git.mjs from there
+  mkdirSync(server, { recursive: true });
+  copyFileSync(join(SCRIPTS, '..', 'servers', 'governance-mcp', 'project-git.mjs'), join(server, 'project-git.mjs'));
   const p = join(dir, `m-${Math.random().toString(36).slice(2)}-${file}`);
   writeFileSync(p, src.replace(from, to));
   return import(pathToFileURL(p).href);

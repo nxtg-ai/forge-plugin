@@ -524,9 +524,9 @@ describe('what leaves the project through the server', () => {
     const r = node(`const r = await t.generateDashboard(${JSON.stringify(root)}); console.log(JSON.stringify(r))`);
     expect(r.projectName).toBe(`<script>${evil}`);
     const html = readFileSync(r.path, 'utf8');
-    expect(html).not.toMatch(/<img|<b>|<i>|<script>/);
+    expect(html).not.toMatch(/<img|<b>|<i>|<script>/i);
     expect(html).toContain('&#60;img src=x');
-    expect(html.match(/<script\b/g)).toHaveLength(1);
+    expect(html.match(/<script\b/gi)).toHaveLength(1);
     const csp = html.match(/Content-Security-Policy" content="([^"]*)"/)[1];
     expect(csp).toContain("default-src 'none'");
     expect(csp).toMatch(/script-src https:\/\/cdn\.tailwindcss\.com;/);
