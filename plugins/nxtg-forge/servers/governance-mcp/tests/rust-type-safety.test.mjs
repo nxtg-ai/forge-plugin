@@ -62,6 +62,22 @@ describe('the committed-tree score', () => {
   });
 });
 
+describe('Type Safety on a Go project', () => {
+  it('counts a Go module as typed, in both scores', () => {
+    const GOMOD = 'module demo\n\ngo 1.22\n';
+    const GO = 'package demo\n\nfunc Add(a, b int) int { return a + b }\n';
+    expect(typeSafety(project({ 'go.mod': GOMOD, 'add.go': GO }))).toEqual(both(10, 'Go, checked by its compiler'));
+  });
+
+  it('keeps the score of a package.json, Cargo.toml or pyproject.toml beside its go.mod', () => {
+    const GOMOD = 'module demo\n\ngo 1.22\n';
+    const GO = 'package demo\n\nfunc Add(a, b int) int { return a + b }\n';
+    expect(typeSafety(project({ 'package.json': PKG, 'go.mod': GOMOD, 'add.go': GO }))).toEqual(both(0, 'no type config'));
+    expect(typeSafety(project({ 'pyproject.toml': '[project]\nname = "demo"\n', 'go.mod': GOMOD, 'add.go': GO }))).toEqual(both(0, 'no type config'));
+    expect(typeSafety(project({ 'Cargo.toml': CARGO, 'go.mod': GOMOD, 'add.go': GO, 'src/lib.rs': LIB }))).toEqual(RUST);
+  });
+});
+
 describe('Type Safety on a Rust project', () => {
   it('counts a Cargo project as typed', () => {
     expect(typeSafety(project({ 'Cargo.toml': CARGO, 'src/lib.rs': LIB }))).toEqual(RUST);
