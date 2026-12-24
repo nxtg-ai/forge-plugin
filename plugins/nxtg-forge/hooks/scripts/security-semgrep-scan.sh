@@ -10,6 +10,9 @@
 INPUT=$(cat 2>/dev/null || echo "{}")
 FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty' 2>/dev/null || echo "")
 
+# A relative name gets "./", so a name that begins with a dash is never read as an option.
+case "$FILE_PATH" in ""|/*) ;; *) FILE_PATH="./$FILE_PATH" ;; esac
+
 # No file path = skip
 [ -z "$FILE_PATH" ] && exit 0
 # File doesn't exist (deleted) = skip

@@ -96,7 +96,7 @@ The retrograde inspection phase is where the loop learns. It reviews previous de
 
 - If a loop is already active (`active: true` in state file), the command refuses to double-start and suggests using `/nxtg-forge:ceo-loop-cancel` first.
 - The decision journal (`.claude/ceo-loop-decisions.jsonl`) is append-only and never deleted, even when the loop is cancelled. This creates a permanent audit trail.
-- The Stop hook (`ceo-loop-stop.sh`) is what keeps the loop running between iterations. It reads the state file and re-triggers the ORBIT cycle.
+- The Stop hook (`ceo-loop-stop.sh`) is what keeps the loop running between iterations. It reads the state file and re-triggers the ORBIT cycle, but only in the session in which you typed the command, or when you resume that session. In a new session, run the command again.
 - Trust levels affect decision depth: "standard" analyzes all decisions normally; higher trust levels auto-approve low-risk decisions. Trust cannot be manually set -- it is earned through accuracy.
 - The progress file (`ceo-loop-progress.md`) is designed to survive context compaction. If Claude Code compacts context mid-loop, the hook re-feeds the progress file to restore context.
 

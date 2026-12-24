@@ -10,6 +10,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [3.14.16] — 2026-12-24
+
+What this release fixes, who should update and what behaves differently: see the [release notes](https://github.com/nxtg-ai/forge-plugin/releases/tag/v3.14.16).
+
 ### Changed
 
 - **The docs name forge 1.8.8 as the minimum orchestrator version**, moved from 1.8.7. With an earlier version, a project that someone else made can make a program that forge starts run code from that project ([v1.8.8 release notes](https://github.com/nxtg-ai/forge-orchestrator/releases/tag/v1.8.8)). The live tests with both servers, and with the dashboard, now run on forge 1.8.8.

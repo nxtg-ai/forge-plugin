@@ -10,6 +10,13 @@
 # CRITICAL: This hook is a strict NO-OP when CEO-LOOP is not active.
 # It must never interfere with normal Forge sessions.
 #
+# The state files are in the open project, and a project can come from someone else. So:
+#   - An active state file alone starts nothing. The loop runs only in a session in which the user typed
+#     /nxtg-forge:ceo-loop or, for short, /ceo-loop, which Claude Code records in the session transcript.
+#   - jq reads the files, does the arithmetic and writes the output. No value from them becomes part of a program
+#     text, of shell arithmetic or of a command.
+#   - The limits are held to the range the command documents (1-50 rounds, 5-120 minutes).
+#
 # Claude Code hook contract:
 #   - Exit 0: allow Claude to stop normally
 #   - Output JSON {"decision":"block","reason":"..."}: re-feed prompt and continue
@@ -18,140 +25,107 @@
 # Do NOT use set -e — we want to fail silently and pass through
 # Do NOT use set -u — env vars may be absent
 
-# Determine project root (same as lib.sh pattern)
-PROJECT_ROOT="$(pwd)"
-CLAUDE_DIR="$PROJECT_ROOT/.claude"
-STATE_FILE="$CLAUDE_DIR/ceo-loop-state.json"
-PROGRESS_FILE="$CLAUDE_DIR/ceo-loop-progress.md"
-PENDING_FILE="$CLAUDE_DIR/ceo-decisions-pending.json"
-DECISIONS_FILE="$CLAUDE_DIR/ceo-loop-decisions.jsonl"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CLAUDE_DIR="$(pwd)/.claude"
+LOOP_STATE="$CLAUDE_DIR/ceo-loop-state.json"
 
-# ── Guard 1: state file must exist ──────────────────────────────────────────
-if [ ! -f "$STATE_FILE" ]; then
-    exit 0  # No CEO-LOOP active — pass through
-fi
+# ── Guard 1: state file must exist, jq must be available ────────────────────
+[ -f "$LOOP_STATE" ] || exit 0
+command -v jq &>/dev/null || exit 0
 
-# ── Guard 2: jq must be available ───────────────────────────────────────────
-if ! command -v jq &>/dev/null; then
-    exit 0  # Can't parse JSON — pass through safely
-fi
+# ── Guard 2: the user started the loop in this session ──────────────────────
+# A typed command is a user row whose text starts with the command tags. Text that a tool read from a file is a
+# tool_result and does not count; neither does text that only mentions the command. The last typed command decides:
+# after /nxtg-forge:ceo-loop-cancel there is no loop. STARTED is the id of the row that started it.
+INPUT=""
+[ -t 0 ] || INPUT="$(cat 2>/dev/null)"
+TRANSCRIPT="$(printf '%s' "$INPUT" | jq -r '.transcript_path // empty | strings' 2>/dev/null)"
+[ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ] || exit 0
+STARTED="$(grep -E 'ceo-loop(-cancel)?</command-name>' -- "$TRANSCRIPT" 2>/dev/null | jq -R -r '
+    fromjson? | select(.type == "user" and .isMeta != true)
+    | ((.uuid // .timestamp // "row") | tostring | gsub("[^A-Za-z0-9:._-]"; "") | .[0:80]) as $id
+    | (.timestamp | if type == "string" then .[0:19] else "" end) as $at
+    | .message.content
+    | if type == "string" then . elif type == "array" then (.[] | select(.type? == "text") | .text) else empty end
+    | strings | capture("^\\s*(<command-message>[^<]*</command-message>\\s*)?<command-name>/?(nxtg-forge:)?ceo-loop(?<cancel>-cancel)?</command-name>")
+    | if .cancel then "cancel" else "id-" + $id + " " + $at end' 2>/dev/null | tail -1)"
+[[ "$STARTED" == id-* ]] || exit 0
+TYPED_AT="${STARTED#* }"
+STARTED="${STARTED%% *}"
 
-# ── Guard 3: active must be true ────────────────────────────────────────────
-ACTIVE=$(jq -r '.active // false' "$STATE_FILE" 2>/dev/null)
-if [ "$ACTIVE" != "true" ]; then
-    exit 0  # Loop is inactive — pass through
-fi
+# ── Guard 3: active, and not a loop that has ended ──────────────────────────
+# One typed command is good for one loop. What happened to it is noted outside the project, so a state file that
+# comes back as active (with a checkout, for one) after the loop has ended starts nothing.
+SESSION="$(printf '%s' "$INPUT" | jq -r '.session_id // empty | strings | gsub("[^A-Za-z0-9_-]"; "") | .[0:80]' 2>/dev/null)"
+NOTE_DIR="${XDG_STATE_HOME:-${HOME:-}/.local/state}/nxtg-forge/ceo-loop"
+NOTE="$NOTE_DIR/${SESSION:-none}"
+noted() { [ "$(cat "$NOTE" 2>/dev/null)" = "$1 $STARTED" ]; }
+note() { mkdir -p "$NOTE_DIR" 2>/dev/null && printf '%s\n' "$1 $STARTED" > "$NOTE" 2>/dev/null; }
 
-# ── Read current state ───────────────────────────────────────────────────────
-ITERATION=$(jq -r '.iteration // 0' "$STATE_FILE" 2>/dev/null)
-MAX_ITERATIONS=$(jq -r '.max_iterations // 20' "$STATE_FILE" 2>/dev/null)
-TIME_LIMIT=$(jq -r '.time_limit_minutes // 30' "$STATE_FILE" 2>/dev/null)
-STARTED_AT=$(jq -r '.started_at // ""' "$STATE_FILE" 2>/dev/null)
-TRUST_LEVEL=$(jq -r '.trust_level // "standard"' "$STATE_FILE" 2>/dev/null)
-CORRECT=$(jq -r '.correct_decisions // 0' "$STATE_FILE" 2>/dev/null)
-INCORRECT=$(jq -r '.incorrect_decisions // 0' "$STATE_FILE" 2>/dev/null)
-
-# ── TURN: Check 1 — max iterations ──────────────────────────────────────────
-if [ "$ITERATION" -ge "$MAX_ITERATIONS" ] 2>/dev/null; then
-    # Mark inactive and allow exit
-    jq '.active = false' "$STATE_FILE" > "$STATE_FILE.tmp" 2>/dev/null \
-        && mv "$STATE_FILE.tmp" "$STATE_FILE"
+if [ "$(jq -r '.active == true' "$LOOP_STATE" 2>/dev/null)" != "true" ]; then
+    # Ended, when it was seen running or, for a loop that was done in its first turn, when the state file says that
+    # it was started after the command was typed. An older inactive file says nothing about this command.
+    if noted running || [ "$(jq -r --arg at "$TYPED_AT" '$at != "" and (.started_at | strings | .[0:19]) >= $at' "$LOOP_STATE" 2>/dev/null)" = "true" ]; then
+        note ended
+    fi
     exit 0
 fi
+noted ended && exit 0
 
-# ── TURN: Check 2 — time limit ──────────────────────────────────────────────
-if [ -n "$STARTED_AT" ] && command -v python3 &>/dev/null; then
-    ELAPSED=$(python3 -c "
-import sys, datetime
-try:
-    start = datetime.datetime.fromisoformat('${STARTED_AT}'.replace('Z','+00:00'))
-    now = datetime.datetime.now(datetime.timezone.utc)
-    print(int((now - start).total_seconds() / 60))
-except:
-    print(0)
-" 2>/dev/null)
-    if [ -n "$ELAPSED" ] && [ "$ELAPSED" -ge "$TIME_LIMIT" ] 2>/dev/null; then
-        jq '.active = false' "$STATE_FILE" > "$STATE_FILE.tmp" 2>/dev/null \
-            && mv "$STATE_FILE.tmp" "$STATE_FILE"
-        exit 0
-    fi
-else
-    ELAPSED=0
-fi
+source "$SCRIPT_DIR/lib.sh"
 
-# ── Increment iteration counter ──────────────────────────────────────────────
-NEXT_ITERATION=$((ITERATION + 1))
-jq --argjson n "$NEXT_ITERATION" '.iteration = $n' "$STATE_FILE" \
-    > "$STATE_FILE.tmp" 2>/dev/null \
-    && mv "$STATE_FILE.tmp" "$STATE_FILE"
+# ── TURN: next state, and whether a limit has been reached ──────────────────
+TURN="$(jq -c '
+    def int($d): (if type == "string" then (tonumber? // $d) elif type == "number" then . else $d end) | if . >= 0 and . < 1000000000 then floor else $d end;
+    def clamp($lo; $hi): if . < $lo then $lo elif . > $hi then $hi else . end;
+    (.iteration | int(0)) as $i
+    | (.max_iterations | int(20) | clamp(1; 50)) as $max
+    | (.time_limit_minutes | int(30) | clamp(5; 120)) as $limit
+    | (((.started_at | strings | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601? | (now - .) / 60 | floor) // 0)) as $elapsed
+    | if $i >= $max or $elapsed >= $limit
+      then {go: false, state: (.active = false)}
+      else {go: true, state: (.iteration = $i + 1), n: ($i + 1), max: $max,
+            trust: (.trust_level | if . == null then "standard" else tostring[0:40] end),
+            right: (.correct_decisions | int(0)), wrong: (.incorrect_decisions | int(0))} end
+' "$LOOP_STATE" 2>/dev/null)"
+[ -n "$TURN" ] || exit 0
 
-# ── Read progress context ────────────────────────────────────────────────────
-PROGRESS_SUMMARY=""
-if [ -f "$PROGRESS_FILE" ]; then
-    # Extract last iteration summary (first 20 lines captures the key sections)
-    PROGRESS_SUMMARY=$(head -30 "$PROGRESS_FILE" 2>/dev/null | sed 's/"/\\"/g' | tr '\n' ' ')
-fi
+# Without a saved counter the loop would never reach its limit, so it ends here.
+printf '%s' "$TURN" | jq '.state' | write_state_file "$LOOP_STATE" || { note ended; exit 0; }
+[ "$(printf '%s' "$TURN" | jq -r '.go')" = "true" ] || { note ended; exit 0; }
+note running
 
-# ── Read pending decisions count ─────────────────────────────────────────────
-PENDING_COUNT=0
-PENDING_PREVIEW=""
-if [ -f "$PENDING_FILE" ]; then
-    PENDING_COUNT=$(jq 'length' "$PENDING_FILE" 2>/dev/null || echo "0")
-    if [ "$PENDING_COUNT" -gt 0 ] 2>/dev/null; then
-        PENDING_PREVIEW=$(jq -r '.[0:3] | map(.title // .description // "unnamed") | join(", ")' \
-            "$PENDING_FILE" 2>/dev/null || echo "")
-    fi
-fi
+# ── Progress context, all of it data for jq ─────────────────────────────────
+regular() { [ -f "$1" ] && [ ! -L "$1" ]; }
+PROGRESS=""
+regular "$CLAUDE_DIR/ceo-loop-progress.md" && PROGRESS="$(head -30 "$CLAUDE_DIR/ceo-loop-progress.md" 2>/dev/null | head -c 20000)"
+PENDING="[]"
+regular "$CLAUDE_DIR/ceo-decisions-pending.json" && PENDING="$(jq -c '
+    if type == "array" then . else [] end
+    | {count: length, next: (.[0:3] | map((.title? // .description? // "unnamed") | tostring | .[0:200]) | join(", "))}' \
+    "$CLAUDE_DIR/ceo-decisions-pending.json" 2>/dev/null)"
+RETROGRADE=""
+regular "$CLAUDE_DIR/ceo-loop-decisions.jsonl" && RETROGRADE="$(tail -1 "$CLAUDE_DIR/ceo-loop-decisions.jsonl" 2>/dev/null | jq -r '.retrograde.outcome // empty | tostring | .[0:200]' 2>/dev/null)"
 
-# ── Read last retrograde result ───────────────────────────────────────────────
-LAST_RETROGRADE="PENDING"
-if [ -f "$DECISIONS_FILE" ]; then
-    LAST_RETROGRADE=$(tail -1 "$DECISIONS_FILE" 2>/dev/null \
-        | jq -r '.retrograde.outcome // "PENDING"' 2>/dev/null || echo "PENDING")
-fi
-
-# ── Calculate trust stats ─────────────────────────────────────────────────────
-TOTAL_DECIDED=$((CORRECT + INCORRECT))
-ACCURACY_LINE=""
-if [ "$TOTAL_DECIDED" -gt 0 ] 2>/dev/null; then
-    ACCURACY_PCT=$(python3 -c "print(round(${CORRECT}/${TOTAL_DECIDED}*100,1))" 2>/dev/null || echo "?")
-    ACCURACY_LINE="Decision accuracy: ${ACCURACY_PCT}% (${CORRECT}/${TOTAL_DECIDED}). Trust: ${TRUST_LEVEL}."
-fi
-
-# ── Build adaptive prompt ─────────────────────────────────────────────────────
-# Budget estimate: rough guess based on iteration depth
-BUDGET_REMAINING="~$((100 - NEXT_ITERATION * 4))%"
-
-PENDING_LINE=""
-if [ "$PENDING_COUNT" -gt 0 ] 2>/dev/null; then
-    PENDING_LINE="Pending decisions: ${PENDING_COUNT} items awaiting review."
-    if [ -n "$PENDING_PREVIEW" ]; then
-        PENDING_LINE="${PENDING_LINE} Next up: ${PENDING_PREVIEW}."
-    fi
-else
-    PENDING_LINE="Pending decisions: queue is empty — run proactive governance scan."
-fi
-
-RETROGRADE_LINE="Last iteration retrograde: ${LAST_RETROGRADE}."
-
-PROMPT="You are the NXTG-Forge CEO-LOOP, iteration ${NEXT_ITERATION} of ${MAX_ITERATIONS}.
-Estimated budget remaining: ${BUDGET_REMAINING}.
-
-${PROGRESS_SUMMARY}
-
-${PENDING_LINE}
-${RETROGRADE_LINE}
-${ACCURACY_LINE}
-
-Run one full ORBIT iteration: OBSERVE → REASON → BUILD → INSPECT → TURN.
-Read your ceo-loop ORBIT skill for the full protocol.
-Update .claude/ceo-loop-progress.md and append to .claude/ceo-loop-decisions.jsonl when done.
-If the decision queue is empty AND proactive scan finds nothing, set active:false in .claude/ceo-loop-state.json and write a session summary."
-
-# ── Output block decision ─────────────────────────────────────────────────────
-# Escape for JSON: replace newlines with \n, escape quotes
-ESCAPED_PROMPT=$(printf '%s' "$PROMPT" \
-    | python3 -c "import sys,json; print(json.dumps(sys.stdin.read()))" 2>/dev/null \
-    || printf '%s' "$PROMPT" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' ' | sed 's/^/"/; s/$/"/')
-
-printf '{"decision":"block","reason":%s}\n' "$ESCAPED_PROMPT"
+# ── Output block decision ───────────────────────────────────────────────────
+printf '%s' "$TURN" | jq -c --arg progress "$PROGRESS" --arg pending "$PENDING" --arg retro "$RETROGRADE" '
+    (($pending | fromjson?) // {}) as $p0 | (if ($p0 | type) == "object" then $p0 else {} end) as $p
+    | ($p.count // 0) as $count
+    | (.right + .wrong) as $total
+    | {decision: "block", reason: ([
+        "You are the NXTG-Forge CEO-LOOP, iteration \(.n) of \(.max).",
+        "Estimated budget remaining: ~\([100 - .n * 4, 0] | max)%.",
+        "",
+        $progress,
+        "",
+        (if $count > 0 then "Pending decisions: \($count) items awaiting review." + (if ($p.next // "") != "" then " Next up: \($p.next)." else "" end)
+         else "Pending decisions: queue is empty — run proactive governance scan." end),
+        "Last iteration retrograde: \(if $retro == "" then "PENDING" else $retro end).",
+        (if $total > 0 then "Decision accuracy: \((.right / $total * 1000 | round) / 10)% (\(.right)/\($total)). Trust: \(.trust)." else "" end),
+        "",
+        "Run one full ORBIT iteration: OBSERVE → REASON → BUILD → INSPECT → TURN.",
+        "Read your ceo-loop ORBIT skill for the full protocol.",
+        "Update .claude/ceo-loop-progress.md and append to .claude/ceo-loop-decisions.jsonl when done.",
+        "If the decision queue is empty AND proactive scan finds nothing, set active:false in .claude/ceo-loop-state.json and write a session summary."
+      ] | join("\n"))}' 2>/dev/null
+exit 0

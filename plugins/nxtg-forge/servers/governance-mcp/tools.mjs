@@ -9,10 +9,11 @@
  */
 
 import { execFileSync, execSync, spawn } from "child_process";
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, lstatSync, mkdtempSync, accessSync, constants as fsConstants } from "fs";
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, lstatSync, mkdtempSync, rmSync, accessSync, constants as fsConstants } from "fs";
 import { join, dirname, delimiter } from "path";
 import { fileURLToPath } from "url";
 import { tmpdir } from "os";
+import { GIT, GIT_ARGS, npmEnv, statusBlocked, toolEnv } from "./project-git.mjs";
 // `open` is imported where it is used (generateDashboard), so the scoring functions load
 // without node_modules: /nxtg-forge:status imports getHealthScore from its `!` step.
 
@@ -30,7 +31,7 @@ export function run(cmd, opts = {}) {
   try {
     // stderr is captured, not inherited: /nxtg-forge:status runs these from a `!` step, whose output
     // includes stderr, so a git "not a repository" message would land in the command body.
-    return execSync(cmd, { encoding: "utf-8", timeout: 15000, stdio: ["pipe", "pipe", "pipe"], ...opts }).trim();
+    return execSync(cmd, { encoding: "utf-8", timeout: 15000, stdio: ["pipe", "pipe", "pipe"], env: toolEnv(), ...opts }).trim();
   } catch (err) {
     console.error('[governance-mcp] run() failed:', cmd, err.message || err);
     return null;
@@ -230,14 +231,16 @@ export function getGitStatus(root = process.env.FORGE_PROJECT_ROOT || process.cw
   });
   const noTool = toolsMissing(["git"]);
   if (noTool) return unmeasured(noTool);
-  if (run("git rev-parse --is-inside-work-tree", { cwd: gitRoot }) !== "true") return unmeasured("not a git repository");
+  if (run(`${GIT} rev-parse --is-inside-work-tree`, { cwd: gitRoot }) !== "true") return unmeasured("not a git repository");
+  const blocked = statusBlocked(gitRoot);
+  if (blocked) return unmeasured(blocked);
 
-  const branch = run("git rev-parse --abbrev-ref HEAD", { cwd: gitRoot });
-  const commitCount = run("git rev-list --count HEAD", { cwd: gitRoot });
-  const lastCommit = run('git log -1 --format="%h %s (%cr)"', { cwd: gitRoot });
-  const status = run("git status --porcelain", { cwd: gitRoot });
+  const branch = run(`${GIT} rev-parse --abbrev-ref HEAD`, { cwd: gitRoot });
+  const commitCount = run(`${GIT} rev-list --count HEAD`, { cwd: gitRoot });
+  const lastCommit = run(`${GIT} log -1 --format="%h %s (%cr)"`, { cwd: gitRoot });
+  const status = run(`${GIT} status --porcelain`, { cwd: gitRoot });
   if (status === null) return unmeasured("git status failed");
-  const contributors = run("git shortlog -sn --no-merges HEAD | head -5", { cwd: gitRoot });
+  const contributors = run(`${GIT} shortlog -sn --no-merges HEAD | head -5`, { cwd: gitRoot });
 
   const lines = status ? status.split("\n").filter(Boolean) : [];
   // BUG-01: Exclude .claude/ paths — governance writes should not penalize git cleanliness
@@ -619,17 +622,19 @@ export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.
     runner = "vitest";
     result = run("npx vitest run --reporter=json 2>/dev/null | tail -1", {
       cwd: appRoot,
+      env: process.env,
       timeout: 60000,
     });
   } else if (hasJest) {
     runner = "jest";
     result = run("npx jest --json 2>/dev/null | tail -1", {
       cwd: appRoot,
+      env: process.env,
       timeout: 60000,
     });
   } else if (hasPytest) {
     runner = "pytest";
-    result = run("pytest --tb=short -q 2>&1 | tail -5", { cwd: appRoot, timeout: 60000 });
+    result = run("pytest --tb=short -q 2>&1 | tail -5", { cwd: appRoot, env: process.env, timeout: 60000 });
   }
 
   if (!runner) {
@@ -684,6 +689,44 @@ export function listCheckpoints(root = process.env.FORGE_PROJECT_ROOT || process
     .sort((a, b) => new Date(b.created) - new Date(a.created));
 
   return { checkpoints: files, count: files.length };
+}
+
+/**
+ * `npm audit --json` for the project's lockfile. It runs in a private folder that holds only a copy of the
+ * lockfile and the dependency lists, not in the project: npm fills ${NAME} in a project's .npmrc from the
+ * environment and sends the result to the registry that the same file names. The user's own npm settings count.
+ * When the project names its own registry, the audit is not run: its package names may be private, and the user's
+ * registry is not the one they belong to.
+ */
+function npmAudit(appRoot) {
+  let dir = null;
+  try {
+    let npmrc = "";
+    try { npmrc = readFileSync(join(appRoot, ".npmrc"), "utf8"); } catch { /* none */ }
+    if (/^\s*["']?(@[^=\s]*:)?registry["']?\s*(=|$)/im.test(npmrc)) {
+      return { raw: null, reason: "the project's .npmrc names its own registry; run npm audit yourself if you trust it" };
+    }
+    // npm also reads the settings of a workspace that it finds in a folder above.
+    for (let d = tmpdir(); ; d = dirname(d)) {
+      if (existsSync(join(d, "package.json")) && readJson(join(d, "package.json"))?.workspaces) {
+        return { raw: null, reason: `the temporary folder is inside an npm workspace (${d})` };
+      }
+      if (dirname(d) === d) break;
+    }
+    dir = mkdtempSync(join(tmpdir(), "forge-audit-"));
+    for (const lock of ["package-lock.json", "npm-shrinkwrap.json"]) { // npm prefers the second when both are there
+      if (existsSync(join(appRoot, lock))) writeFileSync(join(dir, lock), readFileSync(join(appRoot, lock)));
+    }
+    const pkg = readJson(join(appRoot, "package.json")) || {};
+    const kept = ["name", "version", "dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "overrides", "workspaces"];
+    writeFileSync(join(dir, "package.json"), JSON.stringify(Object.fromEntries(kept.filter((k) => k in pkg).map((k) => [k, pkg[k]]))));
+    // npm audit exits non-zero when vulns exist — || true prevents run() from dropping output
+    return { raw: run("npm audit --json --package-lock-only --ignore-scripts 2>/dev/null || true", { cwd: dir, env: npmEnv(), timeout: 30000 }), reason: null };
+  } catch (err) {
+    return { raw: null, reason: `could not prepare the audit (${err.code || err.message})` };
+  } finally {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -744,11 +787,11 @@ export function getSecurityScan(root = process.env.FORGE_PROJECT_ROOT || process
   // Check for .env in git (use governance root for git commands)
   // Outside a git repository nothing is committed, so there is nothing to check; inside one, git must be present.
   const inRepo = whichCmd("git")
-    ? run("git rev-parse --is-inside-work-tree", { cwd: root }) === "true"
+    ? run(`${GIT} rev-parse --is-inside-work-tree`, { cwd: root }) === "true"
     : hasGitDir(root);
   const gitBlocked = inRepo ? toolsMissing(["git", "grep"]) : null;
   if (gitBlocked) notMeasured.push(`.env in git: ${gitBlocked}`);
-  const envInGit = gitBlocked || !inRepo ? null : run("git ls-files | grep -i '\\.env$'", { cwd: root });
+  const envInGit = gitBlocked || !inRepo ? null : run(`${GIT} ls-files | grep -i '\\.env$'`, { cwd: root });
   if (envInGit) {
     findings.push({
       severity: "critical",
@@ -760,11 +803,12 @@ export function getSecurityScan(root = process.env.FORGE_PROJECT_ROOT || process
 
   // npm audit (if available) — use appRoot where package-lock.json lives
   let audit = null;
-  const npmBlocked = existsSync(join(appRoot, "package-lock.json")) ? toolsMissing(["npm"]) : null;
+  const hasLock = ["package-lock.json", "npm-shrinkwrap.json"].some((f) => existsSync(join(appRoot, f)));
+  const npmBlocked = hasLock ? toolsMissing(["npm"]) : null;
   if (npmBlocked) notMeasured.push(`npm audit: ${npmBlocked}`);
-  if (!npmBlocked && existsSync(join(appRoot, "package-lock.json"))) {
-    // npm audit exits non-zero when vulns exist — || true prevents run() from dropping output
-    const auditRaw = run("npm audit --json 2>/dev/null || true", { cwd: appRoot, timeout: 30000 });
+  if (!npmBlocked && hasLock) {
+    const { raw: auditRaw, reason } = npmAudit(appRoot);
+    if (reason) notMeasured.push(`npm audit: ${reason}`);
     if (auditRaw) {
       try {
         const auditData = JSON.parse(auditRaw);
@@ -902,15 +946,28 @@ function privateDashboardDir() {
   return dashboardDir;
 }
 
-export async function generateDashboard(root = process.env.FORGE_PROJECT_ROOT || process.cwd()) {
-  const gov = getGovernanceState(root);
-  const git = getGitStatus(root);
-  const metrics = getCodeMetrics(root);
-  const health = getHealthScore(root);
-  const checkpoints = listCheckpoints(root);
-  const security = getSecurityScan(root);
+/** A copy of `value` with every string in it, object keys included, safe to place in HTML text or a quoted attribute. */
+export function escapeForHtml(value) {
+  if (typeof value === "string") return value.replace(/[&<>"'`]/g, (c) => `&#${c.charCodeAt(0)};`);
+  if (Array.isArray(value)) return value.map(escapeForHtml);
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [escapeForHtml(k), escapeForHtml(v)]));
+  }
+  return value;
+}
 
-  const projectName = gov.project?.name || git.branch || "Project";
+export async function generateDashboard(root = process.env.FORGE_PROJECT_ROOT || process.cwd()) {
+  const raw = {
+    gov: getGovernanceState(root), git: getGitStatus(root), metrics: getCodeMetrics(root),
+    health: getHealthScore(root), checkpoints: listCheckpoints(root), security: getSecurityScan(root),
+  };
+  const rawProjectName = String(raw.gov.project?.name || raw.git.branch || "Project");
+  // Names, notes, file names and commit text come from the project. All of it is escaped here, once, so the
+  // template below holds no unescaped project text.
+  const { gov, git, metrics, health, checkpoints, security } = escapeForHtml(raw);
+  const goals = Array.isArray(gov.project?.goals) ? gov.project.goals : [];
+
+  const projectName = escapeForHtml(rawProjectName);
   const projectVision = gov.project?.vision || "No vision set";
   const agentCount = getPluginAgentCount();
   const agentCountPrefix = agentCount === null ? "" : `${agentCount} `;
@@ -959,6 +1016,8 @@ export async function generateDashboard(root = process.env.FORGE_PROJECT_ROOT ||
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- The page runs one script, the Tailwind one below. Nothing inline runs, and nothing is sent anywhere. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; base-uri 'none'; form-action 'none'">
   <title>Forge | ${projectName}</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -1005,7 +1064,7 @@ export async function generateDashboard(root = process.env.FORGE_PROJECT_ROOT ||
         <div>
           <h2 class="text-3xl font-bold gradient-text">${projectName}</h2>
           <p class="text-slate-400 mt-2 max-w-xl">${projectVision}</p>
-          ${gov.project?.goals ? `<div class="flex gap-2 mt-4">${gov.project.goals.map((g) => `<span class="px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs">${g}</span>`).join("")}</div>` : ""}
+          ${goals.length ? `<div class="flex gap-2 mt-4">${goals.map((g) => `<span class="px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs">${g}</span>`).join("")}</div>` : ""}
         </div>
         <div class="score-ring">
           <svg width="140" height="140" viewBox="0 0 140 140">
@@ -1331,7 +1390,7 @@ export async function generateDashboard(root = process.env.FORGE_PROJECT_ROOT ||
 
   // Skip browser launch in test mode — return immediately with file path
   if (process.env.FORGE_TEST_MODE) {
-    return { path: tmpPath, browserUrl, projectName, healthScore: health.score, healthGrade: health.grade };
+    return { path: tmpPath, browserUrl, projectName: rawProjectName, healthScore: health.score, healthGrade: health.grade };
   }
 
   // Attempt auto-open: the user's BROWSER first, then the platform's own opener (no npm package: the
@@ -1364,7 +1423,7 @@ export async function generateDashboard(root = process.env.FORGE_PROJECT_ROOT ||
   return {
     path: tmpPath,
     browserUrl,
-    projectName,
+    projectName: rawProjectName,
     healthScore: health.score,
     healthGrade: health.grade,
     ...dashboardHint({ isWSL, opened, browserUrl }),
@@ -1418,8 +1477,8 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
   // Run git silently in `dir`: null on non-zero exit or any error. No shell: a file name is one argument.
   const git = (dir, ...args) => {
     try {
-      return execFileSync("git", ["-C", dir, ...args], {
-        encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], timeout: 10000,
+      return execFileSync("git", [...GIT_ARGS, "-C", dir, ...args], {
+        encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], timeout: 10000, env: toolEnv(),
       }).trim();
     } catch { return null; }
   };

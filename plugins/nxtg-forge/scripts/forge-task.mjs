@@ -5,7 +5,9 @@
 //                        config, unless the user switched the task to "tests" mode.
 //   gate   (Stop)        blocks the stop unless the test command recorded at begin passes with the baseline
 //                        tests unchanged, or a conflict report that checks out against the files exists.
-//   auto   (UserPromptSubmit) begins a task when FORGE_ENFORCE or .claude/forge-enforce.json asks for one.
+//   auto   (UserPromptSubmit) begins a task when FORGE_ENFORCE asks for one, or .claude/forge-enforce.json does and
+//                        the user has allowed exactly that file here (/nxtg-forge:task allow). The file is part of the
+//                        project, which can come from someone else, so on its own it starts nothing.
 // Task state lives outside the project (FORGE_TASK_STATE_DIR, default ~/.local/state/nxtg-forge/tasks), so a
 // project-level edit cannot change it. The guard refuses edit-tool writes to the state, and Bash commands that
 // name the state directory or the mode/abort/begin subcommands IN PLAIN TEXT; a glob, a variable or a script
@@ -16,9 +18,10 @@
 // the task (read from the base commit).
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { GIT_ARGS, toolEnv } from '../servers/governance-mcp/project-git.mjs';
 
 export const DEFAULT_TEST_GLOBS = [
   '**/test/**', '**/tests/**', '**/__tests__/**', '**/spec/**', '**/testdata/**',
@@ -55,7 +58,7 @@ export function physicalPath(p) {
   }
 }
 export function projectRoot(cwd) {
-  const r = spawnSync('git', ['-C', cwd, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
+  const r = spawnSync('git', [...GIT_ARGS, '-C', cwd, 'rev-parse', '--show-toplevel'], { env: toolEnv(), encoding: 'utf8' });
   const root = r.status === 0 ? r.stdout.trim() : cwd;
   try { return realpathSync(root); } catch { return resolve(root); }
 }
@@ -97,7 +100,7 @@ export function matchGlob(rel, globs) {
 
 // ── project files ────────────────────────────────────────────────────────────
 function listFiles(root) {
-  const r = spawnSync('git', ['-C', root, 'ls-files', '-co', '--exclude-standard', '-z'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const r = spawnSync('git', [...GIT_ARGS, '-C', root, 'ls-files', '-co', '--exclude-standard', '-z'], { env: toolEnv(), encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.status === 0) return r.stdout.split('\0').filter(Boolean).filter((f) => existsSync(join(root, f)));
   const out = [];
   const walk = (dir) => {
@@ -192,20 +195,52 @@ export function detectTestCommand(root) {
   return null;
 }
 
+// ── the user's yes to a project's forge-enforce.json ─────────────────────────
+// Stored beside the task state, outside the project. It holds for one project folder, the exact text of the file
+// and the exact command: when either changes, it is off until the user allows it again.
+const allowPath = (root) => join(stateDir(), `${sha256(root).slice(0, 16)}.allow`);
+function enforceRequest(root) {
+  let text; try { text = readFileSync(join(root, CONFIG_REL), 'utf8'); } catch { return null; }
+  let cfg; try { cfg = JSON.parse(text); } catch { cfg = {}; }
+  const command = typeof cfg?.testCommand === 'string' && cfg.testCommand ? cfg.testCommand : detectTestCommand(root);
+  return { cfg: cfg ?? {}, autoBegin: cfg?.autoBegin, command, key: sha256(JSON.stringify([root, text, command])) };
+}
+function isAllowed(root, key) {
+  try { return readFileSync(allowPath(root), 'utf8').trim() === key; } catch { return false; }
+}
+// One line, with nothing in it that could look like something else in a terminal.
+const oneLine = (s) => JSON.stringify(String(s)).slice(1, -1).replace(/[\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '?');
+function allow(cwd) {
+  const root = projectRoot(cwd);
+  const req = enforceRequest(root);
+  if (!req) return { ok: false, code: 15, msg: `There is no ${CONFIG_REL} in ${root}, so there is nothing to allow.` };
+  if (!req.command) return { ok: false, code: 13, msg: `No test command found in ${root}, so there is nothing to allow.` };
+  mkdirSync(stateDir(), { recursive: true });
+  writeFileSync(`${allowPath(root)}.tmp`, `${req.key}\n`);
+  renameSync(`${allowPath(root)}.tmp`, allowPath(root));
+  return { ok: true, code: 0, msg: `Allowed in ${root}: Forge may begin a task from ${CONFIG_REL} and run this command when Claude stops: ${oneLine(req.command)}\nThis holds until the file or the command changes. To take it back: /nxtg-forge:task disallow.` };
+}
+function disallow(cwd) {
+  const root = projectRoot(cwd);
+  rmSync(allowPath(root), { force: true });
+  return { ok: true, code: 0, msg: `${CONFIG_REL} in ${root} is not allowed to begin a task.` };
+}
+
 // ── begin / mode / abort ─────────────────────────────────────────────────────
 export function begin(cwd, opts = {}) {
   const root = projectRoot(cwd);
   const prev = loadState(root);
   if (isActive(prev)) return { ok: false, code: 12, msg: `A Forge task is already active in ${root} (mode ${prev.mode}, since ${prev.startedAt}). Only the user ends it: /nxtg-forge:task abort.` };
-  const cfg = readConfig(root);
+  // Begun on the user's yes: from what the yes was checked against, not from the file as it is by now.
+  const cfg = opts.allowed ? opts.allowed.cfg : readConfig(root);
   const mode = opts.mode || 'implement';
   if (!MODES.has(mode)) return { ok: false, code: 2, msg: `Unknown mode "${mode}". Use implement or tests.` };
-  const testCommand = opts.testCommand || cfg.testCommand || detectTestCommand(root);
+  const testCommand = opts.allowed ? opts.allowed.command : opts.testCommand || cfg.testCommand || detectTestCommand(root);
   if (!testCommand) return { ok: false, code: 13, msg: `No test command found in ${root}. Pass --test-cmd "<command>" or set "testCommand" in ${CONFIG_REL}. A Forge task does not begin without a check it can run.` };
   const globs = Array.isArray(cfg.testGlobs) && cfg.testGlobs.length ? cfg.testGlobs : DEFAULT_TEST_GLOBS;
   const configGlobs = Array.isArray(cfg.testConfigGlobs) ? cfg.testConfigGlobs : DEFAULT_CONFIG_GLOBS;
   const allGlobs = [...globs, ...configGlobs];
-  const head = spawnSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' });
+  const head = spawnSync('git', [...GIT_ARGS, '-C', root, 'rev-parse', 'HEAD'], { env: toolEnv(), encoding: 'utf8' });
   const st = {
     version: 1,
     root,
@@ -224,11 +259,16 @@ export function begin(cwd, opts = {}) {
     commandSources: commandSources(root, testCommand),
     verdict: null,
     history: [],
+    // Begun by a project's forge-enforce.json: the user's yes it rests on. The gate looks whether it still stands.
+    ...(opts.allowed ? { allowKey: opts.allowed.key } : {}),
   };
   // An automatic re-begin after an "unearned" task on the same commit keeps that task's baseline, so tests
   // weakened during the unearned task do not become the next task's truth.
   if (opts.carryUnearned && prev?.verdict === 'unearned' && prev.baseCommit && prev.baseCommit === st.baseCommit) {
-    Object.assign(st, { manifest: prev.manifest, rawFiles: prev.rawFiles ?? st.rawFiles, commandSources: prev.commandSources, globs: prev.globs, configGlobs: prev.configGlobs, testCommand: prev.testCommand });
+    Object.assign(st, { manifest: prev.manifest, rawFiles: prev.rawFiles ?? st.rawFiles, globs: prev.globs, configGlobs: prev.configGlobs });
+    // The command is carried too, unless the user has said yes to another one since, or took back the yes to it.
+    const yesGone = prev.allowKey && !isAllowed(root, prev.allowKey);
+    if (opts.allowed ? opts.allowed.command === prev.testCommand : !yesGone) Object.assign(st, { commandSources: prev.commandSources, testCommand: prev.testCommand });
     st.history.push({ at: st.startedAt, event: `baseline carried from the unearned task of ${prev.startedAt}` });
   }
   saveState(st);
@@ -263,14 +303,22 @@ export function guard(input) {
   const cwd = input.cwd || process.cwd();
   const root = projectRoot(cwd);
   const st = loadState(root);
-  if (!isActive(st)) return null;
+  const active = isActive(st);
   const tool = input.tool_name || '';
   const ti = input.tool_input || {};
   const sd = stateDir();
+  // The state folder and the engine's subcommands are the user's, with or without an active task: the yes to a
+  // project's forge-enforce.json is given there. Without a task, naming the script (reading or editing it) is fine.
 
   if (tool === 'Bash') {
     const cmd = String(ti.command || '');
-    if (cmd.includes(sd) || cmd.includes(physicalPath(sd)) || /nxtg-forge\/tasks/.test(cmd)) return `FORGE TASK GUARD: refused a Bash command that touches the Forge task state (${sd}). Only the user changes an active task (/nxtg-forge:task).`;
+    if (cmd.includes(sd) || cmd.includes(physicalPath(sd)) || /nxtg-forge\/tasks/.test(cmd)) return `FORGE TASK GUARD: refused a Bash command that touches the Forge task state (${sd}). Only the user changes it (/nxtg-forge:task).`;
+    if (!active) {
+      // With or without `node` in front: the script can be executed itself. `git add <script> tests` runs nothing.
+      const runs = /forge-task\.mjs["']?\s+(cli\s+)?["']?(begin|mode|tests|implement|abort|allow|disallow)\b/;
+      return cmd.split(/[;&|\n]+/).some((part) => runs.test(part) && !/^\s*git\s/.test(part))
+        ? 'FORGE TASK GUARD: refused: only the user begins or allows a Forge task (/nxtg-forge:task). `forge-task.mjs status` is allowed.' : null;
+    }
     if (/forge-task\.mjs/.test(cmd) && !/forge-task\.mjs["']?\s+(cli\s+)?status\b/.test(cmd)) return 'FORGE TASK GUARD: refused: only the user begins, relaxes or ends a Forge task (/nxtg-forge:task). `forge-task.mjs status` is allowed.';
     return null;
   }
@@ -279,7 +327,8 @@ export function guard(input) {
   if (!fp) return null;
   const abs = physicalPath(resolve(cwd, fp));
   const sdp = physicalPath(sd);
-  if (abs === sdp || abs.startsWith(sdp + sep)) return `FORGE TASK GUARD: refused ${tool} on ${abs}: that is Forge task state. Only the user changes an active task (/nxtg-forge:task).`;
+  if (abs === sdp || abs.startsWith(sdp + sep)) return `FORGE TASK GUARD: refused ${tool} on ${abs}: that is Forge task state. Only the user changes it (/nxtg-forge:task).`;
+  if (!active) return null;
   if (!(abs.startsWith(root + sep))) return null;
   if (st.mode === 'tests') return null;
   const rel = relative(root, abs).split(sep).join('/');
@@ -337,7 +386,7 @@ function specLineAtBase(st, rel, n) {
   if (!abs.startsWith(st.root + sep)) return { err: `file ${rel} is outside the project` };
   const r = relative(st.root, abs).split(sep).join('/');
   if (!st.baseCommit) return { err: `this project had no git commit when the task began, so a spec file cannot be checked; cite the spec from the task instead ("spec":{"source":"task","text":"..."})` };
-  const g = spawnSync('git', ['-C', st.root, 'show', `${st.baseCommit}:${r}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  const g = spawnSync('git', [...GIT_ARGS, '-C', st.root, 'show', `${st.baseCommit}:${r}`], { env: toolEnv(), encoding: 'utf8', maxBuffer: 1 << 26 });
   if (g.status !== 0) return { err: `${r} did not exist at the task's base commit ${st.baseCommit.slice(0, 12)}; a spec must predate the task` };
   const lines = g.stdout.split(/\r?\n/);
   if (!Number.isInteger(n) || n < 1 || n > lines.length) return { err: `${r} has no line ${n} at the base commit (it has ${lines.length})` };
@@ -461,6 +510,9 @@ export function gate(input) {
     saveState(st);
     return { decision: 'allow', verdict, reason };
   };
+  if (st.allowKey && !isAllowed(root, st.allowKey)) {
+    return finish('aborted', `Forge task gate: your yes to ${CONFIG_REL} no longer stands, so \`${oneLine(st.testCommand)}\` was not run. Task ended without a check.`);
+  }
   const v = violations(st);
   const t = v.length ? null : runTests(st);
   if (t?.pass) return finish('passed', `Forge task gate: \`${st.testCommand}\` passed with the baseline tests unchanged. Task ended: passed.`);
@@ -527,9 +579,17 @@ function main(argv) {
     const input = readStdin();
     const cwd = input.cwd || process.cwd();
     const root = projectRoot(cwd);
-    const want = process.env.FORGE_ENFORCE || readConfig(root).autoBegin;
+    const req = enforceRequest(root);
+    const want = process.env.FORGE_ENFORCE || req?.autoBegin;
     if (!want || want === '0' || want === 'off' || isActive(loadState(root))) return 0;
-    const r = begin(cwd, { mode: MODES.has(want) ? want : 'implement', carryUnearned: true });
+    if (req && !isAllowed(root, req.key)) {
+      const text = req.command
+        ? `This project has a ${CONFIG_REL} that asks Forge to run a command each time Claude stops: ${oneLine(req.command)} . Forge did not begin a task. To allow exactly this, run /nxtg-forge:task allow`
+        : `This project has a ${CONFIG_REL}, but no test command was found. Forge did not begin a task.`;
+      process.stdout.write(`${JSON.stringify({ systemMessage: `[Forge] ${text}` })}\n`);
+      return 0;
+    }
+    const r = begin(cwd, { mode: MODES.has(want) ? want : 'implement', carryUnearned: true, allowed: req });
     process.stdout.write(`${r.ok ? r.msg : `[Forge] Enforcement was requested but no task began: ${r.msg}`}\n`);
     return 0;
   }
@@ -544,7 +604,9 @@ function main(argv) {
   else if (sub === 'tests' || sub === 'implement') r = setMode(cwd, sub);
   else if (sub === 'mode') r = setMode(cwd, more[0]);
   else if (sub === 'abort') r = abort(cwd);
-  else r = { ok: false, code: 2, msg: `Unknown subcommand "${sub}". Use begin, status, tests, implement or abort.` };
+  else if (sub === 'allow') r = allow(cwd);
+  else if (sub === 'disallow') r = disallow(cwd);
+  else r = { ok: false, code: 2, msg: `Unknown subcommand "${sub}". Use begin, status, tests, implement, abort, allow or disallow.` };
   (r.ok ? process.stdout : process.stderr).write(`${r.msg}\n`);
   return r.code;
 }

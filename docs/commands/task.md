@@ -96,7 +96,9 @@ Set `FORGE_ENFORCE=implement` in the environment before starting Claude Code, or
 }
 ```
 
-A task begins on the next prompt whenever none is active. Every field is optional. `testGlobs` **replaces** the default test-file globs; `testCommand` overrides detection, which checks in this order: npm, cargo, go, pytest, unittest, make.
+The file is part of the project, and a project can come from someone else, so the file alone starts nothing. Run `/nxtg-forge:task allow` once in the project: it shows the exact command and records your yes outside the project. When the file or the command changes, Forge asks again. `/nxtg-forge:task disallow` takes the yes back.
+
+After that, a task begins on the next prompt whenever none is active. Every field is optional. `testGlobs` **replaces** the default test-file globs; `testCommand` overrides detection, which checks in this order: npm, cargo, go, pytest, unittest, make.
 
 ## Combines With
 
@@ -113,7 +115,7 @@ A task begins on the next prompt whenever none is active. Every field is optiona
 
 ## Tips & Gotchas
 
-- **Not a filesystem integrity boundary:** Task state is stored outside the project. The guard refuses edit-tool writes to it and Bash commands that name its directory or the engine's begin, mode, or abort subcommands in plain text. A glob, variable, or script that reaches the state is not caught. Your own filesystem has no integrity boundary against code you let the agent run.
+- **Not a filesystem integrity boundary:** Task state is stored outside the project. The guard refuses edit-tool writes to it and Bash commands that name its directory or the engine's begin, mode, or abort subcommands in plain text. A glob, variable, link, or script that reaches the state is not caught. Your own filesystem has no integrity boundary against code you let the agent run.
 - **Installed runtime changes are not caught:** The gate runs the test command in the working tree. Changes to `node_modules`, site-packages, or PATH are not caught. A new file that shadows a Python standard-library or test-runner module is caught.
 - **Passing tests are not coverage evidence:** The gate does not check that tests cover new behaviour. It checks that they pass without being weakened.
 - **Test changes are an explicit mode choice:** `tests` relaxes the write guard; `implement` makes the current tests the new baseline.

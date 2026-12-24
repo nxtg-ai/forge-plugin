@@ -16,6 +16,9 @@ if [ -z "$FILE_PATH" ]; then
     fi
 fi
 
+# A relative name gets "./", so a name that begins with a dash is never read as an option.
+case "$FILE_PATH" in ""|/*) ;; *) FILE_PATH="./$FILE_PATH" ;; esac
+
 # If no file path, allow
 [ -z "$FILE_PATH" ] && exit 0
 

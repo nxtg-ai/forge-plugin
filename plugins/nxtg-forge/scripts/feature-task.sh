@@ -67,21 +67,31 @@ if ! ROOT="$(project_root)"; then
 fi
 cd "$ROOT"
 
+# A project may come from someone else, and a link in its .forge/ can lead out of it. Nothing is written through one.
+no_link() {
+  local p
+  for p in "$@"; do
+    [[ -L "$p" ]] && { echo "$ROOT/$p is a link, so nothing was written. Replace it with a real file or folder." >&2; exit 1; }
+  done
+  return 0
+}
+no_link .forge .forge/feature-requests .forge/plan.md .forge/tasks
 mkdir -p .forge/feature-requests
 last=0
 for f in .forge/feature-requests/F-[0-9][0-9][0-9]*.md; do
-  [[ -e "$f" ]] || continue
-  n="${f##*/F-}"; n="${n%.md}"
-  [[ "$n" =~ ^[0-9]+$ ]] || continue
+  [[ -e "$f" || -L "$f" ]] || continue
+  n="${f##*/F-}"; n="${n%%.*}" # F-001.md and its backup F-001.plan-before.md
+  [[ "$n" =~ ^[0-9]{3,9}$ ]] || continue
   (( 10#$n > last )) && last=$((10#$n))
 done
 SPEC="$(printf '.forge/feature-requests/F-%03d.md' $((last + 1)))"
-printf '## %s\n\n%s\n' "$TITLE" "$DESCRIPTION" > "$SPEC"
+( set -C; printf '## %s\n\n%s\n' "$TITLE" "$DESCRIPTION" > "$SPEC" ) # set -C: never over something that exists
 
 PLAN=.forge/plan.md
 BACKUP=""
-if [[ -s "$PLAN" ]]; then
+if [[ -f "$PLAN" && -s "$PLAN" ]]; then
   BACKUP="${SPEC%.md}.plan-before.md"
+  [[ ! -e "$BACKUP" && ! -L "$BACKUP" ]] || { echo "$ROOT/$BACKUP exists already, so nothing was written." >&2; exit 1; }
   cp -p "$PLAN" "$BACKUP"
 fi
 
@@ -97,9 +107,9 @@ fi
 # Put the user's plan back, with this run's plan below it.
 if [[ -n "$BACKUP" ]]; then
   generated="$(cat "$PLAN" 2>/dev/null || true)"
-  if ! { cat "$BACKUP"
+  if ! PLAN_NEW="$(mktemp .forge/.plan.XXXXXX)" || ! cp -p "$BACKUP" "$PLAN_NEW" || ! { cat "$BACKUP"
          printf '\n\n---\n\n<!-- Added by /nxtg-forge:feature (%s): forge plan --generate --spec output. The plan above is kept as it was. -->\n\n' "$SPEC"
-         printf '%s\n' "$generated"; } > "$PLAN.tmp" || ! mv "$PLAN.tmp" "$PLAN"; then
+         printf '%s\n' "$generated"; } > "$PLAN_NEW" || ! mv -f "$PLAN_NEW" "$PLAN"; then
     echo "could not restore $PLAN; the plan as it was is saved at $BACKUP" >&2
     exit 1
   fi
