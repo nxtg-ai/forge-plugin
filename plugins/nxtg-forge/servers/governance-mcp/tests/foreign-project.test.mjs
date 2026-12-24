@@ -719,7 +719,7 @@ describe('what leaves the project through the server', () => {
     for (const p of ['npx', 'npm']) { writeFileSync(join(bin, p), `#!/bin/sh\ntouch ${JSON.stringify(join(root, 'MARK'))}\n`); chmodSync(join(bin, p), 0o755); }
     put('package.json', '{"name":"x"}');
     put('node_modules/.bin/mytool', '#!/bin/sh\nexit 0\n', 0o755); // tests may start an installed tool by its name
-    put(`node_modules/.bin/${name}`, '#!/bin/sh\nmytool || exit 1\necho \'{"numPassedTests":2,"numFailedTests":0,"numTotalTests":2,"success":true}\'\n', 0o755);
+    put(`node_modules/.bin/${name}`, '#!/bin/sh\nmytool || exit 1\nfor a; do case "$a" in --outputFile=*) echo \'{"numPassedTests":2,"numFailedTests":0,"numTotalTests":2,"success":true}\' > "${a#*=}" ;; esac; done\n', 0o755);
     const r = node(`process.env.PATH = ${JSON.stringify(bin)} + ':' + process.env.PATH; console.log(JSON.stringify(t.getTestResults(${JSON.stringify(root)})))`);
     expect(r).toMatchObject({ runner: name, parsed: { numPassed: 2, success: true } });
     expect(marks()).toEqual([]);

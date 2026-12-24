@@ -24,16 +24,17 @@ it('whichCmd finds name.exe on Windows, and only there', () => {
 });
 
 describe('forge_run_tests', () => {
-  it.each(['vitest', 'jest'])('%s is there but the shell tools are not: not measured, with the reason', (runner) => {
-    put(`p/node_modules/.bin/${runner}`); put('p/package.json', '{}'); mkdirSync(join(tmp, 'empty'));
+  it.each(['vitest', 'jest'])('%s is measured also when no other tool is on the PATH', (runner) => {
+    put(`p/node_modules/.bin/${runner}`, `#!/bin/sh\nfor a; do case "$a" in --outputFile=*) echo '{"numPassedTests":1,"numFailedTests":0,"numTotalTests":1,"success":true}' > "\${a#*=}" ;; esac; done\n`);
+    put('p/package.json', '{}'); mkdirSync(join(tmp, 'empty'));
     vi.stubEnv('PATH', join(tmp, 'empty'));
-    expect(getTestResults(join(tmp, 'p'))).toEqual({ runner, raw: null, parsed: null, notMeasured: 'tail not available' });
+    expect(getTestResults(join(tmp, 'p'))).toMatchObject({ runner, parsed: { numPassed: 1, numTotal: 1 } });
   });
 
-  it("finds pytest in a Windows environment folder", () => {
-    put('p/.venv/Scripts/pytest.exe'); mkdirSync(join(tmp, 'empty'));
+  it('finds pytest in a Windows environment folder', () => {
+    put('p/.venv/Scripts/pytest.exe', '#!/bin/sh\necho "1 passed"\n'); mkdirSync(join(tmp, 'empty'));
     vi.stubEnv('PATH', join(tmp, 'empty'));
-    expect(getTestResults(join(tmp, 'p'))).toMatchObject({ runner: 'pytest', notMeasured: 'tail not available' });
+    expect(getTestResults(join(tmp, 'p'))).toEqual({ runner: 'pytest', raw: '1 passed', parsed: null });
   });
 });
 

@@ -14,10 +14,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 - **The marketplace serves v3.14.20.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.20` at its release commit, so `claude plugin update` delivers it.
 - The README and the troubleshooting page say what native Windows does not measure. We took it from runs on Windows.
+- **Claude gets notes from three hooks for the first time, so you will see it react to them.** After an edit they look at the lines that the edit added, and tell Claude about: a cast `as any` in TypeScript or a fixed localhost address; a new report or summary in the project root; what Semgrep finds, when Semgrep is installed. They never block. Until now two of them read the wrong field and never fired, and nothing they or the Semgrep hook printed reached Claude. `FORGE_QUIET_HOOKS=1` switches the notes off.
+- Their old rules against `console.log`, `unwrapErr()` and most Markdown files in the project root are gone.
 - The pages on `forge_check_drift` say what it does: it compares completed tasks with `SPEC.md`. It does not check an architecture, a plan or the code.
 
 ### Fixed
 
+- **`forge_run_tests` gives the right counts with every Vitest from 0.34 to 5 and Jest from 24 to 30.** With Vitest 5 and 0.34 it gave none, and Vitest 5 left a `.vitest` folder in your project. pytest from the project's own `.venv` now starts also when it is not on the PATH.
+- The Semgrep hook also looks at notebook cells, and no longer leaves a marker file in `/tmp` after every edit.
 - **A check that cannot run says why, and names the right thing.** On native Windows, a test run came back empty without a reason; it now says "not measured". Installed programs such as git are no longer named as missing.
 - `/nxtg-forge:status` says when the orchestrator server cannot start because no `bash` is on the PATH. Before, it said that the server had started and did not answer.
 - The dashboard gives a link that a browser opens when the path has a space in it, or on Windows.

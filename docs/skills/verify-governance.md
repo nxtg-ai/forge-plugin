@@ -1,6 +1,6 @@
 # Verify Governance
 
-> Teaches agents to investigate governance concerns with evidence gathering, structured analysis, and clear verdicts -- turning hook warnings into actionable decisions.
+> Teaches agents to investigate governance concerns with evidence gathering, structured analysis, and clear verdicts -- turning hook notes into actionable decisions.
 
 | | |
 |---|---|
@@ -11,15 +11,15 @@
 
 ## What It Provides
 
-Verify Governance encodes the investigation protocol for ruling on one governance concern: a warning from the `governance-check` hook, a test that does not match its implementation, or a change that may be out of scope. The hook is advisory: it prints a warning and adds a line to the sentinel log, and never blocks. This skill teaches agents how to gather evidence, analyze the concern, and produce a structured verdict with a clear recommendation.
+Verify Governance encodes the investigation protocol for ruling on one governance concern: a note from the `governance-check` hook, a test that does not match its implementation, or a change that may be out of scope. The hook is advisory: it gives Claude a note, puts it into the sentinel log, and never blocks. This skill teaches agents how to gather evidence, analyze the concern, and produce a structured verdict with a clear recommendation.
 
-Without this skill, agents either blindly accept hook warnings (reverting valid changes) or blindly dismiss them (ignoring real problems). With it, agents follow a four-step forensic protocol: identify the concern, gather evidence from implementation files, produce a verdict with cited line numbers, and optionally log the result to the governance sentinel.
+Without this skill, agents either blindly accept hook notes (reverting valid changes) or blindly dismiss them (ignoring real problems). With it, agents follow a four-step forensic protocol: identify the concern, gather evidence from implementation files, produce a verdict with cited line numbers, and optionally log the result to the governance sentinel.
 
 The skill is invocable directly via `/nxtg-forge:verify-governance` and can analyze specific files, the most recent concern, or all pending concerns in batch.
 
 ## When It Activates
 
-- When the `governance-check` hook has printed a "GOVERNANCE: N violation(s)" warning
+- When the `governance-check` hook has given a note ("Forge advice, nothing is blocked. ...")
 - When verifying that a test change aligns with the actual implementation behavior
 - When checking whether a code change is within the current project scope
 
@@ -39,11 +39,11 @@ Every verdict includes: the concern summary, source (which hook or check), an ev
 
 ### Integration Points
 
-This skill coordinates with three other components: the oracle agent (shares governance analysis patterns), the guardian agent (coordinates on quality concerns), and the `governance-check` hook (rules on its warnings). Understanding these integration points helps agents know when verify-governance is the right tool vs. when to defer to another component.
+This skill coordinates with three other components: the oracle agent (shares governance analysis patterns), the guardian agent (coordinates on quality concerns), and the `governance-check` hook (rules on its notes). Understanding these integration points helps agents know when verify-governance is the right tool vs. when to defer to another component.
 
 ## How to Leverage It
 
-Invoke `/nxtg-forge:verify-governance` after a warning, or ask the agent to verify a specific governance concern. Provide the file path for targeted analysis.
+Invoke `/nxtg-forge:verify-governance` after a note, or ask the agent to verify a specific governance concern. Provide the file path for targeted analysis.
 
 ### Example: Test Assertion Mismatch
 ```

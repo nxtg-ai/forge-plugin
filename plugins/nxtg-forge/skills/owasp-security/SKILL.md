@@ -168,8 +168,8 @@ db.Query("SELECT * FROM orders WHERE id = $1 AND user_id = $2", orderID, userID)
 ### DETECT — Semgrep (advisory)
 
 After every source-file Write/Edit, `security-semgrep-scan.sh` runs
-`semgrep scan --config auto` on that one file and prints up to 5 findings. It **never
-blocks**. If Semgrep is not installed it prints a hint once and no-ops — so silence is
+`semgrep scan --config auto` on that one file and gives Claude up to 5 findings in the lines
+the edit added. It **never blocks**. If Semgrep is not installed it does nothing — so silence is
 not a clean bill. Run a full scan yourself when hardening:
 ```bash
 semgrep scan --config auto --config "p/owasp-top-ten" --config "p/secrets" .

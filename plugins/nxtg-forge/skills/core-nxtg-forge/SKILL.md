@@ -142,7 +142,7 @@ Two distinct sets — do not conflate them:
 - Everything else is **advisory / non-blocking**: `pre-task` (UserPromptSubmit),
   `post-task`/`audit-root-cleanliness`/`smoke-test-reminder` (Stop),
   `enforce-file-placement`/`governance-check`/`security-semgrep-scan` (PostToolUse).
-- `FORGE_QUIET_HOOKS=1` silences `[Info]`/`[Success]`; `FORGE_HOOK_VERBOSE=1` adds diagnostics.
+- `FORGE_QUIET_HOOKS=1` silences `[Info]`/`[Success]` and the notes of the three PostToolUse hooks; `FORGE_HOOK_VERBOSE=1` adds diagnostics.
 
 ## Governance Health
 

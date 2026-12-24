@@ -49,7 +49,7 @@ These run automatically before every tool call. You don't invoke them — they p
 - **SQL Guard**: Blocks string concatenation with SQL keywords (use parameterized queries)
 
 ### Phase 2: DETECT (Automatic + On-Demand — Semgrep SAST)
-The PostToolUse semgrep-scan hook runs Semgrep on every file write/edit automatically.
+The PostToolUse semgrep-scan hook runs Semgrep, when it is installed, after every write or edit of a source file, and gives Claude what it finds in the added lines.
 
 For on-demand scanning, use the CLI, when semgrep is installed:
 ```bash

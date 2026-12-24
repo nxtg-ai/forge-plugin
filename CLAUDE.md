@@ -121,9 +121,9 @@ plugins/nxtg-forge/
 | Stop | `audit-root-cleanliness.sh` | Flag unnecessary root files |
 | Stop | `smoke-test-reminder.sh` | Remind to test after server/test changes |
 | Stop | `required-output.sh` | Gate `/nxtg-forge:status`, `/nxtg-forge:gap-analysis`, `/nxtg-forge:feature` until required output is present |
-| PostToolUse (Write) | `enforce-file-placement.sh` | Enforce file organization |
-| PostToolUse (Write/Edit/NotebookEdit) | `governance-check.sh` | Advisory code quality check |
-| **PostToolUse (Write/Edit/NotebookEdit)** | `security-semgrep-scan.sh` | Auto-runs Semgrep SAST on every file write/edit |
+| PostToolUse (Write) | `enforce-file-placement.sh` | Note to Claude: a new report or summary in the project root |
+| PostToolUse (Write/Edit/NotebookEdit) | `governance-check.sh` | Note to Claude: added `as any` casts and fixed localhost addresses |
+| **PostToolUse (Write/Edit/NotebookEdit)** | `security-semgrep-scan.sh` | Note to Claude: Semgrep findings in the added lines, when Semgrep is installed |
 
 PreToolUse security hooks are **BLOCKING** (exit 2 = deny tool call). Enforcement/loop hooks (`task-enforce.sh`, `ceo-loop-stop.sh`, `required-output.sh`) block only when active; all other hooks are **advisory** (non-blocking).
 
@@ -131,7 +131,7 @@ PreToolUse security hooks are **BLOCKING** (exit 2 = deny tool call). Enforcemen
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `FORGE_QUIET_HOOKS=1` | off | Suppresses all `[Info]` and `[Success]` output from every hook. Set in ORBIT/autonomous loops (Wolf, Emma, Kestrel) to eliminate per-prompt noise. Actionable `[Warning]`/`[Error]` messages still emit. |
+| `FORGE_QUIET_HOOKS=1` | off | Suppresses all `[Info]` and `[Success]` output from every hook, and the notes of the three PostToolUse hooks. Set in ORBIT/autonomous loops (Wolf, Emma, Kestrel) to eliminate per-prompt noise. Actionable `[Warning]`/`[Error]` messages still emit. |
 | `FORGE_HOOK_VERBOSE=1` | off | Enables diagnostic brackets (`Pre-task hook triggered`, `Pre-task checks complete`) that are hidden by default. Use when debugging hook behavior. |
 
 **Uncommitted-changes advisory thresholds** (`pre-task.sh`):

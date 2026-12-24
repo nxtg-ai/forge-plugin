@@ -12,15 +12,15 @@
 
 ## What It Does
 
-The Governance Verifier rules on one governance concern: a test change without a matching implementation, an edit outside the scope of the current work, a possible breaking change, or a warning that a Forge hook has printed. It gathers evidence, analyzes the situation, and delivers a structured verdict: JUSTIFIED or REVERT RECOMMENDED.
+The Governance Verifier rules on one governance concern: a test change without a matching implementation, an edit outside the scope of the current work, a possible breaking change, or a note from a Forge hook. It gathers evidence, analyzes the situation, and delivers a structured verdict: JUSTIFIED or REVERT RECOMMENDED.
 
-No hook starts it. The `governance-check` hook prints an advisory warning and adds a line to the sentinel log; it never blocks. When you want to know whether such a warning matters, ask Claude for the Governance Verifier.
+No hook starts it. The `governance-check` hook gives Claude a note about what an edit added, and puts it into the sentinel log; it never blocks. When you want to know whether such a note matters, ask Claude for the Governance Verifier.
 
 It is intentionally limited in scope. It does not make changes automatically, does not override user decisions, and does not block indefinitely. It provides evidence and a recommendation, then gets out of the way. The developer makes the final call.
 
 ## When to Use It
 
-- **A warning from a hook**: When `governance-check` has printed a warning, for example about an `as any` cast, and you want to know whether the code is justified.
+- **A note from a hook**: When `governance-check` has given Claude a note, for example about an `as any` cast, and you want to know whether the code is justified.
 - **Test-implementation mismatch verification**: When test expectations change and you need to verify that the test change aligns with actual implementation behavior.
 - **Scope validation**: When edits touch files outside the current directive's boundaries and you need a quick ruling on whether the scope expansion is justified.
 
@@ -84,7 +84,7 @@ Governance Verifier:
 
 ## Power Use Cases
 
-**After Autonomous Work**: Read the warnings in the sentinel log, and have the Governance Verifier rule on the ones you doubt before you commit.
+**After Autonomous Work**: Read the notes in the sentinel log, and have the Governance Verifier rule on the ones you doubt before you commit.
 
 **Audit Trail for Compliance**: Every verdict is logged to the sentinel log with full evidence. This shows that governance concerns were evaluated with evidence. The log is a plain file in your project, so it is a record and not a proof.
 
@@ -93,7 +93,7 @@ Governance Verifier:
 | Feature | Synergy |
 |---------|---------|
 | **Oracle** | Oracle provides strategic alignment; Governance Verifier provides tactical, per-change verification |
-| **`governance-check` hook** | The hook prints warnings; the Verifier rules on one when you ask |
+| **`governance-check` hook** | The hook gives Claude notes; the Verifier rules on one when you ask |
 | **Guardian agent** | Guardian enforces quality gates; Verifier handles governance disputes |
 | **/nxtg-forge:compliance** | Full compliance check that aggregates Governance Verifier history |
 

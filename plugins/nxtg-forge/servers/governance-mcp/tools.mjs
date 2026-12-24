@@ -10,7 +10,7 @@
 
 import { execFileSync, execSync, spawn } from "child_process";
 import { spawnTied } from "./child.mjs";
-import { writeFileSync, existsSync, readdirSync, statSync, lstatSync, mkdtempSync, accessSync, constants as fsConstants } from "fs";
+import { writeFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync, lstatSync, mkdtempSync, accessSync, constants as fsConstants } from "fs";
 import { join, dirname, delimiter, isAbsolute } from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 import { tmpdir } from "os";
@@ -732,6 +732,8 @@ export function getHealthScore(root = process.env.FORGE_PROJECT_ROOT || process.
 
 /**
  * Auto-detect the test runner (vitest, jest, or pytest) and execute the test suite.
+ * vitest and jest write their result to a file of ours: what they print differs between versions (vitest 5 prints a
+ * path, and leaves the result in the project), and a test can print too.
  * @param {string} [root] - Project root directory (defaults to FORGE_PROJECT_ROOT or cwd)
  * @returns {{ runner: string|null, raw: string|null, parsed: { numPassed: number, numFailed: number, numTotal: number, success: boolean }|null, message?: string, notMeasured?: string }}
  */
@@ -739,61 +741,32 @@ export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.
   const appRoot = findApplicationRoot(root);
   // The project's own tests get the whole environment, and its installed tools by name, as npx and npm test give them.
   const testEnv = { ...process.env, PATH: [join(appRoot, "node_modules", ".bin"), absolutePath(process.env.PATH)].join(delimiter) };
-  const hasVitest = existsSync(join(appRoot, "node_modules", ".bin", "vitest"));
-  const hasJest = existsSync(join(appRoot, "node_modules", ".bin", "jest"));
-  const hasPytest = existsSync(join(appRoot, ".venv", "bin", "pytest")) ||
-    existsSync(join(appRoot, ".venv", "Scripts", "pytest.exe")) ||
-    whichCmd("pytest");
+  const installed = (...at) => { const p = join(appRoot, ...at); return existsSync(p) ? p : null; };
+  const [runner, program, args] =
+    [["vitest", ["run", "--reporter=json"]], ["jest", ["--json"]]]
+      .map(([name, a]) => [name, installed("node_modules", ".bin", name), a]).find(([, p]) => p) ??
+    ["pytest", installed(".venv", "bin", "pytest") ?? installed(".venv", "Scripts", "pytest.exe") ?? whichCmd("pytest"), ["--tb=short", "-q"]];
+  if (!program) return { runner: null, message: "No test runner detected" };
+  const without = (notMeasured, raw = null) => ({ runner, raw, parsed: null, notMeasured });
+  const blocked = toolsMissing([]);
+  if (blocked) return without(blocked);
 
-  let runner = null;
-  let result = null;
-  const blocked = toolsMissing(["tail"]); // each command below ends in a pipe to tail
-
-  if (hasVitest) {
-    runner = "vitest";
-    result = blocked ? null : run("node_modules/.bin/vitest run --reporter=json 2>/dev/null | tail -1", {
-      cwd: appRoot,
-      env: testEnv,
-      timeout: 60000,
-    });
-  } else if (hasJest) {
-    runner = "jest";
-    result = blocked ? null : run("node_modules/.bin/jest --json 2>/dev/null | tail -1", {
-      cwd: appRoot,
-      env: testEnv,
-      timeout: 60000,
-    });
-  } else if (hasPytest) {
-    runner = "pytest";
-    result = blocked ? null : run("pytest --tb=short -q 2>&1 | tail -5", { cwd: appRoot, env: testEnv, timeout: 60000 });
+  const dir = runner === "pytest" ? null : mkdtempSync(join(tmpdir(), "forge-tests-"));
+  try {
+    const file = dir && join(dir, "result.json");
+    const r = spawnTied(program, [...args, ...(file ? [`--outputFile=${file}`] : [])], { cwd: appRoot, env: testEnv, encoding: "utf8", timeout: 60000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    const said = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
+    if (r.error) return without(r.error.code === "ETIMEDOUT" ? "the tests took over 60 s" : `${runner} could not run (${r.error.code})`, said.slice(-2000) || null);
+    if (!file) return { runner, raw: said.split("\n").slice(-5).join("\n").slice(-2000), parsed: null };
+    let result; try { result = JSON.parse(readFileSync(file, "utf8")); } catch { return without(`${runner} wrote no result (exit ${r.status})`, said.slice(-2000) || null); }
+    // Counted test by test: the sum that vitest 0 and 1 give has the skipped tests among the passed ones.
+    const each = (result.testResults ?? []).flatMap((f) => f.assertionResults ?? []);
+    const { numFailedTests: numFailed, numTotalTests: numTotal, success } = result;
+    const numPassed = each.length === numTotal ? each.filter((t) => t.status === "passed").length : result.numPassedTests;
+    return { runner, raw: said.slice(-2000), parsed: { numPassed, numFailed, numTotal, success } };
+  } finally {
+    if (dir) rmSync(dir, { recursive: true, force: true });
   }
-
-  if (!runner) {
-    return { runner: null, message: "No test runner detected" };
-  }
-  if (blocked) return { runner, raw: null, parsed: null, notMeasured: blocked };
-
-  let parsed = null;
-  if (result && (runner === "vitest" || runner === "jest")) {
-    try {
-      parsed = JSON.parse(result);
-    } catch (err) {
-      console.error('[governance-mcp] getTestResults() JSON parse failed:', err.message || err);
-    }
-  }
-
-  return {
-    runner,
-    raw: result?.substring(0, 2000),
-    parsed: parsed
-      ? {
-          numPassed: parsed.numPassedTests ?? parsed.numPassed,
-          numFailed: parsed.numFailedTests ?? parsed.numFailed,
-          numTotal: parsed.numTotalTests ?? parsed.numTotal,
-          success: parsed.success,
-        }
-      : null,
-  };
 }
 
 /**

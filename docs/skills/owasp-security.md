@@ -43,7 +43,7 @@ The inline tables are a triage layer, not findings on their own. Start with the 
 The skill distinguishes three phases:
 
 - **Prevent:** four PreToolUse guards can refuse tool calls with exit 2. The Command Guard checks dangerous Bash patterns; the Secret Shield protects sensitive file paths, including reads; the Injection Guard checks unsafe execution patterns; the SQL Guard checks interpolated queries.
-- **Detect:** the PostToolUse Semgrep scan is advisory. It scans the changed source file when Semgrep is installed. If Semgrep is missing, the hook prints an installation hint once and does nothing; silence is not evidence of a clean scan.
+- **Detect:** the PostToolUse Semgrep scan is advisory. It scans the changed source file, or the new notebook cell, when Semgrep is installed, and gives Claude the rule and the line of what it finds in the added lines. If Semgrep is missing, the hook does nothing; silence is not evidence of a clean scan.
 - **Assess:** the `security` agent uses this skill for a deeper review. Pattern checks do not replace checking authorization, trust boundaries, or the context in which code runs.
 
 The remediation guidance is to use a safe alternative, never bypass a guard. Examples include argument-list process APIs instead of shell interpolation, parameterized SQL instead of string concatenation, and `.env.example` instead of a real secrets file.
