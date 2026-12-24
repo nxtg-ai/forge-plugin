@@ -26,6 +26,8 @@ Or via Homebrew:
 brew install nxtg-ai/tap/forge
 ```
 
+**Use forge 1.8.7 or later.** With an earlier version, a project that someone else made can lead forge to read or overwrite a file outside that project ([GHSA-pgjh-24vm-gv4p](https://github.com/nxtg-ai/forge-orchestrator/security/advisories/GHSA-pgjh-24vm-gv4p)). If `forge --version` prints an older one, get the newest from the [releases page](https://github.com/nxtg-ai/forge-orchestrator/releases/latest).
+
 ## Quick Demo
 
 Four commands to see what the orchestrator does:

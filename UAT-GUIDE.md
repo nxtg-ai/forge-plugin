@@ -666,19 +666,19 @@ CI can adopt `npm test` verbatim once Actions billing is unlocked. The L3 leg is
 
 ### Automated L2 Integration Harness — Pro Builder journey (CI-adoptable)
 
-The L2 path (plugin **and** orchestrator loaded together, the Lego Snap exercised LIVE) is machine-tested by `servers/governance-mcp/tests/integration/l2-journey.mjs` — the phase-2 leg of G-09. It **requires the pinned `forge` binary** on `PATH` (v1.5.2) by design; absence or a version mismatch is a deterministic named failure (`FORGE_ABSENT` / `WRONG_BINARY_VERSION`), never a silent skip.
+The L2 path (plugin **and** orchestrator loaded together, the Lego Snap exercised LIVE) is machine-tested by `servers/governance-mcp/tests/integration/l2-journey.mjs` — the phase-2 leg of G-09. It **requires the pinned `forge` binary** on `PATH` (v1.8.7) by design; absence or a version mismatch is a deterministic named failure (`FORGE_ABSENT` / `WRONG_BINARY_VERSION`), never a silent skip.
 
 ```bash
 cd plugins/nxtg-forge/servers/governance-mcp
 npm ci                 # or npm install
-forge --version        # must report 1.5.2 (test fixture dependency, not a package dep)
+forge --version        # must report 1.8.7 (test fixture dependency, not a package dep)
 npm test               # vitest THEN the live L1 journey THEN the live L2 journey
 # or just the live L2 journey:
 npm run test:l2
 ```
 
 What the L2 harness proves, from a clean temp fixture (`forge init` + rule-based `forge plan --generate`, no network):
-- **Dual handshake + surfaces** — boots BOTH servers from their verbatim `.mcp.json` command specs (Claude Code placeholders expanded); governance advertises exactly the 8 Node tools at the `package.json` version, orchestrator advertises exactly the 11 v1.5.2 tools (live counts; any delta from the pinned surface is reported as a finding, never patched from this repo).
+- **Dual handshake + surfaces** — boots BOTH servers from their verbatim `.mcp.json` command specs (Claude Code placeholders expanded); governance advertises exactly the 8 Node tools at the `package.json` version, orchestrator advertises exactly the 12 v1.8.7 tools (live counts; any delta from the pinned surface is reported as a finding, never patched from this repo).
 - **Cross-server contract (G-04 proven live)** — `forge_get_governance_health` (Node, `{score,grade,checks}`) and `forge_get_health` (Rust, `{drift,findings}`) both return shaped non-error responses with **distinct shapes** (no runtime collision), and the fixture identity is bound identically on both sides (`forge_get_governance_state.project.name` == `forge_get_state.project_name` == `l2-fixture`).
 - **Task lifecycle (durable-state value-proof)** — `forge_get_tasks`→`forge_claim_task`→`forge_complete_task` transitions `.forge/state.json` `task_summary` (completed↑, pending↓), flips `.forge/tasks/T-001.json` to `completed`, and appends `task_assigned`+`task_completed` to `.forge/events.jsonl` — read from the files, not just the tool text.
 - **Deterministic failure** — the check functions (`tests/lib/checks.mjs`, shared with the live journey) are covered by seeded-defect controls (`l2-checks.test.mjs`): wrong binary version, a missing/extra Rust tool, a cross-server identity mismatch, and an un-applied lifecycle each make the suite fail.
@@ -691,7 +691,7 @@ The L3 path (all three products snapped together — plugin governance/orchestra
 
 ```bash
 cd plugins/nxtg-forge/servers/governance-mcp
-npm ci && forge --version         # forge 1.5.2
+npm ci && forge --version         # forge 1.8.7
 # forge-ui at the sibling ../../../../forge-ui, or set FORGE_UI_DIR:
 npm test                          # vitest → live L1 → live L2 → live L3
 # or just the live L3 journey:
