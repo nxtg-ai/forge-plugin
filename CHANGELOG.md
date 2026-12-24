@@ -10,14 +10,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Changed
+
+- **The marketplace serves v3.14.17.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.17` at its release commit, so `claude plugin update` delivers the security fix.
+
 ## [3.14.17] — 2026-12-24
+
+**Security release: update if you open projects that came from someone else** and run Forge's report commands there. The [release notes](https://github.com/nxtg-ai/forge-plugin/releases/tag/v3.14.17) say who is affected and how to update.
+
+### Security
+
+- Reports that ask npm, for example in `/nxtg-forge:status`, no longer send anything to a server that the project names ([GHSA-wv69-gcmg-3gg6](https://github.com/nxtg-ai/forge-plugin/security/advisories/GHSA-wv69-gcmg-3gg6)).
 
 ### Changed
 
+- A tool that is not installed in the project is reported as not installed. Forge starts installed tools such as `tsc` directly and no longer fetches one with `npx`.
+- A report is "not measured" when the project's `.npmrc` names its own registry.
+- Links to files are no longer counted as files of their own in the code metrics.
 - **The marketplace serves v3.14.16.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.16` at its release commit, so `claude plugin update` delivers the security fixes.
 
 ### Fixed
 
+- The CEO loop reads start times in every time zone, and a loop that has ended stays ended in a forked session.
 - **Every tool says the same about a project's tests.** Rust tests beside the code, Python's `tests.py` and Cypress files gave 0 test files next to a count of test cases, and the committed-tree score said there were no tests. A Rust or Python file that holds test cases now counts as a test file, and both scores use one definition of test and source files.
 - **`/nxtg-forge:update` works for installs from before v3.6.0.** They have the name `forge@forge`, which `claude plugin update` does not find, so the command left the old version in place. It now moves them to `nxtg-forge@nxtg-forge`. The README and the update page have the same steps for a terminal.
 
