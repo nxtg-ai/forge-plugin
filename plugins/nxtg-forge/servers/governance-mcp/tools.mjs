@@ -1511,7 +1511,7 @@ export const GOVERNANCE_SCORE_RUBRIC = {
       { check: "Test Coverage", max: 20, input: "git ls-files density (test/source file ratio)", mode: "density" },
       { check: "README",        max: 10, input: "git ls-files README.md" },
       { check: "CLAUDE.md",     max: 10, input: "git ls-files CLAUDE.md" },
-      { check: "Type Safety",   max: 10, input: "git show HEAD:tsconfig.json compilerOptions, or git ls-files Cargo.toml" },
+      { check: "Type Safety",   max: 10, input: "git show HEAD:tsconfig.json compilerOptions, or git ls-files Cargo.toml / go.mod" },
       { check: "File Size",     max: 10, input: "git show HEAD:<src> line count" },
       { check: "Security",      max: 15, input: "git ls-files .env + git grep HEAD (secrets/eval)", note: "npm-audit excluded (env-band)" },
     ],
@@ -1616,7 +1616,7 @@ export function getGovernanceScore(root = process.env.FORGE_PROJECT_ROOT || proc
     checks.push({ name: "CLAUDE.md", status: "warn", points: 0, note: "Recommended for AI-assisted development" });
   }
 
-  // ── 5. Type Safety (0-10 pts) — read committed tsconfig / jsconfig / Cargo.toml ─
+  // ── 5. Type Safety (0-10 pts) — read committed tsconfig / jsconfig / Cargo.toml / go.mod ─
   const tsTypeSafety = (() => {
     const tsContent = committed("tsconfig.json");
     if (tsContent) {

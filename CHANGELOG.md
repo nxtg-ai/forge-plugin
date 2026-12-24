@@ -15,6 +15,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **The marketplace serves v3.14.18.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.18` at its release commit, so `claude plugin update` delivers it.
 - The `wordsmith` agent page names the plugin's own install command in its example.
 
+### Fixed
+
+- **A Go project no longer loses the 10 Type Safety points.** The check looked only for a TypeScript config, but Go's compiler checks every type (#245, thanks @jay23606).
+
 ## [3.14.18] — 2026-12-24
 
 **Two checks said yes without having looked; both work now.** The [release notes](https://github.com/nxtg-ai/forge-plugin/releases/tag/v3.14.18) say what to do if you relied on them.
