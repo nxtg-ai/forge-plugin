@@ -205,10 +205,24 @@ describe('companion launcher binds the Forge project root, not the session subdi
     expect(r.standIn).toContain(`${open} can be written by another user`);
   });
   it('Forge state owned by another user is never bound', () => {
-    const bin = mkdtempSync(join(root, 'id-bin-'));
-    writeFileSync(join(bin, 'id'), '#!/bin/bash\nif [ "$1" = -u ]; then echo 4242; exit 0; fi\nexec /usr/bin/id "$@"\n');
-    chmodSync(join(bin, 'id'), 0o755);
-    const r = launch(join(home, 'proj', 'src', 'deep'), { PATH: `${bin}:/usr/bin:/bin` });
+    const d = join(home, 'proj', 'src', 'deep');
+    let r;
+    if (process.getuid?.() === 0) {
+      // The launcher trusts root's files, so for root a stand-in `id` cannot make them look like someone else's (#223).
+      // Root can really give them away: the whole project, or the launcher falls back to the session's own folder.
+      const own = (owner) => expect(spawnSync('chown', ['-R', owner, join(home, 'proj')]).status).toBe(0);
+      try {
+        own('4242:4242');
+        r = launch(d);
+      } finally {
+        own('0:0');
+      }
+    } else {
+      const bin = mkdtempSync(join(root, 'id-bin-'));
+      writeFileSync(join(bin, 'id'), '#!/bin/bash\nif [ "$1" = -u ]; then echo 4242; exit 0; fi\nexec /usr/bin/id "$@"\n');
+      chmodSync(join(bin, 'id'), 0o755);
+      r = launch(d, { PATH: `${bin}:/usr/bin:/bin` });
+    }
     expect(r.bound).toBe(null);
     expect(r.standIn).toContain('can be written by another user');
   });
