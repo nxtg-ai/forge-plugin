@@ -45,7 +45,7 @@ For a non-interactive status overview, use `/nxtg-forge:status`. For going direc
 ```
 NXTG-FORGE COMMAND CENTER
 ===========================
-Orchestrator: CONNECTED (v1.8.7)
+Orchestrator: CONNECTED (v1.8.8)
 
 What shall we accomplish today?
 

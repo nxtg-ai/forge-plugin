@@ -59,7 +59,7 @@ forge config claude.auth subscription  # Set Claude to subscription mode
 
 **Brain options:**
 - `rule-based` — Free heuristic engine. No API key needed. Uses keyword analysis for task planning.
-- `openai` — OpenAI API. Models: `gpt-4o`, `gpt-4.1` (default), `gpt-5`, `gpt-5-mini`. Requires `OPENAI_API_KEY` in environment or `.env` file.
+- `openai` — OpenAI API. Models: `gpt-4o`, `gpt-4.1` (default), `gpt-5`, `gpt-5-mini`. Requires `OPENAI_API_KEY` ([where to set it](C-07-brain-config.md#api-key-setup)).
 
 ---
 
@@ -291,4 +291,4 @@ Removes the `forge` binary. `--force` also removes `.forge/` in the current proj
 | `FORGE_PROJECT_ROOT` | Override project root detection |
 | `NO_COLOR` | Disable colored output |
 
-Environment variables can also be set in `.env` (project root), `~/.forge/.env` (global), or the system environment.
+Set them in your shell or in your own `~/.forge/.env`. From a project's `.env`, forge 1.8.8 and later reads only `OPENAI_API_KEY`.

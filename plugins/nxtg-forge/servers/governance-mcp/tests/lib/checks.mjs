@@ -37,7 +37,7 @@ const ORCH_REF =
 
 // ── L2 (Pro Builder journey) surface — DIRECTIVE-NXTG-20260718-11 ──
 // The 12 orchestrator-mcp tools shipped by the Rust `forge mcp` server. Source of truth: the LIVE
-// v1.5.2 handshake (probed 2026-07-18; 11 tools, unchanged on v1.6.2), plus forge_create_task (live v1.8.0 handshake, 2026-11-05; the same 12 on v1.8.7). The live L2 leg asserts the handshake set == this list AND
+// v1.5.2 handshake (probed 2026-07-18; 11 tools, unchanged on v1.6.2), plus forge_create_task (live v1.8.0 handshake, 2026-11-05; the same 12 on v1.8.8). The live L2 leg asserts the handshake set == this list AND
 // reports any delta as a finding (never "fixes" orchestrator surfaces from the plugin repo — the
 // directive's escalation clause). This list is also the expected input for the missing-Rust-tool
 // negative control.
@@ -57,7 +57,7 @@ export const ORCH_TOOLS = [
 ];
 
 // The pinned orchestrator binary version the L2 harness requires (fixture dep, not a package dep).
-export const FORGE_PIN = "1.8.7"; // latest orchestrator release (2026-12-24), and the minimum the docs name; 1.6.3 was the first with completed_by + result_summary in forge_get_tasks (F-L)
+export const FORGE_PIN = "1.8.8"; // latest orchestrator release (2026-12-24), and the minimum the docs name; 1.6.3 was the first with completed_by + result_summary in forge_get_tasks (F-L)
 
 // `forge --version` string matches the pin? actual = parsed version (e.g. "1.5.2") or null if absent.
 // Returns { ok, reason } — named findings FORGE_ABSENT / WRONG_BINARY_VERSION for deterministic fail.

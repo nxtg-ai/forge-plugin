@@ -57,11 +57,13 @@ forge config brain.model gpt-5-mini
 
 ### API Key Setup
 
-The brain needs `OPENAI_API_KEY` in one of these locations:
+The brain needs `OPENAI_API_KEY` in one of these places. forge uses the first one it finds:
 
 1. Shell environment: `export OPENAI_API_KEY=sk-...`
-2. Project `.env` file (in your project root)
-3. Global `~/.forge/.env` file
+2. Your own `~/.forge/.env` file
+3. The project's `.env` file (in the project root). `OPENAI_API_KEY` is the only setting forge reads from it
+
+This is how forge 1.8.8 and later works.
 
 If the key is missing, the OpenAI brain falls back to rule-based automatically.
 
