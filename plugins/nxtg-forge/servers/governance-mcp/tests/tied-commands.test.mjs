@@ -78,12 +78,13 @@ describe('the secret scan', () => {
 
   it('a scan that does not come to its end is not measured, never clean', () => {
     put('p/package.json', '{}'); put('p/a.js', EVAL);
-    put('bin/head', '#!/bin/sh\nkill -9 $$\n');
-    chmodSync(join(tmp, 'bin/head'), 0o755);
+    // the first try of the pattern works, then grep is killed
+    put('bin/grep', `#!/bin/sh\ncase "$1" in -q*) PATH="${path}" exec grep "$@" ;; esac\nkill -9 $$\n`);
+    chmodSync(join(tmp, 'bin/grep'), 0o755);
     process.env.PATH = `${join(tmp, 'bin')}:${path}`;
     const s = getSecurityScan(join(tmp, 'p'));
     expect(s.findings).toEqual([]);
-    expect(s.notMeasured).toEqual(expect.arrayContaining(['eval() scan: it failed or took over 15 s', 'hardcoded password scan: it failed or took over 15 s']));
+    expect(s.notMeasured).toEqual(expect.arrayContaining([expect.stringMatching(/^eval\(\) scan: .+/), expect.stringMatching(/^hardcoded password scan: .+/)]));
     const security = getHealthScore(join(tmp, 'p')).checks.find((c) => c.name === 'Security');
     expect(security).toMatchObject({ status: 'not measured', points: null });
   });

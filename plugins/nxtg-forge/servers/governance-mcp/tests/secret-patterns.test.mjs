@@ -26,6 +26,10 @@ describe('each kind is found', () => {
     ['Hardcoded API key', 'a.tsx', `const apiKey = '${VALUE}';`],
     ['Hardcoded API key', 'a.rs', `const API_KEY: &str = "${VALUE}";`],
     ['Hardcoded secret', 'a.ts', "let secret = 'x';"],
+    ['Hardcoded secret', 'a.py', `SECRET_KEY = b"${VALUE}"`],
+    ['Hardcoded secret', 'a.py', `aws_secret_access_key = "${VALUE}"`],
+    ['Hardcoded password', 'a.go', `password := \`${VALUE}\``],
+    ['Hardcoded password', 'a.rs', `const PASSWORD: &str = r#"${VALUE}"#;`],
     ['Hardcoded secret', 'src/distance/a.mjs', `const x = { "clientSecret": "${VALUE}" };`],
   ])('%s in %s: %s', (label, file, line) => {
     put(file, `// first line\n${line}\n`);
@@ -62,7 +66,7 @@ it.each([
   ['a comparison', 'if (password === "hunter2") {}'], ['an empty value', 'password = "";'], ['the environment', 'password = process.env.PASSWORD;'],
   ['a template', 'password = "${PASSWORD}";'], ['a placeholder', 'password = "your-password-here"; secret = "<secret>"; api_key = "changeme";'],
   ['an example', 'api_key = "sk-example-0001"'], ['a field name', 'type = "password"; const password = "password";'],
-  ['a label', '{ password: "Passwort", secret: "Required", apiKey: "Enter your API key 1" }'], ['a type', 'interface A { password: "string" }'],
+  ['a label', '{ password: "Passwort", secret: "Required", apiKey: "Enter your API key 1" }'], ['a label in a variable', 'const labelPassword = "Password:";'], ['a built value', 'password = `${a}-${b}`;'], ['a type', 'interface A { password: "string" }'],
 ])('%s is not a secret', (_, line) => {
   put('a.ts', `${line}\n`);
   expect(secrets()).toEqual([]);
@@ -76,8 +80,11 @@ it.each(['a.test.ts', 'tests/helper.ts', 'src/__tests__/x.js', 'test_a.py', 'fix
 it('Rust: the test module at the end of a file does not count, the code before it does', () => {
   put('a.rs', `#[cfg(test)]\nmod tests {\n  const PASSWORD: &str = "${VALUE}";\n}\n`);
   expect(secrets()).toEqual([]);
-  put('a.rs', `const PASSWORD: &str = "${VALUE}";\n#[cfg(test)]\nmod tests {}\n`);
-  expect(secrets()).toMatchObject([{ count: 1 }]);
+  const line = `const PASSWORD: &str = "${VALUE}";`;
+  for (const body of [`${line}\n#[cfg(test)]\nmod tests {}\n`, `#[cfg(test)] mod tests {}\n${line}\n`, `#[cfg(test)]\nmod tests;\n${line}\n`, `#[cfg(test)]\n#[allow(dead_code)]\nmod tests {\n    ${line}\n}\n${line}\n`]) {
+    put('a.rs', body);
+    expect(secrets(), body).toMatchObject([{ count: 1 }]);
+  }
 });
 
 it('a grep that cannot use the pattern: not measured, never clean', () => {
@@ -87,6 +94,24 @@ it('a grep that cannot use the pattern: not measured, never clean', () => {
   const s = getSecurityScan(root);
   expect(s.findings).toEqual([]);
   for (const kind of ['hardcoded password', 'hardcoded api key', 'hardcoded secret', 'eval()']) expect(s.notMeasured.join('\n')).toContain(`${kind} scan: it failed`);
+});
+
+it('many placeholders in one file do not hide a secret in another', () => {
+  put('tests/a.js', 'password = "changeme";\n'.repeat(20000)); put('src/config.js', `password = "${VALUE}";\n`);
+  expect(secrets()).toMatchObject([{ count: 1, sample: './src/config.js:1: password = "***"' }]);
+});
+
+it.skipIf(process.getuid?.() === 0)('a file that cannot be read: what is found is reported, and the scan is not measured', () => {
+  put('a.js', `password = "${VALUE}";\n`); put('b.js', '1;\n'); chmodSync(join(root, 'b.js'), 0);
+  const s = getSecurityScan(root);
+  expect(s.findings).toMatchObject([{ label: 'Hardcoded password', count: 1 }]);
+  expect(s.notMeasured.join('\n')).toMatch(/hardcoded password scan: grep: .*b\.js: Permission denied/);
+  expect(s.notMeasured.join('\n')).toMatch(/eval\(\) scan: grep: /);
+});
+
+it('a value that is also the name of the file is masked there as well', () => {
+  put(`${VALUE}.js`, `password = "${VALUE}";\n`);
+  expect(JSON.stringify(getSecurityScan(root))).not.toContain(VALUE);
 });
 
 describe('the other patterns', () => {

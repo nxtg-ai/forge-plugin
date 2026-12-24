@@ -134,47 +134,69 @@ const PRUNE_UNSCANNED = `\\( -type d \\( ${EXCLUDED_DIRS.filter((d) => ![".nxtg-
 const UNFINISHED = "it failed or took over 15 s"; // not "nothing found"
 // The patterns are for grep -E and reach it through the environment, so no shell reads them. `known` is a line that the
 // pattern must find: grep tries it first, and when it does not, the scan is not measured instead of clean.
-// A name, then = or := or a colon, then a quoted value: password = "x", API_KEY: 'x', "secret": "x", secret: string = "x".
-const hardcoded = (name) => `${name}["']?[[:space:]]*(:[[:space:]]*(string|str|&str)[[:space:]]*)?(:?=|:)[[:space:]]*("[^"]+"|'[^']+')`;
+// A name, then = or := or a colon, then a quoted value: password = "x", API_KEY: 'x', "secret": "x", secret: string = "x",
+// also with a letter before the quote (Rust's r"x", Python's b"x") and in backticks.
+const hardcoded = (name) => `${name}["']?[[:space:]]*(:[[:space:]]*(string|str|&str)[[:space:]]*)?(:?=|:)[[:space:]]*([rbfu]{0,2}#*("[^"]+"|'[^']+')|\`[^\`]+\`)`;
 const SECRETS = [
   { label: "Hardcoded password", pattern: hardcoded("(password|passwd)"), known: 'password = "x"' },
   { label: "Hardcoded API key", pattern: hardcoded("api[_-]?key"), known: 'api_key = "x"' },
-  { label: "Hardcoded secret", pattern: hardcoded("secret"), known: 'secret = "x"' },
+  { label: "Hardcoded secret", pattern: hardcoded("secret([_-]?(access[_-]?)?key)?"), known: 'secret = "x"' },
 ];
 const EVAL = { pattern: "(^|[^[:alnum:]_$])eval[[:space:]]*[(]", known: 'eval("1")' };
 const SECRET_EXTS = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "py", "go", "rs"];
 // Not a secret: a placeholder, a template, a word for the field itself, or text for people to read.
-const PLACEHOLDER = /^[$<{%*.-]|^(your|change|replace)([-_ ]|$)|^changeme|^x{3,}|^todo\b|example|placeholder|dummy|redacted|\s|^(password|passwd|secret|api[-_]?key|string|str|text|none|null|undefined|test)$/i;
+const PLACEHOLDER = /^[$<{%*.-]|\$\{|^(your|change|replace)([-_ ]|$)|^changeme|^x{3,}|^todo\b|example|placeholder|dummy|redacted|\s|^(password|passwd|secret|api[-_]?key|string|str|text|none|null|undefined|test)[:*?!.]*$/i;
 const IN_TESTS = /(^|\/)(tests?|specs?|fixtures|testdata|__tests__|__mocks__|__fixtures__)\//;
 
-/** The lines that a pattern finds in files with these endings, as grep -Hn prints them; null when the scan did not finish. */
+/**
+ * What a pattern finds in files with these endings, as `grep -Hno` prints it: { found, unread }, or null when the scan
+ * did not finish. `unread` is the first complaint of find or grep, a file without read permission for one. A grep that
+ * was killed says nothing, so its exit is looked at as well: 0 and 1 are an answer.
+ */
 function scan(root, { pattern, known }, exts, flags) {
   const names = exts.map((e) => `-name "*.${e}"`).join(" -o ");
   const raw = run(
-    `printf '%s\\n' "$FORGE_KNOWN" | grep -qE -- "$FORGE_PATTERN" || exit 3; find . ${PRUNE_UNSCANNED} \\( \\( ${names} \\) ${NO_NEWLINE_PATHS} \\) -exec grep -HnE${flags} -- "$FORGE_PATTERN" {} + 2>/dev/null | head -10000`,
-    { cwd: root, shell: "/bin/bash", env: { ...toolEnv(), FORGE_PATTERN: pattern, FORGE_KNOWN: known } }
+    `printf '%s\\n' "$FORGE_KNOWN" | grep -qE -- "$FORGE_PATTERN" || exit 3; set -o pipefail; exec 3>&1
+    said=$(find . ${PRUNE_UNSCANNED} \\( \\( ${names} \\) ${NO_NEWLINE_PATHS} \\) -exec sh -c 'grep -HnoIE${flags} -- "$FORGE_PATTERN" "$@"; rc=$?; [ "$rc" -le 1 ] || echo "grep stopped with exit $rc" >&2' sh {} + 2>&1 1>&3 | head -c 300) || said="\${said:-find stopped}"
+    [ -z "$said" ] || printf '\\n!%s\\n' "$said"`,
+    { cwd: root, shell: "/bin/bash", env: { ...toolEnv(), FORGE_PATTERN: pattern, FORGE_KNOWN: known }, maxBuffer: 64 * 1024 * 1024 }
   );
-  return raw === null ? null : raw.split("\n").filter(Boolean);
+  if (raw === null) return null;
+  const lines = raw.split("\n").filter(Boolean);
+  const at = lines.findIndex((l) => l.startsWith("!")); // a path starts with "./"
+  return { found: at < 0 ? lines : lines.slice(0, at), unread: at < 0 ? null : lines[at].slice(1) };
 }
 
-/** True when the line is in the test module that Rust keeps at the end of a file. */
+/** True when the line is in a test module of a Rust file: from #[cfg(test)] to the brace that closes the module. */
 function inRustTests(root, file, line) {
   if (!file.endsWith(".rs")) return false;
   try {
-    const at = readProjectFile(join(root, file)).split("\n").findIndex((l) => /^\s*#\[cfg\(test\)\]/.test(l));
-    return at >= 0 && at < line;
-  } catch { return false; }
+    const lines = readProjectFile(join(root, file)).split("\n");
+    for (let i = 0; i < Math.min(lines.length, line); i++) {
+      const indent = /^(\s*)#\[cfg\(test\)\]/.exec(lines[i])?.[1];
+      if (indent === undefined) continue;
+      let mod = i;
+      while (mod < lines.length && !/\bmod\s+\w+/.test(lines[mod]) && (mod === i || /^\s*(#|\/\/|$)/.test(lines[mod]))) mod++;
+      if (!/\bmod\s+\w+\s*\{\s*$/.test(lines[mod] ?? "")) { i = Math.max(i, mod); if (line === i + 1) return true; continue; } // one line
+      const end = lines.findIndex((l, j) => j > mod && l.startsWith(`${indent}}`));
+      if (line > i && (end < 0 || line <= end + 1)) return true;
+      i = end < 0 ? lines.length : end;
+    }
+  } catch { /* then it counts */ }
+  return false;
 }
 
 /** Findings of one kind of secret, without the value: it would end up in a chat, a log or a report. */
 function hardcodedSecrets(root, kind) {
-  const found = scan(root, kind, SECRET_EXTS, "Iio");
-  return found && found.map((l) => /^(.*?):(\d+):(.*?)(:?=|:)\s*(["'])(.+)\5$/.exec(l)).filter(Boolean)
+  const all = scan(root, kind, SECRET_EXTS, "i");
+  if (!all) return null;
+  const found = all.found.map((l) => /^(.*?):(\d+):(.*?)(:?=|:)\s*[rbfu]{0,2}#*(["'`])(.+)\5$/i.exec(l)).filter(Boolean)
     .filter(([, file, , , op, , value]) => !IN_TESTS.test(file) && !TEST_FILE_NAME.test(file) && !PLACEHOLDER.test(value)
       // After a colon it can be a label or a type as well: there it has to look like a secret.
       && (op !== ":" || (value.length >= 8 && /\d/.test(value) && /[a-z]/i.test(value))))
     .filter(([, file, line]) => !inRustTests(root, file, Number(line)))
-    .map(([, file, line, name, op]) => `${file}:${line}: ${name.trim()} ${op} "***"`);
+    .map(([, file, line, name, op, , value]) => `${value.length > 3 ? file.replaceAll(value, "***") : file}:${line}: ${name.trim()} ${op} "***"`);
+  return { found, unread: all.unread };
 }
 
 // A test file, by its name: JS/TS *.test.* / *.spec.* / *.cy.* / __tests__/, Python test_*, *_test.py and tests.py,
@@ -787,15 +809,16 @@ export function getSecurityScan(root = process.env.FORGE_PROJECT_ROOT || process
 
   // Check for hardcoded secrets
   for (const kind of grepBlocked ? [] : SECRETS) {
-    const found = hardcodedSecrets(appRoot, kind);
-    if (found === null) notMeasured.push(`${kind.label.toLowerCase()} scan: ${UNFINISHED}`);
-    else if (found.length) findings.push({ severity: "high", category: "secrets", label: kind.label, count: found.length, sample: found[0].slice(0, 200) });
+    const { found = [], unread = UNFINISHED } = hardcodedSecrets(appRoot, kind) ?? {};
+    if (unread) notMeasured.push(`${kind.label.toLowerCase()} scan: ${unread}`);
+    if (found.length) findings.push({ severity: "high", category: "secrets", label: kind.label, count: found.length, sample: found[0].slice(0, 200) });
   }
 
   // Check for eval
-  const evals = grepBlocked ? [] : scan(appRoot, EVAL, ["ts", "js"], "I");
-  if (evals === null) notMeasured.push(`eval() scan: ${UNFINISHED}`);
-  else if (evals.length) findings.push({ severity: "high", category: "injection", label: "eval() usage", count: evals.length });
+  const { found: evals = [], unread = UNFINISHED } = grepBlocked ? { unread: null } : scan(appRoot, EVAL, ["ts", "js"], "") ?? {};
+  if (unread) notMeasured.push(`eval() scan: ${unread}`);
+  const evalLines = new Set(evals.map((l) => /^.*?:\d+:/.exec(l)?.[0]));
+  if (evalLines.size) findings.push({ severity: "high", category: "injection", label: "eval() usage", count: evalLines.size });
 
   // Check for .env in git (use governance root for git commands)
   // Outside a git repository nothing is committed, so there is nothing to check; inside one, git must be present.
