@@ -37,8 +37,8 @@ case "$FILE_PATH" in
     *__tests__*|*.test.*|*.spec.*) exit 0 ;;
 esac
 
-# Skip if file doesn't exist (deleted)
-[ ! -f "$FILE_PATH" ] && exit 0
+# Skip if the file does not exist (deleted), or is too large to be source code
+project_file "$FILE_PATH" || exit 0
 
 VIOLATIONS=0
 WARNINGS=""

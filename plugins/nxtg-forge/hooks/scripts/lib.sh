@@ -67,6 +67,12 @@ export CONFIG_FILE="$CLAUDE_DIR/config.json"
 export PROJECT_STATE_FILE="$CLAUDE_DIR/project.json"
 export GOVERNANCE_STATE_FILE="$CLAUDE_DIR/governance.json"
 
+# A file of the project that a hook may read: regular, readable and at most 16 MB. A larger one counts as not there, so
+# it cannot make a hook slow. The Node twin is readProjectFile() in servers/governance-mcp/project-files.mjs.
+project_file() {
+    [ -f "$1" ] && [ -r "$1" ] && [ "$(wc -c < "$1" 2>/dev/null || echo none)" -le 16777216 ] 2>/dev/null
+}
+
 # A project is set up for Forge when either init has run: /nxtg-forge:init writes
 # .claude/governance.json, `forge init` writes .forge/governance.json. Reads accept both,
 # .claude/ first; hook writes (sentinel log, progress sync) go only to GOVERNANCE_STATE_FILE.
@@ -113,7 +119,7 @@ forge_companion_installed() {
 }
 
 hooks_enabled() {
-    if [ ! -f "$CONFIG_FILE" ]; then
+    if ! project_file "$CONFIG_FILE"; then
         echo "true"  # Default to enabled if no config
         return 0
     fi
@@ -133,7 +139,7 @@ get_config() {
     local key="$1"
     local default="${2:-null}"
 
-    if [ ! -f "$CONFIG_FILE" ]; then
+    if ! project_file "$CONFIG_FILE"; then
         echo "$default"
         return 1
     fi
@@ -236,7 +242,7 @@ write_state_file() {
 update_state() {
     local jq_filter="$1"
 
-    if [ ! -f "$STATE_FILE" ]; then
+    if ! project_file "$STATE_FILE"; then
         log_warning "state.json not found, cannot update"
         return 1
     fi
@@ -257,7 +263,7 @@ get_state() {
     local key="$1"
     local default="${2:-null}"
 
-    if [ ! -f "$STATE_FILE" ]; then
+    if ! project_file "$STATE_FILE"; then
         echo "$default"
         return 1
     fi
@@ -276,7 +282,7 @@ get_state() {
 
 # Calculate and sync workstream progress from tasks
 sync_governance_progress() {
-    if [ ! -f "$GOVERNANCE_STATE_FILE" ]; then
+    if ! project_file "$GOVERNANCE_STATE_FILE"; then
         log_warning "Governance state file not found"
         return 1
     fi
@@ -320,7 +326,7 @@ append_sentinel_log() {
     local category="${3:-governance}"
     local severity="${4:-low}"
 
-    if [ ! -f "$GOVERNANCE_STATE_FILE" ]; then
+    if ! project_file "$GOVERNANCE_STATE_FILE"; then
         return 1
     fi
 
@@ -355,7 +361,7 @@ append_sentinel_log() {
 
 # Get governance workstream summary
 get_governance_summary() {
-    if [ ! -f "$GOVERNANCE_STATE_FILE" ] || ! command -v jq &> /dev/null; then
+    if ! project_file "$GOVERNANCE_STATE_FILE" || ! command -v jq &> /dev/null; then
         echo "unknown"
         return 1
     fi
@@ -365,7 +371,7 @@ get_governance_summary() {
 
 # Check if governance progress changed and log it
 check_and_log_governance_progress() {
-    if [ ! -f "$GOVERNANCE_STATE_FILE" ] || ! command -v jq &> /dev/null; then
+    if ! project_file "$GOVERNANCE_STATE_FILE" || ! command -v jq &> /dev/null; then
         return 1
     fi
 
@@ -405,7 +411,7 @@ check_and_log_governance_progress() {
 validate_json() {
     local file="$1"
 
-    if [ ! -f "$file" ]; then
+    if ! project_file "$file"; then
         log_error "File not found: $file"
         return 1
     fi
@@ -425,7 +431,7 @@ validate_json() {
 
 # Validate config.json against requirements
 validate_config() {
-    if [ ! -f "$CONFIG_FILE" ]; then
+    if ! project_file "$CONFIG_FILE"; then
         log_warning "config.json not found at: $CONFIG_FILE"
         return 1
     fi
@@ -649,7 +655,7 @@ format_python_file() {
     local file="$1"
     local formatter=$(get_formatter)
 
-    if [ ! -f "$file" ]; then
+    if ! project_file "$file"; then
         return 1
     fi
 

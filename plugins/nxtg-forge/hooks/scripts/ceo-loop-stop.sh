@@ -32,7 +32,9 @@ CLAUDE_DIR="$(pwd)/.claude"
 LOOP_STATE="$CLAUDE_DIR/ceo-loop-state.json"
 
 # ── Guard 1: state file must exist, jq must be available ────────────────────
-[ -f "$LOOP_STATE" ] || exit 0
+# As project_file() in lib.sh, which is sourced later: a file of the project of at most 16 MB.
+small() { [ -f "$1" ] && [ -r "$1" ] && [ "$(wc -c < "$1" 2>/dev/null || echo none)" -le 16777216 ] 2>/dev/null; }
+small "$LOOP_STATE" || exit 0
 command -v jq &>/dev/null || exit 0
 
 # ── Guard 2: the user started the loop in this session ──────────────────────
@@ -109,7 +111,7 @@ printf '%s' "$TURN" | jq '.state' | write_state_file "$LOOP_STATE" || { note end
 note running
 
 # ── Progress context, all of it data for jq ─────────────────────────────────
-regular() { [ -f "$1" ] && [ ! -L "$1" ]; }
+regular() { small "$1" && [ ! -L "$1" ]; }
 PROGRESS=""
 regular "$CLAUDE_DIR/ceo-loop-progress.md" && PROGRESS="$(head -30 "$CLAUDE_DIR/ceo-loop-progress.md" 2>/dev/null | head -c 20000)"
 PENDING="[]"

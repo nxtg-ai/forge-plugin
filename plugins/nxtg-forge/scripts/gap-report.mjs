@@ -68,8 +68,8 @@ export function scan(root) {
   if (deps === null) {
     const py = read('pyproject.toml');
     if (py != null) {
-      const m = py.match(/^dependencies\s*=\s*\[([\s\S]*?)\]/m);
-      deps = m ? (m[1].match(/["'][^"']+["']/g) ?? []).length : 0;
+      const list = py.slice(/^dependencies\s*=\s*\[/m.exec(py)?.index ?? py.length);
+      deps = (list.slice(0, list.indexOf(']') + 1).match(/["'][^"']+["']/g) ?? []).length;
     }
   }
   return {
@@ -105,7 +105,7 @@ function undocumented(source) {
         const m = l.match(/^(def|class)\s+([A-Za-z]\w*)/);
         if (!m) return;
         let j = i + 1;
-        while (j < lines.length && !/[:]\s*(#.*)?$/.test(lines[j - 1]) && j < i + 12) j++;
+        while (j < lines.length && !/:\s*(#[^]*)?$/.test(lines[j - 1]) && j < i + 12) j++;
         while (j < lines.length && lines[j].trim() === '') j++;
         if (!/^\s*[rRbBuU]?("""|''')/.test(lines[j] ?? '')) out.push({ f, i, name: m[2] });
       } else if (/^\.[cm]?[jt]sx?$/.test(ext)) {
@@ -151,7 +151,9 @@ export function analyze(s) {
 
   // Security
   const secrets = firstHits(s.source, /(password|passwd|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*["'][^"'\s]{8,}["']/i);
-  const dangerous = firstHits(s.source, /\beval\s*\(|\bos\.system\s*\(|shell\s*=\s*True|child_process[^\n]*\bexec\s*\(|\.innerHTML\s*=|\bexec\s*\(\s*["'a-zA-Z_]/);
+  const call = /\beval\s*\(|\bos\.system\s*\(|shell\s*=\s*True|\.innerHTML\s*=|\bexec\s*\(\s*["'a-zA-Z_]/;
+  const afterChildProcess = (l) => l.includes('child_process') && /\bexec\s*\(/.test(l.slice(l.indexOf('child_process')));
+  const dangerous = firstHits(s.source, { test: (l) => call.test(l) || afterChildProcess(l) });
   const sec = [];
   if (s.envFiles.length) sec.push(`${s.envFiles.length} .env file(s) tracked: \`${s.envFiles[0]}\``);
   if (secrets.length) sec.push(`${secrets.length} possible hardcoded secret(s), first ${loc(secrets[0].f, secrets[0].i)}`);

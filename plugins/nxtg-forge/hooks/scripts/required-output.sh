@@ -16,4 +16,7 @@ TP=$(printf '%s' "$INPUT" | grep -o '"transcript_path"[[:space:]]*:[[:space:]]*"
 grep -qE 'nxtg-forge:(status|gap-analysis|feature)</command-name>' "$TP" 2>/dev/null || exit 0
 command -v node >/dev/null 2>&1 || exit 0
 ENGINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/required-output.mjs"
-printf '%s' "$INPUT" | exec node "$ENGINE" hook
+OUT="$(printf '%s' "$INPUT" | node "$ENGINE" hook)" ||
+    OUT='{"systemMessage":"[Forge] Not checked: whether this answer has the output its command requires (the check stopped with an error)."}'
+[ -z "$OUT" ] || printf '%s\n' "$OUT"
+exit 0

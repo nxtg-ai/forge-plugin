@@ -26,7 +26,8 @@ export function npmOnCopy(appRoot, args, { prepare = (pkg) => pkg, timeout = 300
   try {
     let npmrc = "";
     if (existsSync(join(appRoot, ".npmrc"))) npmrc = readProjectFile(join(appRoot, ".npmrc"));
-    if (/^\s*["']?(@[^=\s]*:)?registry["']?\s*(=|$)/im.test(npmrc)) {
+    // Not \s* at the start: it goes on over line ends, so a file of empty lines would be read again from each of them.
+    if (/^[^\S\r\n\u2028\u2029]*["']?(@[^=\s]*:)?registry["']?\s*(=|$)/im.test(npmrc)) {
       return { raw: null, reason: `the project's .npmrc names its own registry; run npm ${args[0]} yourself if you trust it` };
     }
     // npm also reads the settings of a workspace that it finds in a folder above.

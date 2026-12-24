@@ -28,7 +28,7 @@ require_git
 log_info "Post-task hook triggered"
 
 # 1. Update project.json with completion status
-if [ -n "$TASK_ID" ] && has_command jq && [ -f "$PROJECT_STATE_FILE" ]; then
+if [ -n "$TASK_ID" ] && has_command jq && project_file "$PROJECT_STATE_FILE"; then
     CURRENT_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
     STATUS="${TASK_STATUS:-completed}"
 
@@ -71,13 +71,13 @@ if [ -n "$FILES_MODIFIED" ] && [ "$FILES_MODIFIED" -gt 0 ]; then
 fi
 
 # 4. Sync governance progress and log changes
-if [ -f "$GOVERNANCE_STATE_FILE" ]; then
+if project_file "$GOVERNANCE_STATE_FILE"; then
     log_info "Syncing governance state..."
     check_and_log_governance_progress || true
 fi
 
 # 5. Update quality metrics in project.json
-if [ -f "$PROJECT_STATE_FILE" ]; then
+if project_file "$PROJECT_STATE_FILE"; then
     # Count test files across languages
     TEST_COUNT=$(find "$PROJECT_ROOT" -name "*.test.ts" -o -name "*.test.js" -o -name "*.spec.ts" -o -name "*.spec.js" -o -name "test_*.py" -type f 2>/dev/null | wc -l)
 
@@ -117,7 +117,7 @@ fi
 # 9. Documentation sync check
 DOC_MAPPING_FILE="$CLAUDE_DIR/config/doc-mapping.json"
 
-if [ -f "$DOC_MAPPING_FILE" ] && has_command jq; then
+if project_file "$DOC_MAPPING_FILE" && has_command jq; then
     # Get changed files (staged + unstaged)
     CHANGED_FILES=$(changed_files HEAD || changed_files || echo "")
 

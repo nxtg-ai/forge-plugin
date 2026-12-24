@@ -26,17 +26,17 @@ fi
 [ "${FORGE_HOOK_VERBOSE:-0}" = "1" ] && log_info "Pre-task hook triggered"
 
 # 1. Validate config.json (skip silently if not present — it's optional)
-if [ -f "$CONFIG_FILE" ]; then
+if project_file "$CONFIG_FILE"; then
     validate_config || log_warning "Config validation failed"
 fi
 
 # 2. Check for project.json (optional — session tracking)
-if [ -f "$PROJECT_STATE_FILE" ]; then
+if project_file "$PROJECT_STATE_FILE"; then
     log_debug "project.json found"
 fi
 
 # 3. Update last session info
-if [ -n "$TASK_ID" ] && has_command jq && [ -f "$PROJECT_STATE_FILE" ]; then
+if [ -n "$TASK_ID" ] && has_command jq && project_file "$PROJECT_STATE_FILE"; then
     CURRENT_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
     UPDATED="$(jq --arg id "$TASK_ID" \
        --arg time "$CURRENT_TIME" \
