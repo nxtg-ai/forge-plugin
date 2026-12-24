@@ -433,12 +433,15 @@ Hook registration in `.claude/settings.json`:
 #!/usr/bin/env bash
 # .claude/hooks/scripts/governance-check.sh
 # Exit 0 always — advisory only (non-blocking)
+# The input is JSON on stdin; the file is in .tool_input.file_path (NotebookEdit: .tool_input.notebook_path).
+# Claude does not see plain output of this hook: only additionalContext reaches it. Build the JSON with jq.
 
-FILE_PATH="$1"
+INPUT="$(cat)"
+FILE_PATH="$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // empty')"
 
-# Check for common anti-patterns, emit warnings
-if grep -q "console.log" "$FILE_PATH" 2>/dev/null; then
-  echo "[Warning] console.log found in $FILE_PATH — consider using structured logging"
+if [ -f "$FILE_PATH" ] && grep -q "FIXME" -- "$FILE_PATH"; then
+  jq -n --arg note "The file that you just edited has a FIXME in it." \
+    '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $note}}'
 fi
 
 exit 0

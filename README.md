@@ -103,6 +103,14 @@ The plugin installs as agent definitions, command templates, skill documents, an
 
 Governance hooks run automatically. Before every task, pre-task hooks validate that the work aligns with project constraints. After every task, post-task hooks check output quality. Governance becomes a background process, not a checklist item.
 
+After an edit, three hooks can give Claude a short note about what the edit added. They never block:
+
+- a cast `as any` in TypeScript, or a fixed localhost address
+- a new report or summary in the project root
+- findings of Semgrep, when Semgrep is installed
+
+They need `jq`. To switch these notes off, set `FORGE_QUIET_HOOKS=1`, for example under `env` in `.claude/settings.json`.
+
 8 MCP governance tools expose health scoring, code metrics, and security scanning through the Model Context Protocol. Any tool in your workflow that speaks MCP can query NXTG-Forge's governance state.
 
 ## Enforced Tasks

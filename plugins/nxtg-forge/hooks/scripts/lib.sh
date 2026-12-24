@@ -319,6 +319,51 @@ sync_governance_progress() {
     fi
 }
 
+# ===================================================================
+# Advice for Claude after an edit (PostToolUse)
+# ===================================================================
+# Claude Code does not show Claude what a hook prints after a tool call. Only additionalContext reaches it.
+# A note holds rule names, line numbers and a cleaned file name, never text from the file: the project may come from
+# someone else, and what a note says is read by Claude.
+
+# jq functions for the input of a PostToolUse hook.
+#   clean(n): one line of at most n plain characters.   path: the edited file.   name: its cleaned name, in quotes.
+#   added: the lines that this call added, as {n: line number, t: text}. In a notebook they count from the top of the cell.
+#   at: "line 3" or "lines 3, 7 and 2 more", from a list of numbers.
+ADVICE_JQ='
+  def clean($n): tostring | gsub("[^\\p{L}\\p{N}._/-]+"; " ") | .[0:$n];
+  def path: .tool_input | (.file_path // .notebook_path // "") | tostring;
+  def name: "\"\(path | split("/") | last | clean(80))\"";
+  def numbered: split("\n") | to_entries | map({n: (.key + 1), t: .value});
+  def added:
+    if .tool_name == "NotebookEdit" then (if .tool_input.edit_mode == "delete" then [] else (.tool_input.new_source // "" | numbered) end)
+    elif .tool_response.type? == "create" then (.tool_input.content // "" | numbered)
+    else [ .tool_response.structuredPatch[]? | .newStart as $s
+           | foreach .lines[] as $l ({n: ($s - 1), t: null};
+               if $l[0:1] == "-" or $l[0:1] == "\\" then .t = null
+               else .n += 1 | .t = (if $l[0:1] == "+" then $l[1:] else null end) end;
+               select(.t != null)) ]
+    end;
+  def at: unique as $u | ($u[0:5] | map(tostring) | join(", ")) as $first
+    | (if ($u | length) == 1 then "line " else "lines " end) + $first + (if ($u | length) > 5 then " and \($u | length - 5) more" else "" end);
+'
+
+# Reads the hook input into INPUT. The hook ends here when notes are switched off, or when jq is missing.
+advice_begin() {
+    [ "${FORGE_QUIET_HOOKS:-0}" = "1" ] && exit 0
+    command -v jq >/dev/null 2>&1 || exit 0
+    INPUT="$(cat 2>/dev/null)"
+}
+
+# give_advice <category> <note>: hands the note to Claude, and adds it to the sentinel log when there is a category.
+# Nothing when the note is empty.
+give_advice() {
+    [ -n "$2" ] || return 0
+    jq -cn --arg note "Forge advice, nothing is blocked. $2 Act on it only where it fits the task." \
+        '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $note}}'
+    [ -z "$1" ] || append_sentinel_log "WARN" "$2" "$1" "medium" 2>/dev/null || true
+}
+
 # Append entry to governance sentinel log
 append_sentinel_log() {
     local log_type="$1"      # INFO, WARN, ERROR, SUCCESS, CRITICAL

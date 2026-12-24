@@ -134,7 +134,7 @@ use it as the shape of the bug class, not as a citation.)*
 ## Wiring into forge
 
 - **`forge_run_tests` (governance-mcp)** auto-detects the runner in order **vitest → jest →
-  pytest** (`servers/governance-mcp/tools.mjs:getTestResults`). It returns pass/fail counts
+  pytest** (`servers/governance-mcp/tools.mjs:getTestResults`). It returns pass/fail counts (for pytest: the last lines of its output)
   — use it for the green baseline, then layer log/contract checks on top; a green
   `forge_run_tests` is necessary, not sufficient.
 - **`smoke-test-reminder.sh` (Stop hook)** fires when >3 `*.test.*` files OR any
@@ -162,7 +162,7 @@ use it as the shape of the bug class, not as a citation.)*
 - **Mocks can't validate contracts.** If the test mocks the response, it validates your mock,
   not the server. Contract validation only means something against a real (or realistic
   integration) response.
-- **`pytest` detection depends on `.venv/bin/pytest` or `which pytest`** in `forge_run_tests`;
+- **`pytest` detection depends on `.venv/bin/pytest` or a `pytest` on the PATH** in `forge_run_tests`;
   a global-but-unlinked pytest, or a differently-named venv, reports "No test runner detected"
   rather than erroring. Confirm the runner was actually found before trusting a "0 failures".
 - **Runtime validation flakes on shared/dirty state.** Logs and live responses carry state

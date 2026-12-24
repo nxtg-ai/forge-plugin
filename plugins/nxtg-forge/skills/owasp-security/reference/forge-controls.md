@@ -63,9 +63,9 @@ queries:
 ## DETECT — Semgrep (advisory)
 
 After every source-file Write/Edit, `security-semgrep-scan.sh` runs
-`semgrep scan --config auto` on that one file and prints up to 5 findings as
-`[Semgrep] N finding(s) …`. It **never blocks**. If Semgrep is not installed it prints
-an install hint once and no-ops — so silence is not a clean bill. Full scan when
+`semgrep scan --config auto` on that one file, or on the new cell of a notebook, and gives Claude
+up to 5 findings in the lines the edit added: rule, severity and line. It **never blocks**. If Semgrep
+is not installed it does nothing — so silence is not a clean bill. Full scan when
 hardening:
 
 ```bash

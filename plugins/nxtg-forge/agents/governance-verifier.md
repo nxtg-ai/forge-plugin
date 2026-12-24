@@ -2,7 +2,7 @@
 name: governance-verifier
 description: |
   Checks one governance concern against the evidence and gives a verdict. Use when a Forge
-  hook has printed a "GOVERNANCE" warning, when a test and its implementation do not match,
+  hook has given Claude a note ("Forge advice"), when a test and its implementation do not match,
   or when scope creep is suspected. No hook starts this agent: Claude or the user does.
 
   <example>
@@ -43,11 +43,11 @@ Given a governance concern (especially a test/implementation mismatch), this age
 ## Trigger Conditions
 
 This agent activates when:
-- Claude hands it a warning that the `governance-check` hook has printed
+- Claude hands it a note that it got from the `governance-check` hook
 - The user asks for a check, or runs `/nxtg-forge:verify-governance` and wants it in a context of its own
 - Test assertions changed and nobody has shown that the implementation agrees
 
-No hook starts it. `governance-check` is advisory: it prints a warning, adds a line to the sentinel log, and never blocks.
+No hook starts it. `governance-check` is advisory: it gives Claude a note about what an edit added, puts the note into the sentinel log, and never blocks.
 
 ## Verification Protocol
 
@@ -145,7 +145,7 @@ When invoked, produce a clear verification report:
 - Uses same severity levels
 
 ### With the `governance-check` hook
-- The hook prints advisory warnings on code style; this agent can check whether one is justified
+- The hook gives Claude notes on two points, casts to `any` and fixed localhost addresses; this agent can check whether one matters
 - The hook does not start this agent
 
 ### With User
@@ -162,7 +162,7 @@ When invoked, produce a clear verification report:
 
 ### Started by Claude
 ```
-[A hook has printed a warning, or a test and its implementation do not match]
+[A hook has given a note, or a test and its implementation do not match]
 → Claude starts the Governance Verifier
 → Gathers evidence from implementation
 → Reports verdict
@@ -171,7 +171,7 @@ When invoked, produce a clear verification report:
 
 ### Manual
 ```
-User: "Verify the last governance warnings"
+User: "Verify the last governance notes"
 → Agent analyzes recent governance concerns
 → Provides evidence for each
 → Recommends actions

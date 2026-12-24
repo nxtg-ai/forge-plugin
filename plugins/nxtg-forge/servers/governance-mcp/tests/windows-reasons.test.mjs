@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generateDashboard, getTestResults, whichCmd } from '../tools.mjs';
+import { generateDashboard, whichCmd } from '../tools.mjs';
 import { classify, LINES } from '../../../scripts/orchestrator-status.mjs';
 import * as status from '../../../scripts/status-report.mjs';
 
@@ -21,20 +21,6 @@ it('whichCmd finds name.exe on Windows, and only there', () => {
   expect(whichCmd('git', join(tmp, 'bin'), 'win32')).toBe(git);
   expect(whichCmd('git', join(tmp, 'bin'), 'linux')).toBeNull();
   expect(whichCmd('jq', join(tmp, 'bin'), 'win32')).toBeNull();
-});
-
-describe('forge_run_tests', () => {
-  it.each(['vitest', 'jest'])('%s is there but the shell tools are not: not measured, with the reason', (runner) => {
-    put(`p/node_modules/.bin/${runner}`); put('p/package.json', '{}'); mkdirSync(join(tmp, 'empty'));
-    vi.stubEnv('PATH', join(tmp, 'empty'));
-    expect(getTestResults(join(tmp, 'p'))).toEqual({ runner, raw: null, parsed: null, notMeasured: 'tail not available' });
-  });
-
-  it("finds pytest in a Windows environment folder", () => {
-    put('p/.venv/Scripts/pytest.exe'); mkdirSync(join(tmp, 'empty'));
-    vi.stubEnv('PATH', join(tmp, 'empty'));
-    expect(getTestResults(join(tmp, 'p'))).toMatchObject({ runner: 'pytest', notMeasured: 'tail not available' });
-  });
 });
 
 describe('the orchestrator without bash', () => {

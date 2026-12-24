@@ -1,74 +1,47 @@
 #!/bin/bash
 #
 # NXTG-Forge Security: Semgrep Auto-Scan
-# PostToolUse hook for Write/Edit — runs Semgrep SAST on modified files
-#
-# NON-BLOCKING: always exit 0 (advisory only)
-# Input: JSON on stdin with { tool_name, tool_input: { file_path, ... } }
+# PostToolUse hook for Write/Edit/NotebookEdit: a note to Claude about what Semgrep finds in the lines this edit added.
+# NON-BLOCKING: always exits 0. FORGE_QUIET_HOOKS=1 switches it off. Without Semgrep it does nothing.
 #
 
 source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
-INPUT=$(cat 2>/dev/null || echo "{}")
-FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty' 2>/dev/null || echo "")
+advice_begin
+command -v semgrep >/dev/null 2>&1 || exit 0
 
+FILE_PATH="$(printf '%s' "$INPUT" | jq -r "$ADVICE_JQ"'path' 2>/dev/null)" || exit 0
 # A relative name gets "./", so a name that begins with a dash is never read as an option.
-case "$FILE_PATH" in ""|/*) ;; *) FILE_PATH="./$FILE_PATH" ;; esac
+case "$FILE_PATH" in "") exit 0 ;; /*) ;; *) FILE_PATH="./$FILE_PATH" ;; esac
 
-# No file path = skip
-[ -z "$FILE_PATH" ] && exit 0
-# File doesn't exist (deleted) = skip
-[ ! -f "$FILE_PATH" ] && exit 0
+# Test files are left out: less noise.
+case "$FILE_PATH" in *__tests__*|*.test.*|*.spec.*|*/test/*|*/tests/*|*/fixtures/*) exit 0 ;; esac
 
-# ── Skip: non-source files ───────────────────────────────────────
+TMP=""
+trap '[ -z "$TMP" ] || rm -rf "$TMP"' EXIT
 case "$FILE_PATH" in
     *.ts|*.tsx|*.js|*.jsx|*.py|*.rs|*.go|*.java|*.rb|*.php|*.c|*.cpp|*.cs)
-        ;; # Source files — scan
-    *)
-        exit 0 ;; # Markdown, JSON, YAML, etc — skip
+        [ -f "$FILE_PATH" ] || exit 0
+        TARGET="$FILE_PATH" ;;
+    *.ipynb)
+        # Semgrep does not look into a notebook, so it gets the new text of the cell as a file of its own.
+        printf '%s' "$INPUT" | jq -e '((.tool_response.language? // "python") == "python") and ((.tool_response.cell_type? // .tool_input.cell_type? // "code") == "code") and .tool_input.edit_mode? != "delete"' >/dev/null 2>&1 || exit 0
+        TMP="$(mktemp -d "${TMPDIR:-/tmp}/forge-cell.XXXXXX" 2>/dev/null)" || exit 0
+        TARGET="$TMP/cell.py"
+        printf '%s' "$INPUT" | jq -r '.tool_input.new_source // ""' > "$TARGET" 2>/dev/null || exit 0 ;;
+    *) exit 0 ;; # Markdown, JSON, YAML and the like
 esac
 
-# ── Skip: test files (reduce noise) ──────────────────────────────
-case "$FILE_PATH" in
-    *__tests__*|*.test.*|*.spec.*|*/test/*|*/tests/*|*/fixtures/*)
-        exit 0 ;;
-esac
+RESULTS="$(semgrep scan --config auto --quiet --json "$TARGET" 2>/dev/null)" || exit 0
+[ -n "$RESULTS" ] || exit 0
 
-# ── Check: is Semgrep installed? ─────────────────────────────────
-if ! command -v semgrep &>/dev/null; then
-    # Only show install hint once per session (use a temp marker)
-    MARKER="/tmp/.forge-semgrep-hint-$$"
-    if [ ! -f "$MARKER" ]; then
-        echo -e "\033[0;34m[Info]\033[0m Install Semgrep for automatic SAST scanning: pip install semgrep"
-        touch "$MARKER" 2>/dev/null
-    fi
-    exit 0
-fi
-
-# ── Run Semgrep on the single file ───────────────────────────────
-FILENAME=$(basename "$FILE_PATH")
-RESULTS=$(semgrep scan --config auto --quiet --json "$FILE_PATH" 2>/dev/null)
-
-if [ $? -ne 0 ] || [ -z "$RESULTS" ]; then
-    # Semgrep failed or no output — don't block
-    exit 0
-fi
-
-# Count findings
-FINDING_COUNT=$(echo "$RESULTS" | jq '.results | length' 2>/dev/null || echo "0")
-
-if [ "$FINDING_COUNT" -gt 0 ] 2>/dev/null; then
-    echo -e "\033[1;33m[Semgrep]\033[0m $FINDING_COUNT finding(s) in $FILENAME:"
-
-    # Show top 5 findings (severity + rule + line)
-    echo "$RESULTS" | jq -r '.results[:5][] |
-        "  [\(.extra.severity // "warning" | ascii_upcase)] \(.check_id) (line \(.start.line))"
-    ' 2>/dev/null
-
-    if [ "$FINDING_COUNT" -gt 5 ]; then
-        echo "  ... and $((FINDING_COUNT - 5)) more. Run: semgrep scan --config auto $FILE_PATH"
-    fi
-fi
-
-# Always advisory — never block
+# Findings that touch an added line, at most five, by severity, rule and line.
+NOTE="$( { printf '%s\n' "$INPUT"; printf '%s' "$RESULTS"; } | jq -rs "$ADVICE_JQ"'
+  .[1] as $r | .[0] | name as $name | [added[].n] as $new
+  | [ $r.results[]? | .start.line as $s | (.end.line // $s) as $e | select(any($new[]; . >= $s and . <= $e))
+      | "\(.extra.severity // "WARNING" | clean(12)) \(.check_id | clean(120)) (line \($s))" ]
+  | select(length > 0)
+  | "Semgrep found \(length) in what this edit added to \($name): \(.[0:5] | join("; "))\(if length > 5 then "; and \(length - 5) more" else "" end)."' 2>/dev/null)" || NOTE=""
+give_advice "" "$NOTE"
 exit 0

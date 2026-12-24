@@ -2,7 +2,7 @@
 name: verify-governance
 description: >
   Adjudicate a flagged governance concern with evidence, then issue a JUSTIFIED or
-  REVERT verdict. Use when a Forge governance hook logs "GOVERNANCE: N violation(s)" or
+  REVERT verdict. Use when a Forge hook gives a note ("Forge advice") or
   "Code governance", when a test-vs-implementation mismatch is suspected, when a change
   might be out of directive scope, or when the user asks to verify/justify a code or test
   change. Reads the real implementation before ruling — it never guesses.
@@ -25,27 +25,25 @@ agent when the concern needs its own isolated context.
 
 ## When to Use
 
-- A Forge advisory hook printed a warning during an Edit/Write (`GOVERNANCE: N violation(s)`).
+- A Forge advisory hook gave a note after an edit ("Forge advice, nothing is blocked. ...").
 - You changed a test assertion and need to prove it matches the implementation.
 - You suspect a change drifted outside the current directive scope.
 - The user asks "is this justified?" / "should I revert this?".
 
 ## What the hooks actually emit (ground truth)
 
-`hooks/scripts/governance-check.sh` is a **PostToolUse (Edit/Write) advisory** hook — it
-**always exits 0 and never blocks**. It only runs on source paths (`*/src/*`, `.ts/.tsx/.js/.jsx/.py/.rs/.go`),
-**skips test files** (`*.test.*`, `*.spec.*`, `*__tests__*`), and flags four categories:
+`hooks/scripts/governance-check.sh` is a **PostToolUse (Write/Edit/NotebookEdit) advisory** hook. It
+**always exits 0 and never blocks**. It looks only at **the lines that the edit added**, skips test files,
+and gives Claude a note on two points:
 
-| Tag | Rule | Message fragment |
-|-----|------|------------------|
-| `[ANY]` | `as any` cast in production code | `N 'as any' cast(s) at line(s): ...` |
-| `[API]` | `unwrapErr()` call | `use .error property` |
-| `[LOG]` | uncommented `console.log` | `use structured logger` |
-| `[URL]` | hardcoded `localhost:PORT` | `use env config` |
+| Rule | What it means | Quiet when |
+|------|---------------|------------|
+| `as-any` | a cast `as any` in a `.ts`, `.tsx`, `.mts` or `.cts` file | it stands in a comment or in quoted text |
+| `localhost` | a fixed `localhost:PORT` in a source file or a notebook cell | the line asks the environment first, or it is a comment |
 
-It also appends a `WARN` entry (`category: code-quality`, `severity: medium`) to
-`.claude/governance.json` `sentinelLog` via `append_sentinel_log`. That is the entire blast
-radius — there is no blocking, no test-mismatch detector, and no scope detector in this hook.
+The note names the file, the rule and the lines, never text from the file. It also goes into `.claude/governance.json`
+`sentinelLog` as a `WARN` entry (`category: code-quality`). `FORGE_QUIET_HOOKS=1` switches it off.
+There is no test-mismatch detector and no scope detector in this hook.
 Test-mismatch and scope concerns are *your* judgment call or the agent's, grounded in the steps below.
 
 ## Procedure
@@ -54,7 +52,7 @@ Test-mismatch and scope concerns are *your* judgment call or the agent's, ground
 
 Read back the exact hook line or user claim. Pin down:
 - **File + line(s)** named in the flag.
-- **Concern class**: `code-quality` (the four tags above), `test-mismatch`, or `scope-creep`.
+- **Concern class**: `code-quality` (the two rules above), `test-mismatch`, or `scope-creep`.
 - **The specific assertion** (e.g. "test expects `undefined`, code returns `null`").
 
 ### Step 2 — Gather evidence from real source
@@ -138,10 +136,10 @@ the file directly, so do not block the verdict on a failed curl.
 
 ## Worked Example — code-quality flag
 
-Hook output during an Edit:
+The note after an edit:
 ```
-GOVERNANCE: 2 violation(s) in api-client.ts
-  [ANY] 2 'as any' cast(s) at line(s): 88,141
+Forge advice, nothing is blocked. In "api-client.ts": lines 88, 141: a cast to "any" switches the type
+checker off (as-any). Act on it only where it fits the task.
 ```
 Evidence gathered:
 ```bash

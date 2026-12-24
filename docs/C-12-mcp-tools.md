@@ -87,7 +87,7 @@ Detect the test runner (vitest, jest, or pytest) and execute the test suite. May
 |-----------|------|----------|-------------|
 | *(none)* | | | No input parameters |
 
-**Returns:** Pass/fail counts, raw test output, runner detected.
+**Returns:** The runner, the end of its output, and for vitest and jest the counts: passed, failed, total. For pytest the counts are in the output. When the tests cannot run, `notMeasured` says why.
 
 ### forge_list_checkpoints
 
