@@ -70,6 +70,16 @@ describe.skipIf(!hasJq)('CEO loop Stop hook', () => {
     expect(JSON.parse(loop().stdout).reason).toContain('iteration 2 of 20'); // the next Stop, or a resumed session
   });
 
+  it('a state file above 16 MB counts as not there, and a progress file above it is not quoted', () => {
+    put(LOOP, `${JSON.stringify(loopState())}${' '.repeat(16 * 2 ** 20)}`);
+    expect(loop().stdout).toBe('');
+    put(LOOP, loopState());
+    put('.claude/ceo-loop-progress.md', `round one done\n${' '.repeat(16 * 2 ** 20)}`);
+    const out = JSON.parse(loop().stdout);
+    expect(out.decision).toBe('block');
+    expect(out.reason).not.toContain('round one done');
+  });
+
   it.each([['the rounds are used up', { iteration: 20 }], ['the time is up', { started_at: minutesAgo(31) }]])('ends when %s', (_, over) => {
     put(LOOP, loopState(over));
     expect(loop().stdout).toBe('');

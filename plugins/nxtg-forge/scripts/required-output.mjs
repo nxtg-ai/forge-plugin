@@ -23,6 +23,7 @@ import { readProjectFile } from '../servers/governance-mcp/project-files.mjs';
 
 export const MAX_BLOCKS = 3;
 export const FEEDBACK_TAG = 'FORGE REQUIRED OUTPUT';
+export const UNCHECKED = '[Forge] Not checked: whether this answer has the output its command requires';
 const FEW = 8;
 const END = '<!-- /forge-required -->';
 export const GATES = {
@@ -279,11 +280,9 @@ export function evaluate({ rows, promptId, lastAssistant, forgeDir = false, read
 }
 
 function hook(stdin) {
-  let input = {};
-  try { input = JSON.parse(stdin); } catch { return ''; }
+  const input = JSON.parse(stdin);
   if (!input.transcript_path) return '';
-  let raw = '';
-  try { raw = readFileSync(input.transcript_path, 'utf8'); } catch { return ''; }
+  const raw = readFileSync(input.transcript_path, 'utf8');
   const root = projectRoot(input.cwd || process.cwd());
   const reason = evaluate({
     rows: parseTranscript(raw),
@@ -300,6 +299,9 @@ if (self && self === realpathSync(fileURLToPath(import.meta.url)) && process.arg
   let stdin = '';
   process.stdin.on('data', (d) => { stdin += d; });
   process.stdin.on('end', () => {
-    try { const out = hook(stdin); if (out) process.stdout.write(`${out}\n`); } catch { /* never break a turn on a gate fault */ }
+    try { const out = hook(stdin); if (out) process.stdout.write(`${out}\n`); } catch (e) {
+      // A fault of the gate does not hold the turn, and it is not "nothing to check" either: the user is told.
+      process.stdout.write(`${JSON.stringify({ systemMessage: `${UNCHECKED} (${e?.code || e?.message || e}).` })}\n`);
+    }
   });
 }

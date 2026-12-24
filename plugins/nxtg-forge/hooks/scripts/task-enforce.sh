@@ -8,8 +8,8 @@
 # A strict no-op, without starting node, unless a Forge task is active (or, for auto, requested). One exception:
 # the guard always checks a call that names the engine or reaches the task state, because the user's yes to a
 # project's forge-enforce.json is kept there, and only the user gives it.
-# With a task active and no node, the guard refuses and the gate blocks: it never allows because it
-# could not check.
+# With a task active and no node, or a node that fails, the guard refuses and the gate blocks: it never allows
+# because it could not check. The one end to that is in could_not_check().
 
 source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
 
@@ -39,17 +39,54 @@ touches_state() {
     case "$dir/" in "$(CDPATH= cd -P -- "$SD" && pwd)"/*) return 0 ;; esac
     return 1
 }
-# Fast path: no active task anywhere -> nothing to enforce.
-if ! grep -lqs '"status": "active"' "$SD"/*.json 2>/dev/null; then
+# The state file of this project, as forge-task.mjs names it. Fails when it cannot be told.
+state_file() {
+    local at root id
+    source "$(dirname "${BASH_SOURCE[0]}")/security-lib-json.sh"
+    at="$(security_json_field "$INPUT" cwd)" || return 1
+    root="$(CDPATH= cd -P -- "${at:-.}" 2>/dev/null && { git rev-parse --show-toplevel 2>/dev/null || pwd; })" || return 1
+    root="$(CDPATH= cd -P -- "$root" 2>/dev/null && pwd)" || return 1
+    id="$(printf '%s' "$root" | { sha256sum 2>/dev/null || shasum -a 256 2>/dev/null; })"
+    [ "${#id}" -gt 16 ] || return 1
+    printf '%s/%s.json' "$SD" "${id:0:16}"
+}
+# The check could not be made ($1 says why): never an allow for that reason alone. Only a project that has no state is
+# let through. A blocked stop cannot be counted here, so nobody is held for ever: when the turn already goes on because
+# of a Stop hook, the stop is allowed, and the user is told that nothing was checked. The Node twin is unchecked().
+could_not_check() {
+    local file
+    if [ "$MODE" != "guard" ] || ! touches_state; then
+        if [ -r "$SD" ] && [ -x "$SD" ] && file="$(state_file)" && [ ! -e "$file" ] && [ ! -L "$file" ]; then exit 0; fi
+    fi
+    if [ "$MODE" = "guard" ]; then
+        echo "FORGE TASK GUARD: $1, so the guard cannot check this call. Refused. The user can end the task with /nxtg-forge:task abort." >&2
+        exit 2
+    fi
+    if printf '%s' "$INPUT" | grep -Eq '"stop_hook_active"[[:space:]]*:[[:space:]]*true'; then
+        printf '{"systemMessage":"Forge task gate: NOT CHECKED: %s, so the gate cannot run the tests. Do not treat this work as done. /nxtg-forge:task abort ends the task."}' "$1"
+    else
+        printf '{"decision":"block","reason":"FORGE TASK GATE: a Forge task is active but %s, so the gate cannot run the tests. Not done. Tell the user this; /nxtg-forge:task abort ends the task."}' "$1"
+    fi
+    exit 0
+}
+
+# Fast path: every state says that its task ended, or there is none -> nothing to enforce. A state that says neither
+# goes to the engine, which looks only at the one of this project.
+nothing_active() {
+    [ -d "$SD" ] || return 0
+    [ -r "$SD" ] && [ -x "$SD" ] || return 1
+    set -- "$SD"/*.json
+    [ -e "$1" ] || [ -L "$1" ] || return 0
+    [ "$(grep -ls '"status": "ended"' "$@" 2>/dev/null | wc -l)" -eq "$#" ]
+}
+if nothing_active; then
     [ "$MODE" = "guard" ] && touches_state || exit 0
 fi
 
-if ! command -v node >/dev/null 2>&1; then
-    if [ "$MODE" = "guard" ]; then
-        echo "FORGE TASK GUARD: node is not installed, so the guard cannot check this call. Refused." >&2
-        exit 2
-    fi
-    printf '%s' '{"decision":"block","reason":"FORGE TASK GATE: a Forge task is active but node is not installed, so the gate cannot run the tests. Not done."}'
-    exit 0
-fi
-printf '%s' "$INPUT" | node "$ENGINE" "$MODE"
+command -v node >/dev/null 2>&1 || could_not_check "node is not installed"
+OUT="$(printf '%s' "$INPUT" | node "$ENGINE" "$MODE")"
+RC=$?
+if [ "$MODE" = "guard" ] && [ "$RC" -eq 2 ]; then exit 2; fi   # refused; the reason is on stderr
+[ "$RC" -eq 0 ] || could_not_check "the check stopped with exit $RC"
+[ -z "$OUT" ] || printf '%s' "$OUT"
+exit 0
