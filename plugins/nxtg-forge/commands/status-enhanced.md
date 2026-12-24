@@ -87,7 +87,7 @@ Print its `line=` text exactly as given as the first line of the ORCHESTRATOR bl
 - `forge_get_tasks` — Task board with statuses
 - `forge_get_health` — Orchestrator health check (docs, architecture, task health, knowledge coverage, drift). L2 only.
 - `forge_get_knowledge` — Knowledge base entries
-- `forge_check_drift` — Vision alignment
+- `forge_check_drift` — Completed tasks compared with `SPEC.md`
 
 For any other `orchestrator=` value, the computed line is the whole ORCHESTRATOR block. The Health Score above is computed locally and does not depend on the orchestrator; the plugin's `forge_get_governance_health` remains available as an L1 health source.
 

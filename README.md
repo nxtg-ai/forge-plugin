@@ -63,6 +63,7 @@ claude plugin install nxtg-forge@nxtg-forge
 | Health score and governance tools (`governance-mcp`) | Node.js 20 or newer | `/nxtg-forge:status` shows "Not scored", and Forge says Node is missing |
 | Orchestrator, L2 (`orchestrator-mcp`) | The `forge` binary: `curl -fsSL https://forge.nxtg.ai/install.sh \| sh` | Optional. Status shows "Not connected" with the install line; once installed, "Connected; not initialized here" until you run `forge init` |
 | Semgrep tools (`semgrep-mcp`) | `uv` (for `uvx`) or `pip install semgrep-mcp` | Optional |
+| All of it, on Windows | WSL | Native Windows is not supported yet. There, the git state, file and test counts, running your tests, the secret scan and `npm audit` are "not measured", and Forge says why |
 
 A server whose runtime is missing still connects, with no tools and a message that names the fix, so it never shows as a failed install. Whatever you install later is picked up by your next new Claude Code session. The plugin finds `forge` in `~/.local/bin` even when that directory is not on your PATH.
 

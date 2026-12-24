@@ -154,7 +154,7 @@ All 33 agents work at L1. They read your codebase, use Claude Code's tools (Read
 Nine agents have tools of the orchestrator: `builder`, `design-vanguard`, `detective`, `guardian`, `master-architect`, `orchestrator`, `planner`, `product-strategist` and `scout`. They need the companion plugin `nxtg-forge-orchestrator` and the `forge` program; without them they work with your files only. All others are the same at every level. The nine bring:
 - **Task awareness**: Agents check what's been assigned, what's in progress, what's blocked
 - **Knowledge persistence**: Learnings from one session inform the next (`forge_capture_knowledge` / `forge_get_knowledge`)
-- **Drift detection**: Work stays aligned with your project vision (`forge_check_drift`)
+- **Drift detection**: Completed tasks are compared with your `SPEC.md` (`forge_check_drift`)
 - **Cross-agent coordination**: The Orchestrator agent manages handoffs between specialists
 
 ### L3: Ship Lord (+ Dashboard)

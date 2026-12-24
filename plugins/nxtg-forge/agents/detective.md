@@ -55,7 +55,7 @@ Enrich your analysis with forge-orchestrator data when available:
 - `forge_get_health` — Orchestrator's governance health check (docs, architecture, task health, knowledge, drift). L2 only.
 - `forge_get_tasks` — Task board state for project activity assessment
 - `forge_get_knowledge` — Past findings, decisions, and patterns
-- `forge_check_drift` — Vision alignment analysis
+- `forge_check_drift` — Compares completed tasks with `SPEC.md`; it does not read the code
 - `forge_capture_knowledge` — Record your analysis findings (category: "research")
 
 If the orchestrator (`forge` binary) is not available, fall back to the plugin's always-available Node MCP tool `forge_get_governance_health` for the 0-100 health score, then proceed with local analysis (drift will be unavailable).

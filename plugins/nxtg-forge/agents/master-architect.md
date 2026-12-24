@@ -69,7 +69,7 @@ When working on tasks managed by forge-orchestrator, use these MCP tools:
 - `forge_get_tasks` — Check task board for scope and dependencies
 - `forge_get_knowledge` — Recall past architecture decisions and patterns before advising
 - `forge_capture_knowledge` — Record architecture decisions (category: "decisions")
-- `forge_check_drift` — Verify proposed architecture aligns with project vision
+- `forge_check_drift` — Compares completed tasks with `SPEC.md`; it does not check an architecture
 
 If orchestrator tools are not available, proceed with local context only.
 

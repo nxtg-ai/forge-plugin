@@ -35,7 +35,7 @@ The Orchestrator follows a structured protocol for each of its four options:
 1. Calls `forge_get_state` for project state and tool detection
 2. Calls `forge_get_tasks` for the full task board
 3. Calls `forge_get_plan` for master plan progress
-4. Calls `forge_check_drift` for vision alignment
+4. Calls `forge_check_drift` to compare completed tasks with `SPEC.md`
 5. Reads `.claude/governance.json` and `git log` for local context
 6. Presents a context restoration summary with smart recommendations
 7. When you pick a task, calls `forge_claim_task` and coordinates the right specialist
@@ -132,7 +132,7 @@ Orchestrator:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | 4-option command center menu. Agent delegation to specialists. Natural language input parsing. Error handling with recovery options. |
-| **L2 Pro Builder** | Full MCP integration: `forge_get_state` for project state, `forge_get_tasks` for task board, `forge_get_plan` for master plan, `forge_claim_task`/`forge_complete_task` for task lifecycle, `forge_capture_knowledge`/`forge_get_knowledge` for cross-session learning, `forge_check_drift` for vision alignment, `forge_get_health` for governance scores. |
+| **L2 Pro Builder** | Full MCP integration: `forge_get_state` for project state, `forge_get_tasks` for task board, `forge_get_plan` for master plan, `forge_claim_task`/`forge_complete_task` for task lifecycle, `forge_capture_knowledge`/`forge_get_knowledge` for cross-session learning, `forge_check_drift` to compare completed tasks with `SPEC.md`, `forge_get_health` for governance scores. |
 
 ## Tips & Gotchas
 

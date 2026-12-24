@@ -94,7 +94,7 @@ forge plan --generate
 
 ## Drift Detection
 
-The brain also powers the `forge_check_drift` MCP tool, which compares completed work against your project vision (SPEC.md). The OpenAI brain returns a drift score from 0.0 (perfect alignment) to 1.0 (total drift) with an explanation. The rule-based brain returns a neutral score since semantic comparison requires an LLM.
+The brain also powers the `forge_check_drift` MCP tool, which compares completed tasks with your `SPEC.md`. The OpenAI brain returns a drift score from 0.0 (perfect alignment) to 1.0 (total drift) with an explanation. The rule-based brain returns a neutral score since semantic comparison requires an LLM.
 
 ## Extensibility
 

@@ -11,6 +11,7 @@
 // not_initialized (the tool says the project is not initialized), connected (the tool returned state), and
 // error (the server never answered tools/list — it hung, crashed or printed garbage — or the tool failed for
 // another reason). A forge that is installed but silent is never reported as not installed.
+// no_bash: the launcher could not be started, because there is no bash on the PATH (native Windows, mostly).
 // The --json "orchestrator" value is the state.
 import { spawn } from 'node:child_process';
 import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
@@ -23,13 +24,15 @@ export const LINES = {
   connected: '● **Connected**',
   error: '◐ **Connected; state unavailable** — `forge_get_state` failed: ',
   no_response: '◌ **Orchestrator did not respond** — its MCP server started but never answered; run `forge mcp` in a terminal to see why, then start a new Claude Code session',
+  no_bash: '○ **Not connected** — the orchestrator server starts with `bash`, and no `bash` is on the PATH. Native Windows is not supported yet; on Windows, use WSL',
 };
 // The orchestrator's not-initialized message, e.g. "Forge is not initialized. Run `forge init` in this project first."
 const NOT_INITIALIZED = /\bnot initiali[sz]ed\b/i;
 
 // Pure: tool names from tools/list (null when the server never answered it), and the forge_get_state result
 // ({ isError, text }) or null if that call never returned. Returns { state, line }.
-export function classify({ tools, getState }) {
+export function classify({ tools, getState, noBash }) {
+  if (noBash) return { state: 'no_bash', line: LINES.no_bash };
   if (!Array.isArray(tools)) return { state: 'error', line: LINES.no_response };
   if (!tools.includes('forge_get_state')) return { state: 'not_installed', line: LINES.not_installed };
   if (!getState) return { state: 'error', line: `${LINES.error}no answer` };
@@ -59,6 +62,7 @@ export function probe({ root, launcher, timeoutMs = Number(process.env.FORGE_ORC
     const replies = new Map();
     let buf = '';
     let finished = false;
+    let noBash = false;
     const finish = () => {
       if (finished) return;
       finished = true;
@@ -66,11 +70,11 @@ export function probe({ root, launcher, timeoutMs = Number(process.env.FORGE_ORC
       child.kill('SIGKILL');
       const list = replies.get(2)?.result?.tools;
       const info = replies.get(1)?.result?.serverInfo;
-      done({ tools: Array.isArray(list) ? list.map((t) => t?.name) : null, getState: toolResult(replies.get(3)), server: info ? { name: String(info.name ?? ''), version: String(info.version ?? '') } : null });
+      done({ tools: Array.isArray(list) ? list.map((t) => t?.name) : null, getState: toolResult(replies.get(3)), server: info ? { name: String(info.name ?? ''), version: String(info.version ?? '') } : null, noBash });
     };
     const timer = setTimeout(finish, timeoutMs);
     const send = (m) => { try { child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`); } catch { /* exited */ } };
-    child.on('error', finish);
+    child.on('error', (e) => { noBash = e.code === 'ENOENT'; finish(); });
     child.stdin.on('error', () => {}); // a launcher that exits at once must not crash the probe
     child.on('exit', finish);
     child.stdout.on('data', (d) => {

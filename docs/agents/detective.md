@@ -116,7 +116,7 @@ Detective:
 | Level | What You Get |
 |-------|-------------|
 | **L1 Vibe Coder** | Full five-dimension analysis. Parallel agent spawning. Weighted health scoring. Technology stack detection. Best-practice checklists for Python, JavaScript/TypeScript, and Go. Structured report format. |
-| **L2 Pro Builder** | Enriches analysis with orchestrator data: `forge_get_health` for governance scores, `forge_get_tasks` for project activity, `forge_get_knowledge` for historical patterns, `forge_check_drift` for vision alignment. Records findings via `forge_capture_knowledge` for cross-session persistence. |
+| **L2 Pro Builder** | Enriches analysis with orchestrator data: `forge_get_health` for governance scores, `forge_get_tasks` for project activity, `forge_get_knowledge` for historical patterns, `forge_check_drift` to compare completed tasks with `SPEC.md`. Records findings via `forge_capture_knowledge` for cross-session persistence. |
 
 ## Tips & Gotchas
 

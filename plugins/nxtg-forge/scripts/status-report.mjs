@@ -62,6 +62,7 @@ export const PLAIN_ORCHESTRATOR = {
   not_initialized: 'CONNECTED, NOT INITIALIZED HERE - run `forge init` in this project',
   not_installed: 'NOT CONNECTED - install with `curl -fsSL https://forge.nxtg.ai/install.sh | sh`',
   error: 'ERROR - the orchestrator did not give its state; run `forge mcp` to see why',
+  no_bash: 'NOT CONNECTED - no bash on the PATH, and the orchestrator server starts with it',
   unavailable: 'UNAVAILABLE - the status step could not ask the orchestrator',
 };
 
@@ -117,6 +118,7 @@ export function findings(d) {
   const o = d.orchestrator?.state;
   if (o === 'not_installed') add('MED', 'Multi-agent orchestrator not installed', 'Install the orchestrator', 'curl -fsSL https://forge.nxtg.ai/install.sh | sh');
   if (o === 'not_initialized') add('MED', 'Orchestrator not initialized in this project', 'Initialize the orchestrator here', 'forge init');
+  if (o === 'no_bash') add('MED', 'Orchestrator not started: no bash on the PATH', 'Put bash on the PATH (on Windows, use WSL)', 'bash --version');
   if (o === 'error') add('HIGH', 'Orchestrator did not report its state', 'See why the orchestrator fails', 'forge mcp');
   return out.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.lost - a.lost);
 }

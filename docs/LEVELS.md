@@ -51,7 +51,7 @@
 |-----------|-------------|----------|
 | Task management | Agents check what's assigned, claim work, mark complete | `forge_get_tasks`, `forge_claim_task`, `forge_complete_task` |
 | Knowledge persistence | What agents learn in one session informs the next | `forge_capture_knowledge`, `forge_get_knowledge` |
-| Drift detection | Compare current work against your original spec/vision | `forge_check_drift` |
+| Drift detection | Compare completed tasks with your `SPEC.md` | `forge_check_drift` |
 | Project state | Shared state file at `.forge/state.json` all tools read | `forge_get_state` |
 | Plan awareness | Agents read and follow your `SPEC.md` plan | `forge_get_plan` |
 | File locking | Prevents two tools from editing the same file | Built into task system |
