@@ -108,5 +108,7 @@ relying on it — behavior can change between plugin versions.
    should still cover test helpers that ship to production.
 7. **Secret Shield sees `Read`, `Write`, `Edit` and `NotebookEdit`.** It does not see a shell
    command such as `cat .env`, and not the `Grep` tool.
-8. **Semgrep is advisory and optional.** No finding ≠ clean; it may simply be
+8. **A hook has 5 seconds, then the call goes on without it.** On Alpine Linux a command of
+   hundreds of thousands of characters can take longer. With `jq` and `gawk` installed it does not.
+9. **Semgrep is advisory and optional.** No finding ≠ clean; it may simply be
    uninstalled or the ruleset didn't match.

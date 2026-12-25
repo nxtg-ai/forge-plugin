@@ -15,7 +15,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Changed
 
 - **The marketplace serves v3.14.21.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.21` at its release commit, so `claude plugin update` delivers it.
-- The page on the guards says what the secret guard does not see: a shell command such as `cat .env`, and the Grep tool.
+- The page on the guards says what the secret guard does not see: a shell command such as `cat .env`, and the Grep tool. It also says what to install on Alpine Linux: `jq` and `gawk`.
 
 ### Security
 
