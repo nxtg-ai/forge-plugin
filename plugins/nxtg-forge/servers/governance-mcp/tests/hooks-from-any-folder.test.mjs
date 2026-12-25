@@ -47,7 +47,7 @@ const taskLine = (mode) => LINES.find((l) => l.command.endsWith(`task-enforce.sh
 
 it('hooks.json has the lines that this test is about', () => {
   expect(guards.map((l) => `${script(l)} ${l.matcher}`).sort()).toEqual([
-    'security-command-guard Bash',
+    'security-command-guard Bash|PowerShell',
     ...['Edit', 'NotebookEdit', 'Write'].map((t) => `security-injection-guard ${t}`),
     ...['Edit', 'NotebookEdit', 'Read', 'Write'].map((t) => `security-secret-shield ${t}`),
     ...['Edit', 'NotebookEdit', 'Write'].map((t) => `security-sql-guard ${t}`),
@@ -62,7 +62,7 @@ describe.each(NAMES.map((n, i) => [n, i]))('from a folder named %j', (name, i) =
   it('every line starts, and an ordinary call is not denied', () => {
     for (const l of LINES) {
       const tool = l.matcher.split('|')[0];
-      const r = here.start(l, { tool_name: tool, tool_input: tool === 'Bash' ? { command: 'ls' } : tool === 'NotebookEdit' ? { notebook_path: join(here.root, 'a.ipynb'), new_source: 'a = 1' } : { file_path: join(here.root, 'a.js'), content: 'a\n' }, prompt: 'hello' });
+      const r = here.start(l, { tool_name: tool, tool_input: tool.startsWith('Bash') ? { command: 'ls' } : tool === 'NotebookEdit' ? { notebook_path: join(here.root, 'a.ipynb'), new_source: 'a = 1' } : { file_path: join(here.root, 'a.js'), content: 'a\n' }, prompt: 'hello' });
       expect(r, `${l.event} ${l.matcher}: ${l.command}`).toMatchObject({ status: 0 });
       expect(r.err).not.toMatch(/No such file|not found|cannot open/i);
     }

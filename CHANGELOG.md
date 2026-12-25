@@ -10,9 +10,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [3.14.22] — 2026-12-24
+
 ### Changed
 
 - **The marketplace serves v3.14.21.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.21` at its release commit, so `claude plugin update` delivers it.
+- The page on the guards says what the secret guard does not see: a shell command such as `cat .env`, and the Grep tool.
+
+### Security
+
+- **The command guard knows more forms of what it already blocked in Bash**, such as `git push -f` to `main`, and a dangerous command that stands before another one.
+- **The command guard and the task guard also cover the PowerShell tool of Claude Code.** The command guard knows the PowerShell forms of what it blocks: deleting a drive or the home folder, running a download at once, write access for everyone, formatting a disk.
+- **The secret guard checks the file that a link leads to**, not only the name of the link. On Windows it also protects `.ssh`, `.gnupg` and the `config` and `credentials` of `.aws`.
+
+### Fixed
+
+- `git push --force-with-lease` to `main` is no longer blocked. The guard itself recommends it.
+- Without jq, the guards read a large input much faster with the awk of macOS. Before, they could run out of time on it.
+- The task guard and the check of `/nxtg-forge:feature` also look at commands that Claude starts with the Monitor tool.
 
 ## [3.14.21] — 2026-12-24
 

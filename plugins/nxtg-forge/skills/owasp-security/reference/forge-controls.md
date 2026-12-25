@@ -15,24 +15,28 @@ When a write or command exits 2, the hook prints `SECURITY BLOCK: <reason>` to s
 **The fix is always the safe alternative below — never a bypass.** These guards have no
 environment-variable escape hatch.
 
-## 1. Command Guard (Bash) — `security-command-guard.sh`
+## 1. Command Guard (Bash/PowerShell) — `security-command-guard.sh`
 
 | Blocked | Why | Do instead |
 |---------|-----|-----------|
-| `rm -rf /`, `rm -rf /*`, `rm -rf ~` | root/home wipe | give a full path with a suffix: `rm -rf /tmp/build` |
-| `chmod 777 x` | world-writable | `chmod 644` (files) / `755` (dirs, scripts) |
-| `curl … \| sh`, `wget … \| bash` | remote RCE | download → review → then run |
+| `rm -rf /`, `rm -rf /*`, `rm -rf ~`, also with more commands after it | root/home wipe | give a full path with a suffix: `rm -rf /tmp/build` |
+| `chmod 777 x`, `chmod a+rwx x` | world-writable | `chmod 644` (files) / `755` (dirs, scripts) |
+| `curl … \| sh`, `wget … \| sudo bash`, `bash -c "$(curl …)"` | remote RCE | download → review → then run |
 | fork bomb `:(){ :\|:& };:` | DoS | — |
 | `dd if=… of=/dev/sdX`, `mkfs.*` | disk destruction | — |
-| `git push --force … main/master` | rewrites shared history | `--force-with-lease`, or push a branch |
+| `git push --force … main/master`, `-f`, `+main` | rewrites shared history | `--force-with-lease`, or push a branch |
 | `git reset --hard origin/…` | discards local work | `git stash` first, or `--soft` |
+
+In PowerShell also: `Remove-Item -Recurse` on a drive, the root, the home folder, `C:\Windows` or `C:\Users`;
+`irm … | iex` and its other forms; `icacls … /grant Everyone:F`; `Format-Volume`, `Clear-Disk`, `format D:`.
 
 ## 2. Secret Shield (Read/Write/Edit/NotebookEdit) — `security-secret-shield.sh`
 
 Blocks by **basename** — it fires on Read too, not just writes:
 `.env` / `.env.local|production|staging|development`, `*.pem *.key *.p12 *.pfx
 *.jks *.keystore`, `id_rsa`/`id_ed25519`/…, `*credentials*`, `*secret*key*`,
-`kubeconfig`, and anything under `*/.ssh/ */.gnupg/ */.aws/credentials`.
+`kubeconfig`, and anything under `*/.ssh/ */.gnupg/`, `*/.aws/credentials`, `*/.aws/config`.
+A link is judged by its own name and by the file it leads to.
 
 - **Allowlisted** (pass through): `*.example *.sample *.template`, `.env.test`, and any
   file in a `test/`, `tests/`, `__tests__/`, `fixtures/` or `testdata/` folder of the project, plus `*.md/.txt/.rst`.
@@ -88,12 +92,12 @@ relying on it — behavior can change between plugin versions.
    scripts legitimately use `eval`/`exec`). Guard silence on a shell script says
    nothing about its safety.
 2. **`MultiEdit` is not matched by any security hook** — the guards cover `Write`,
-   `Edit`, `NotebookEdit`, `Bash`, `Read`. A dangerous pattern introduced via
+   `Edit`, `NotebookEdit`, `Bash`, `PowerShell`, `Read`. A dangerous pattern introduced via
    `MultiEdit` is not caught. (**Suspected** `hooks.json` coverage gap — verify against
    the installed `hooks/hooks.json`; outside this skill's scope to fix.)
-3. **Command Guard only blocks bare-root deletion.** `rm -rf /home/foo` and
-   `rm -rf ./build` pass — the regex anchors on `/` or `/*` at end of the argument.
-   `chmod 775` also passes; only `777` is blocked.
+3. **Command Guard blocks only the deletion of the root, the home folder and, in PowerShell,
+   a drive, `C:\Windows` or `C:\Users`.** `rm -rf /home/foo` and `rm -rf ./build` pass.
+   `chmod 775` also passes. It reads the plain forms of a command; it is not a sandbox.
 4. **Force-push guard is a literal match on `main`/`master`.** A repo whose default
    branch has another name is not protected by that rule.
 5. **Injection/SQL guards read only the changed slice** — `.tool_input.content`
@@ -102,5 +106,7 @@ relying on it — behavior can change between plugin versions.
 6. **Guards skip test/fixture/config/doc paths** (`__tests__`, `*.test.*`,
    `*/fixtures/*`, `*.json/.yaml/.md`) — expected for the guard, but the deep review
    should still cover test helpers that ship to production.
-7. **Semgrep is advisory and optional.** No finding ≠ clean; it may simply be
+7. **Secret Shield sees `Read`, `Write`, `Edit` and `NotebookEdit`.** It does not see a shell
+   command such as `cat .env`, and not the `Grep` tool.
+8. **Semgrep is advisory and optional.** No finding ≠ clean; it may simply be
    uninstalled or the ruleset didn't match.

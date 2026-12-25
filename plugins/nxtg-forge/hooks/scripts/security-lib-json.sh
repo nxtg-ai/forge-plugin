@@ -19,39 +19,43 @@ security_json_field() {
     key="${path##*.}"
 
     if command -v jq >/dev/null 2>&1; then
-        value=$(printf '%s' "$input" | jq -r ".${path} // empty" 2>/dev/null) || return 3
-        printf '%s' "$value"
+        value=$(printf '%s' "$input" | jq -j ".${path} // empty" 2>/dev/null && printf x) || return 3
+        printf '%s' "${value%x}" # with the line break at its end, if there is one
         return 0
     fi
 
     if command -v awk >/dev/null 2>&1; then
         # Finds the first `"<key>"<ws>:<ws>"` and decodes that JSON string. Inside a JSON string
         # every quote is escaped, so `"<key>"` followed by `:` can only be a real key.
-        # Exit 0 = found or absent (absent prints nothing), 3 = the value's string never closed.
+        # Exit 0 = found or absent (absent prints nothing), 3 = the string of the value never closed (what is printed is then no value).
         printf '%s' "$input" | awk -v key="$key" '
+            # Text from i on, through a small window: some versions of awk count from the start of a long text each time.
+            function text(i, len) {
+                if (i < from || i + len > from + 400) { from = i; window = substr(buf, i, 400) }
+                return substr(window, i - from + 1, len)
+            }
             { buf = buf (NR > 1 ? "\n" : "") $0 }
             END {
                 pat = "\"" key "\"[ \t\r\n]*:[ \t\r\n]*\""
                 if (!match(buf, pat)) exit 0
-                s = substr(buf, RSTART + RLENGTH)
-                out = ""; n = length(s); i = 1
+                n = length(buf); i = RSTART + RLENGTH; from = i; window = substr(buf, i, 400)
                 while (i <= n) {
-                    c = substr(s, i, 1)
-                    if (c == "\"") { printf "%s", out; exit 0 }
+                    c = text(i, 1)
+                    if (c == "\"") exit 0
                     if (c == "\\") {
-                        i++; e = substr(s, i, 1)
-                        if (e == "n") out = out "\n"
-                        else if (e == "t") out = out "\t"
-                        else if (e == "r") out = out "\r"
-                        else if (e == "b" || e == "f") out = out " "
+                        i++; e = text(i, 1)
+                        if (e == "n") printf "\n"
+                        else if (e == "t") printf "\t"
+                        else if (e == "r") printf "\r"
+                        else if (e == "b" || e == "f") printf " "
                         else if (e == "u") {
-                            h = tolower(substr(s, i + 1, 4)); v = 0
+                            h = tolower(text(i + 1, 4)); v = 0
                             for (k = 1; k <= 4; k++) v = v * 16 + index("0123456789abcdef", substr(h, k, 1)) - 1
-                            out = out ((v > 0 && v < 128) ? sprintf("%c", v) : "?")
+                            printf "%s", ((v > 0 && v < 128) ? sprintf("%c", v) : "?")
                             i += 4
                         }
-                        else out = out e
-                    } else out = out c
+                        else printf "%s", e
+                    } else printf "%s", c
                     i++
                 }
                 exit 3
@@ -81,9 +85,25 @@ security_real_folder() {
     printf '%s%s' "$dir" "$rest"
 }
 
+# The real path of a file, given as an absolute one: links followed, also in its folders. Returns 1 when the way leads
+# nowhere (then there is nothing to open), 3 when it is a link and there is no tool that says where it leads.
+security_real_file() {
+    local file="$1" to dir n=0 nl='
+'
+    while [ -L "$file" ]; do
+        command -v readlink >/dev/null 2>&1 || return 3
+        n=$((n + 1)); [ "$n" -le 40 ] || return 1
+        to="$(readlink "$file" && printf x)" || return 1
+        to="${to%"${nl}x"}"
+        case "$to" in /*) file="$to" ;; *) file="${file%/*}/$to" ;; esac
+    done
+    dir="$(security_real_folder "${file%/*}/" && printf x)" || return 1
+    printf '%s%s' "${dir%x}" "${file##*/}"
+}
+
 # The file as an absolute path: a relative one starts where Claude is, the cwd of the hook input.
 security_absolute() {
-    case "$1" in /*|[A-Za-z]:*) printf '%s' "$1" ;; *) printf '%s/%s' "$(security_json_field "$2" cwd)" "$1" ;; esac
+    case "$1" in /*|[A-Za-z]:*|\\\\*) printf '%s' "$1" ;; *) printf '%s/%s' "$(security_json_field "$2" cwd)" "$1" ;; esac
 }
 
 # security_in_folder <file> <input> <pattern>...: does the file lie in such a folder OF THE PROJECT, for example '*/tests/*'?

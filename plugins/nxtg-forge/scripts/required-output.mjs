@@ -165,6 +165,7 @@ export function taskReader(cwd) {
 const claimedByClaude = (row) => row?.assigned_to === 'claude' && ['assigned', 'in_progress', 'completed'].includes(row.status);
 // Writes to .forge/tasks/ made by the turn itself: a record the model wrote is not the orchestrator's record.
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+const SHELLS = new Set(['Bash', 'PowerShell', 'Monitor']);
 // Shell quoting: which characters of a command are inside '...' or "..." (code passed to an interpreter, a
 // quoted path). A `>` or a command word only counts outside quotes, so `node -e "... k => t[k] ..."` is not a
 // redirect.
@@ -195,15 +196,16 @@ const INTERPRETER_WRITE = new RegExp([
   String.raw`\bFile(?:Utils)?\.(?:write|delete|rename|unlink|cp|mv|rm|symlink)\b`, // ruby
   String.raw`\b(?:unlink|rename)\s*\(?\s*['"]`, // perl
 ].join('|'));
-// A Bash command writes .forge/tasks/ when, outside quotes, a `>`/`>>` redirect or tee/cp/mv/ln/install/rm/
-// touch/truncate or sed -i (or perl -i) targets it, or an interpreter (python, node, perl, ruby) makes a write
+// A shell command writes .forge/tasks/ when, outside quotes, a `>`/`>>` redirect or tee/cp/mv/ln/install/rm/
+// touch/truncate, a PowerShell cmdlet that writes, or sed -i (or perl -i) targets it, or an interpreter (python, node, perl, ruby) makes a write
 // call from INTERPRETER_WRITE in a command that names it. Reading it (cat, grep, ls, jq, a read-only
 // one-liner) is not a write.
-const bashWritesTasks = (c) => {
+const shellWritesTasks = (c) => {
   if (!/\.forge\/tasks/.test(c) || /feature-task\.sh/.test(c)) return false;
   const inq = quoted(c);
   return unquotedHit(c, />>?\s*['"]?[^\s'";|&]*\.forge\/tasks/g, inq)
     || unquotedHit(c, /\b(?:tee|cp|mv|ln|install|rm|touch|truncate)\b[^;|&]*\.forge\/tasks/g, inq)
+    || unquotedHit(c, /\b(?:(?:set|add|clear)-content|out-file|(?:new|set|copy|move|rename|remove)-item|(?<=(?:^|[;|&({\n])\s*)(?:sc|ac|ni|cpi|copy|mi|move|ren|rni|ri|del|erase))\s[^;|&]*\.forge\/tasks/gi, inq)
     || unquotedHit(c, /\b(?:sed\s+(?:-[a-zA-Z]*i\b|--in-place)|perl\s+(?:-\w*\s+)*-\w*i)[^;|&]*\.forge\/tasks/g, inq)
     || (unquotedHit(c, /\b(?:python3?|node|perl|ruby)\b/g, inq) && INTERPRETER_WRITE.test(c));
 };
@@ -211,11 +213,11 @@ export function taskRecordWrites(tools) {
   const out = [];
   for (const t of tools) {
     if (WRITE_TOOLS.has(t.name)) {
-      const f = String(t.input.file_path ?? t.input.notebook_path ?? '');
+      const f = String(t.input.file_path ?? t.input.notebook_path ?? '').replaceAll('\\', '/').replace(/\.forge\/tasks/i, '.forge/tasks');
       if (/(^|\/)\.forge\/tasks\//.test(f)) out.push(f);
-    } else if (t.name === 'Bash') {
-      const c = String(t.input.command ?? '');
-      if (bashWritesTasks(c)) out.push(c.match(/[^\s'"]*\.forge\/tasks[^\s'";|&]*/)?.[0] ?? '.forge/tasks/');
+    } else if (SHELLS.has(t.name)) {
+      const c = String(t.input.command ?? '').replace(/\.forge\\+tasks/gi, '.forge/tasks'); // Windows
+      if (shellWritesTasks(c)) out.push(c.match(/[^\s'"]*\.forge\/tasks[^\s'";|&]*/)?.[0] ?? '.forge/tasks/');
     }
   }
   return out;
@@ -224,7 +226,7 @@ const completedByClaude = (row) => row?.status === 'completed' && row.completed_
 
 function featureGate(turn, n, { forgeDir, readTask }) {
   const said = lines(turn.texts);
-  const helpers = turn.tools.filter((t) => t.name === 'Bash' && /feature-task\.sh/.test(String(t.input.command ?? '')) && t.text !== null);
+  const helpers = turn.tools.filter((t) => SHELLS.has(t.name) && /feature-task\.sh/.test(String(t.input.command ?? '')) && t.text !== null);
   const helper = helpers[helpers.length - 1];
   // C7 as registered: Step 4.2 creates the task through MCP with forge_create_task (forge 1.7.0 and later).
   // The helper is the fallback for an orchestrator without that tool.
