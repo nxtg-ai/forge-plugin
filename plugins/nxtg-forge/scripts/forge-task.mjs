@@ -9,7 +9,7 @@
 //                        the user has allowed exactly that file here (/nxtg-forge:task allow). The file is part of the
 //                        project, which can come from someone else, so on its own it starts nothing.
 // Task state lives outside the project (FORGE_TASK_STATE_DIR, default ~/.local/state/nxtg-forge/tasks), so a
-// project-level edit cannot change it. The guard refuses edit-tool writes to the state, and Bash commands that
+// project-level edit cannot change it. The guard refuses edit-tool writes to the state, and shell commands that
 // name the state directory or the mode/abort/begin subcommands IN PLAIN TEXT; a glob, a variable or a script
 // is not caught (the user's filesystem has no integrity boundary; see the PR's gap list).
 // What the gate does NOT verify: that the tests cover the new behaviour, or the installed runtime (node_modules,
@@ -417,6 +417,7 @@ function abort(cwd) {
 
 // ── guard (PreToolUse) ───────────────────────────────────────────────────────
 // Returns null to allow, or a refusal message.
+const SHELLS = new Set(['Bash', 'PowerShell', 'Monitor']); // the tools that hand a command to a shell
 export function guard(input) {
   const cwd = input.cwd || process.cwd();
   const tool = input.tool_name || '';
@@ -425,10 +426,10 @@ export function guard(input) {
   // The state folder and the engine's subcommands are the user's, with or without an active task: the yes to a
   // project's forge-enforce.json is given there. Without a task, naming the script (reading or editing it) is fine.
 
-  if (tool === 'Bash') {
+  if (SHELLS.has(tool)) {
     const active = holding(sessionPlaces(cwd)).length > 0;
-    const cmd = String(ti.command || '').replace(/\\\r?\n/g, ''); // the shell joins such lines
-    if (cmd.includes(sd) || cmd.includes(physicalPath(sd)) || /nxtg-forge\/tasks/.test(cmd)) return `FORGE TASK GUARD: refused a Bash command that touches the Forge task state (${sd}). Only the user changes it (/nxtg-forge:task).`;
+    const cmd = String(ti.command || '').replace(/[\\`]\r?\n/g, ''); // the shell joins such lines
+    if (cmd.includes(sd) || cmd.includes(physicalPath(sd)) || /nxtg-forge(?:\/[/.]*tasks|\\[\\/.]*tasks)/i.test(cmd)) return `FORGE TASK GUARD: refused a ${tool} command that touches the Forge task state (${sd}). Only the user changes it (/nxtg-forge:task).`;
     if (!active) {
       // With or without `node` in front: the script can be executed itself. `git add <script> tests` runs nothing, unless a $(...) is in it.
       const runs = /forge-task\.mjs["']?\s+(cli\s+)?["']?(begin|mode|tests|implement|abort|allow|disallow)\b/;

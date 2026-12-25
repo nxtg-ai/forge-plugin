@@ -121,14 +121,14 @@ environment-variable escape hatch. Full remediation tables (every blocked patter
 the corrected form) and the exact coverage boundaries are in
 [reference/forge-controls.md](reference/forge-controls.md). The headline fixes:
 
-- **Command Guard** (`Bash`) — blocks `rm -rf /`, `chmod 777`, `curl … | sh`, fork
+- **Command Guard** (`Bash`/`PowerShell`) — blocks `rm -rf /`, `chmod 777`, `curl … | sh`, fork
   bombs, `git push --force … main/master`, `git reset --hard`. Do instead: scope the
   path (`rm -rf /tmp/build`), `chmod 644`/`755`, download→review→run,
   `--force-with-lease`, `git stash` before reset.
 - **Secret Shield** (`Read`/`Write`/`Edit`/`NotebookEdit`) — blocks by basename:
   `.env` variants, `*.pem *.key *.p12 *.pfx *.jks`, `id_rsa`/`id_ed25519`,
-  `*credentials*`, `kubeconfig`, anything under `*/.ssh/ */.gnupg/ */.aws/`. It fires
-  on **Read** too. Work with `.env.example`, never `.env`.
+  `*credentials*`, `kubeconfig`, anything under `*/.ssh/ */.gnupg/`, `~/.aws/config`. It fires
+  on **Read** too, and follows links. Work with `.env.example`, never `.env`.
 - **Injection Guard** (`Write`/`Edit`/`NotebookEdit`) — blocks `eval(` /
   `new Function(` (JS/TS), `os.system(` / `subprocess(… shell=True)` (Python),
   `child_process.exec(` (Node), PHP `system/exec/passthru/shell_exec`. Use

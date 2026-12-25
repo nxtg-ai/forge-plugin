@@ -90,7 +90,7 @@ Quick reflexes:
 Real, non-obvious traps specific to this repo and the Claude Code environment:
 
 - **The plugin's own security hook BLOCKS force-push to main.** `hooks/scripts/security-command-guard.sh`
-  (PreToolUse on Bash) exits 2 — denying the tool call — on any `git push --force … main`/`master`.
+  (PreToolUse on Bash and PowerShell) exits 2 — denying the tool call — on any `git push --force … main`/`master`.
   It also blocks `git reset --hard origin/*`. Push force-updates to a *branch* with
   `--force-with-lease`; stash or `git reset --soft` instead of `--hard origin/…`.
 - **A quiet working tree is NOT a clean one.** The `pre-task.sh` uncommitted-changes advisory
@@ -117,7 +117,7 @@ classic `.git/hooks` pre-commit scripts:
 
 | Hook (trigger) | Git-relevant effect |
 |---|---|
-| `security-command-guard.sh` (PreToolUse: Bash) | **Blocks** force-push to main/master and `git reset --hard origin/*` (exit 2 = deny) |
+| `security-command-guard.sh` (PreToolUse: Bash, PowerShell) | **Blocks** force-push to main/master and `git reset --hard origin/*` (exit 2 = deny) |
 | `pre-task.sh` (UserPromptSubmit) | Advisory: warns of uncommitted changes past the >10-file / >30-min threshold; posts branch + dirty count to session tracking |
 | `post-task.sh` (Stop) | Advisory: suggests `/nxtg-forge:checkpoint` after major work, hints at smaller commits |
 | `smoke-test-reminder.sh` (Stop) | Advisory: reminds you to smoke-test after editing server/test files |

@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # NXTG-Forge enforced task: hook entry for scripts/forge-task.mjs (DIRECTIVE-NXTG-20261013-16 A).
-#   task-enforce.sh guard   PreToolUse  (Write|Edit|MultiEdit|NotebookEdit|Bash)  exit 2 = refused
+#   task-enforce.sh guard   PreToolUse  (Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell)  exit 2 = refused
 #   task-enforce.sh gate    Stop        prints {"decision":"block",...} while the task is not done
 #   task-enforce.sh auto    UserPromptSubmit  begins a task when FORGE_ENFORCE asks, or an allowed .claude/forge-enforce.json
 #
@@ -29,7 +29,9 @@ INPUT="$(cat 2>/dev/null)"
 # Does this tool call name the engine or the task state, or write below the state folder through a link?
 touches_state() {
     local file dir
-    case "$INPUT" in *forge-task*|*nxtg-forge/tasks*|*"$SD"*) return 0 ;; esac
+    shopt -s nocasematch # a file system can be the same for Tasks and tasks
+    case "$INPUT" in *forge-task*|*nxtg-forge/tasks*|*nxtg-forge/[/.]*tasks*|*nxtg-forge\\\\*tasks*|*"$SD"*) shopt -u nocasematch; return 0 ;; esac
+    shopt -u nocasematch
     [ -d "$SD" ] || return 1
     source "$(dirname "${BASH_SOURCE[0]}")/security-lib-json.sh"
     file="$(security_json_field "$INPUT" tool_input.file_path)" || return 0

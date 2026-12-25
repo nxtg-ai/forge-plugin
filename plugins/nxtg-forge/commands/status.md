@@ -39,7 +39,7 @@ The report's stage line is this line, read from this file by the script (CI chec
 ### 8. Hook Status
 
 The Tooling row counts the distinct hook scripts wired in the plugin's `hooks/hooks.json` and their registrations (one script can be registered for several events or tools). The plugin description's hooks count is the registrations. They run automatically and do NOT require `.claude/settings.json`. The hooks are:
-- **PreToolUse (Bash)**: `security-command-guard.sh` — blocks dangerous commands
+- **PreToolUse (Bash/PowerShell)**: `security-command-guard.sh` — blocks dangerous commands
 - **PreToolUse (Read/Write/Edit/NotebookEdit)**: `security-secret-shield.sh` — blocks access to secrets and credentials
 - **PreToolUse (Write/Edit/NotebookEdit)**: `security-injection-guard.sh` — blocks eval/exec code injection
 - **PreToolUse (Write/Edit/NotebookEdit)**: `security-sql-guard.sh` — blocks SQL string concatenation
