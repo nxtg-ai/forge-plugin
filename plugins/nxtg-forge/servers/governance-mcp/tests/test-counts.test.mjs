@@ -52,6 +52,7 @@ describe.each(['vitest', 'jest'])('%s', (runner) => {
 it('pytest of the project is started from its own environment, not by name', () => {
   put('.venv/bin/pytest', '#!/bin/sh\necho "2 passed in 0.01s"\n');
   mkdirSync(join(tmp, 'empty')); vi.stubEnv('PATH', `${join(tmp, 'empty')}:/usr/bin:/bin`);
-  expect(getTestResults(tmp)).toEqual({ runner: 'pytest', raw: '2 passed in 0.01s', parsed: null });
+  // More than once: the shell of macOS put a line of its own behind the output now and then.
+  for (let i = 0; i < 25; i++) expect(getTestResults(tmp)).toEqual({ runner: 'pytest', raw: '2 passed in 0.01s', parsed: null });
   expect(existsSync('/bin/sh')).toBe(true);
 });

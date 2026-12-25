@@ -4,13 +4,15 @@
 import { spawnSync } from "node:child_process";
 
 // $1 is the number of seconds after which the watcher ends the group by itself, $2... the command. On a machine without
-// sleep there is no watcher.
+// sleep there is no watcher. Before the watcher is ended, the shell's own stderr is closed: bash 3.2 (macOS) can print a
+// line about the ended watcher, "Terminated: 15", which would stand in the output of the command.
 const TIED = `me=$$; parent=$PPID; left=$1; shift
 (while [ "$left" -gt 0 ] && kill -0 "$parent"; do sleep 1 || exit; left=$((left - 1)); done; kill -9 -"$me") </dev/null >/dev/null 2>&1 &
 watcher=$!
 "$@"
 rc=$?
-kill "$watcher" 2>/dev/null
+exec 2>/dev/null
+kill "$watcher"
 exit "$rc"`;
 
 /** spawnSync(file, args) whose processes never outlive it. A program that is not there gives status 127. */
