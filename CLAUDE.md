@@ -180,7 +180,7 @@ All three run as stdio MCP servers. Claude Code connects to all simultaneously. 
 1. `governance-mcp` — always available (Node.js, ships with plugin)
 2. `orchestrator-mcp` — available when `forge` binary is installed (Rust, from forge-orchestrator)
 
-Commands and agents are wired to call orchestrator MCP tools (`forge_get_tasks`, `forge_claim_task`, `forge_complete_task`, `forge_get_state`, `forge_get_plan`, `forge_capture_knowledge`, `forge_get_knowledge`, `forge_check_drift`, `forge_get_health`, `forge_set_project`) and gracefully fall back if the orchestrator is not running.
+Commands and agents are wired to call orchestrator MCP tools (`forge_get_tasks`, `forge_claim_task`, `forge_complete_task`, `forge_get_state`, `forge_get_plan`, `forge_capture_knowledge`, `forge_get_knowledge`, `forge_check_drift`, `forge_get_health`, `forge_get_events`, `forge_create_task`, `forge_set_project`) and gracefully fall back if the orchestrator is not running.
 
 ## File Format Conventions
 
@@ -222,7 +222,7 @@ Contextual knowledge, patterns, best practices...
 
 - Adding build steps (this is a pure markdown plugin — no compilation)
 - Creating duplicate MCP tools that conflict with forge-orchestrator's tools
-- Making hooks blocking (all hooks must be advisory/non-blocking)
+- Making hooks blocking (a new hook should be advisory/non-blocking unless it is a security guard or an enforcement gate)
 - Referencing absolute paths in commands (use `${CLAUDE_PLUGIN_ROOT}` instead)
 - Forgetting YAML frontmatter in commands/agents/skills (required for discovery)
 
