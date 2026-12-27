@@ -35,12 +35,16 @@ done
 
 ### 2. Full Test Analysis
 ```bash
-node_modules/.bin/vitest run --reporter=verbose 2>&1
+node "${CLAUDE_PLUGIN_ROOT}/scripts/project-tests.mjs"
+```
+It names the test command and the type check of this project. Run all tests with it:
+```bash
+<the command for all tests> 2>&1
 ```
 
-### 3. TypeScript Health
+### 3. Type Check
 ```bash
-node_modules/.bin/tsc --noEmit 2>&1 | tail -20
+<the type check, if there is one> 2>&1 | tail -20
 ```
 
 If a file in `node_modules/.bin` is not there, that tool is not installed: say so. Do not fetch it with `npx`, which asks the registry that the project names.

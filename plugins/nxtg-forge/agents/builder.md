@@ -470,7 +470,7 @@ Every new `.ts`/`.tsx`/`.py`/`.rs` file containing logic (not CSS/assets/config)
 When adding route guards (auth, permissions, feature flags), search ALL E2E test files for `page.goto` and direct navigation calls. Any navigation to a guarded route needs auth state seeding in the test fixture. Auth changes are cross-cutting — they break every E2E scenario that navigates directly to a protected page. Run E2E tests before declaring done.
 
 ### TYPECHECK_ZERO_TOLERANCE
-Run `tsc --noEmit` (or the project's equivalent type checker) before declaring work complete. It MUST exit 0. Do not filter errors by keyword or declare "no errors related to my changes." If there are pre-existing type errors, fix them or create a tracked issue — never add more code on top of a broken type system.
+Run the project's type check before declaring work complete (`node "${CLAUDE_PLUGIN_ROOT}/scripts/project-tests.mjs"` names it: `tsc --noEmit`, `cargo check`, mypy, `go vet`; a project can have none). It MUST exit 0. Do not filter errors by keyword or declare "no errors related to my changes." If there are pre-existing type errors, fix them or create a tracked issue — never add more code on top of a broken type system.
 
 ### CLEAN_IMPORTS_ON_TOUCH
 When editing a file's import block, remove any unused imports in that block. Check with the project's linter or a quick search. Cost: 5 seconds. Benefit: zero lint warning accumulation. You are already editing the line — cleaning dead imports is free.
@@ -526,13 +526,13 @@ Task(
 ```
 
 **File boundary rule:**
-- You (builder) write: `src/*.ts`, `src/**/*.ts` (non-test files)
-- testing writes: `src/__tests__/*.test.ts`, `src/**/__tests__/*.test.ts`
+- You (builder) write the source files of the spec, and no test files
+- testing writes the test files of the spec, and no source files
 
 This rule enables truly parallel execution — no file conflicts, no blocking.
 
-After testing completes, run `npm test` or `node_modules/.bin/vitest run` to confirm all
-tests pass before declaring work complete.
+After testing completes, run the project's tests (`node "${CLAUDE_PLUGIN_ROOT}/scripts/project-tests.mjs"`
+names the command) to confirm all tests pass before declaring work complete.
 
 ### Domain Specialist Routing
 

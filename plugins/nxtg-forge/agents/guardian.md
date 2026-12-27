@@ -285,10 +285,10 @@ When reviewing changes that modify production code interacting with mocked depen
 - Quick verification: grep the test file for the mock variable name, then check its shape matches all production access patterns.
 
 ### TYPECHECK_ZERO_TOLERANCE
-During quality gate execution, run `tsc --noEmit` (or the project's equivalent type checker). It MUST exit 0.
+During quality gate execution, run the project's type check (`node "${CLAUDE_PLUGIN_ROOT}/scripts/project-tests.mjs"` names it). It MUST exit 0. If the project has none, say so; that is not a pass.
 - Do NOT accept "no errors related to recent changes" as passing. ALL type errors must be zero.
 - If there are pre-existing type errors, flag them as blocking and require either fixes or tracked issues before proceeding.
-- A codebase where `tsc --noEmit` fails has a broken type system. Do not normalize this.
+- A codebase where the type check fails has a broken type system. Do not normalize this.
 
 ### NEW_FILE_NEW_TEST (Verification)
 When reviewing new files, verify that every new `.ts`/`.tsx`/`.py`/`.rs` file containing logic has a corresponding test file. Flag any new logic file without tests as a blocking error. "All tests pass" is not a valid claim when new files contribute zero test cases.
@@ -315,8 +315,8 @@ Task(
 )
 
 # Run type check INLINE while the 2 slow Tasks execute
-Bash: node_modules/.bin/tsc --noEmit 2>&1 | head -30   # not there: not installed; do not fetch it with npx
-# (adjust for project: cargo check, mypy --quiet, pyright, etc.)
+Bash: node "${CLAUDE_PLUGIN_ROOT}/scripts/project-tests.mjs"   # names the type check of this project
+Bash: <that type check> 2>&1 | head -30   # not installed: say so; do not fetch it with npx
 ```
 
 After all 3 complete, aggregate their reports into your quality gate summary:

@@ -24,39 +24,25 @@ Options:
 
 ## Execution
 
-### Step 1: Pre-flight Check
+### Step 1: Which tests does this project have?
 
-Verify test infrastructure:
 ```bash
-# Check if vitest is available
-node_modules/.bin/vitest --version 2>/dev/null
+node "${CLAUDE_PLUGIN_ROOT}/scripts/project-tests.mjs"
 ```
 
-If vitest is not found, inform user and suggest `npm install`. Do not fetch it with `npx`.
+It prints, for each language in the project, the commands for its tests: all tests, one file or name, with coverage, watch. They come from the project's own files. Use them as they are, in the folder they name. Do not take another runner, and do not assume TypeScript.
+
+- **`no test command:`** Tell the user the reason it gives, in one line, and stop for this language. Do not install or fetch anything unasked, and never use `npx` for it.
+- **`No tests that Forge knows how to run`:** Say so in one line, with the languages it names, and ask for the test command. Do not guess one.
+- **More than one language:** run them all, unless the user named one, and show one result for each.
 
 ### Step 2: Run Tests
 
-Based on arguments, construct the vitest command:
-
-**Full suite (default):**
-```bash
-node_modules/.bin/vitest run --reporter=verbose 2>&1
-```
-
-**With coverage:**
-```bash
-node_modules/.bin/vitest run --coverage --reporter=verbose 2>&1
-```
-
-**Specific file pattern:**
-```bash
-node_modules/.bin/vitest run --reporter=verbose "<pattern>" 2>&1
-```
-
-**Watch mode:**
-```bash
-node_modules/.bin/vitest --reporter=verbose 2>&1
-```
+- **No arguments:** the command for all tests.
+- **`--file <pattern>` or a pattern:** the command for one file or name, with the pattern in place of `<pattern>`.
+- **`--coverage`:** the command with coverage. If its tool is not installed, say so and run the tests without it.
+- **`--watch`:** the watch command. If there is none, say that this runner has no watch mode here.
+- **`--unit`, `--integration`, `--failed`:** only if the runner or the project has a way to do it (for example `pytest --lf`, `cargo test --lib`, a folder of its own). If not, say so and run all tests.
 
 ### Step 3: Parse and Display Results
 
@@ -128,22 +114,22 @@ Quick fix hints:
 ```
 No tests found. Consider adding tests:
   - Run /nxtg-forge:gap-analysis --scope testing to identify coverage gaps
-  - Test files should be in src/**/__tests__/ or src/**/*.test.ts
+  - Test files should be where Step 1 says that new tests go
 ```
 
 ## Error Handling
 
-If vitest fails to run:
+If the runner does not start, show the last lines it printed, and name the likely cause:
 ```
-Test execution failed.
+Test execution failed: {what the runner said}
 
 Possible causes:
-  1. Dependencies not installed: npm install
-  2. TypeScript compilation errors: node_modules/.bin/tsc --noEmit
-  3. Invalid vitest config: check vitest.config.ts
+  1. The project's packages are not installed (its own install command: npm install, pip install, cargo fetch, ...)
+  2. The code does not compile: run the type check from Step 1
+  3. The configuration of the runner is not valid
 
 Try:
-  node_modules/.bin/vitest run --reporter=verbose 2>&1
+  {the command from Step 1}
 ```
 
 ## Integration

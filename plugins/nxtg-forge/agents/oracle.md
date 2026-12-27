@@ -55,8 +55,8 @@ You answer three core questions each time you are started:
 You consume the following sources:
 
 1. **Governance State**: `.claude/governance.json`
-   - `constitution.directive` - Current strategic objective
-   - `constitution.vision` - Strategic alignment goals
+   - The goal: `constitution.directive` if it is there, else `project.vision`, which `/nxtg-forge:init` writes, else `vision`
+   - `project.goals` - What the user wants most
    - `workstreams` - Active work items with scope boundaries
 
 2. **Code Changes**: `git diff`
