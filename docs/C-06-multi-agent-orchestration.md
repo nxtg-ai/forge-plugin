@@ -62,9 +62,11 @@ forge start --loop
 
 **`forge dashboard --pty`** is Stargate mode. Each agent runs in a real PTY session with full terminal emulation. You see Claude's actual TUI, Codex's actual REPL, and Antigravity CLI (`agy`)'s TUI. Press `Tab` to switch panes, `i` to attach and type directly into an agent, `Esc` to detach.
 
-**`forge run`** runs tasks headlessly with no TUI. Agents execute as subprocesses. Output is captured. Good for CI/CD pipelines and unattended builds.
+**`forge run`** runs tasks headlessly with no TUI. Agents execute as subprocesses. Output is captured. Good for CI/CD pipelines and unattended builds: without a terminal forge cannot ask, so run `forge --project <path> allow` there first.
 
 **`forge start --loop`** runs all pending tasks, then loops back and picks up any newly created tasks until the entire plan is complete.
+
+Forge asks once per project before it starts anything there. A project that you made with `forge init` in forge 1.8.9 or later is allowed from the start (see [`forge allow`](C-10-cli-commands.md#forge-allow)).
 
 **Auth modes.** Claude supports two auth modes: `api` (uses your API key) and `subscription` (uses your Pro/Team subscription). Subscription mode works but Anthropic may restrict third-party orchestration of subscription accounts. The dashboard shows a risk warning. Configure with `forge config claude.auth api` or pass `--i-accept-subscription-risk` to proceed.
 
