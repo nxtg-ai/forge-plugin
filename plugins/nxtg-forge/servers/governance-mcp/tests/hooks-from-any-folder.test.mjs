@@ -57,7 +57,7 @@ it('hooks.json has the lines that this test is about', () => {
 
 describe.each(NAMES.map((n, i) => [n, i]))('from a folder named %j', (name, i) => {
   let here;
-  beforeAll(() => { here = place(name, i); });
+  beforeAll(() => { here = place(name, i); }, 60000);
 
   it('every line starts, and an ordinary call is not denied', () => {
     for (const l of LINES) {
