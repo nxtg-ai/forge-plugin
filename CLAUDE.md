@@ -25,7 +25,7 @@ plugins/nxtg-forge/
 ├── commands/                 # 24 slash commands (*.md)
 ├── agents/                   # 33 agent definitions (*.md)
 ├── skills/                   # 27 skill directories (*/SKILL.md)
-├── hooks/                    # 15 hook scripts + 2 shared libraries (bash)
+├── hooks/                    # 16 hook scripts + 2 shared libraries (bash)
 │   ├── hooks.json            # Hook trigger definitions
 │   └── scripts/              # Hook scripts + shared libs (lib.sh, security-lib-json.sh)
 └── servers/
@@ -106,7 +106,7 @@ plugins/nxtg-forge/
 
 **Format:** `SKILL.md` with YAML frontmatter (`name`, `description`, plus best-practice fields: `when_to_use`, `allowed-tools`, `disable-model-invocation`, `user-invocable`). Oversized skills split detail into `reference/*.md` (progressive disclosure). Body is contextual knowledge auto-loaded when relevant.
 
-### 15 Hook Scripts
+### 16 Hook Scripts
 
 | Trigger | Script | Purpose |
 |---------|--------|---------|
@@ -231,7 +231,7 @@ Contextual knowledge, patterns, best practices...
 ## Key Dimensions
 
 - **Version:** See `plugins/nxtg-forge/.claude-plugin/plugin.json`
-- **Components:** 24 commands, 33 agents, 27 skills, 28 hook registrations across 15 hook scripts, 8 MCP tools
+- **Components:** 24 commands, 33 agents, 27 skills, 29 hook registrations across 16 hook scripts, 8 MCP tools
 - **MCP Servers:** 3 (governance-mcp Node.js, orchestrator-mcp Rust, semgrep-mcp Python)
 - **Security Hooks:** 4 PreToolUse guards (command, secret, injection, SQL) × {Write, Edit, NotebookEdit} + 1 PostToolUse Semgrep auto-scan × {Write, Edit, NotebookEdit}
 - **Build:** None (pure markdown, auto-loaded by Claude Code)

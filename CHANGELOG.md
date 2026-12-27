@@ -13,6 +13,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Added
 
 - **Drop a whole feature run in one step: `/nxtg-forge:restore last-run`.** `/nxtg-forge:feature` keeps a picture of your files before it writes anything. The undo removes what the run made and puts back what it changed or deleted. What you had before, saved in git or not, is not touched.
+- **`/nxtg-forge:init` offers Claude Code's own rules for secret files.** They stop more than a guard can, for example `cat .env`. Init shows the six lines and what stops working, and your own yes to that one question is what writes them: Claude has no command for it. They hold in all your projects. A copy of the file is kept, and the page on the guards says how to take the lines back.
+- The secret guard also looks at the Grep tool, when it names a secret file, a folder such as `.ssh`, or a pattern such as `.env*`. It refuses a search with more than 60 patterns.
 
 ### Changed
 
@@ -20,11 +22,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **`/nxtg-forge:test`, `/nxtg-forge:feature` and the testing agent use the test runner of your project.** They were written for TypeScript with Vitest. Now they also run pytest, unittest, `cargo test`, `go test`, Jest and other npm test scripts, each in its own folder. When Forge knows no tests for a project, they say so. `deploy`, `command-center`, `status-enhanced` and the builder and guardian agents ask the same script.
 - **The agents `builder`, `testing`, `ui`, `database` and `refactor` work in your project folder**, on your latest commit and your unsaved changes, not in a copy of their own.
 - The pages, the skills and our tests follow forge v1.8.9: forge asks once per project before it starts anything there. The skills tell an agent to leave that yes to you.
-
-### Added
-
-- **`/nxtg-forge:init` offers Claude Code's own rules for secret files.** They stop more than a guard can, for example `cat .env`. Init shows the six lines and what stops working, and your own yes to that one question is what writes them: Claude has no command for it. They hold in all your projects. A copy of the file is kept, and the page on the guards says how to take the lines back.
-- The secret guard also looks at the Grep tool, when it names a secret file, a folder such as `.ssh`, or a pattern such as `.env*`. It refuses a search with more than 60 patterns.
 
 ### Fixed
 

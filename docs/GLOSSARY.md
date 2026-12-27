@@ -37,7 +37,7 @@
 ## Forge-Plugin
 
 **Like:** A toolkit you add to your workshop — all the specialized tools in one box.
-**Definition:** A Claude Code plugin containing 33 agents, 24 commands, 27 skills, 28 hook registrations, and 8 MCP tools. Pure markdown, no build step. The L1 product.
+**Definition:** A Claude Code plugin containing 33 agents, 24 commands, 27 skills, 29 hook registrations, and 8 MCP tools. Pure markdown, no build step. The L1 product.
 **In Forge:** Installed via `claude plugin install nxtg-forge`. Everything loads automatically on Claude Code start.
 
 ## Forge-UI
@@ -62,7 +62,7 @@
 
 **Like:** A doorbell that rings when someone arrives — automated actions triggered by events.
 **Definition:** A shell script that executes when Claude Code performs specific actions (submitting a prompt, writing a file, completing a task).
-**In Forge:** 28 hook registrations. 4 of the hooks are **blocking security guards** (PreToolUse — they STOP dangerous operations like `rm -rf /`, accessing `.env` files, writing `eval()`, or SQL injection). See your plugin's `hooks/hooks.json`.
+**In Forge:** 29 hook registrations. 4 of the hooks are **blocking security guards** (PreToolUse — they STOP dangerous operations like `rm -rf /`, accessing `.env` files, writing `eval()`, or SQL injection). See your plugin's `hooks/hooks.json`.
 
 ## Infinity Terminal
 

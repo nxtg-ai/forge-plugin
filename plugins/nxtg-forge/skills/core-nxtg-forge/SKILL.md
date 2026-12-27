@@ -143,7 +143,7 @@ Two distinct sets — do not conflate them:
   `agent-development`. These are the "Lead Architect / Backend Master / …" personas — expertise
   loaded into context, NOT spawnable agents.
 
-## Hooks (15 scripts, `hooks/scripts/`, wired in `hooks.json`)
+## Hooks (16 scripts, `hooks/scripts/`, wired in `hooks.json`)
 
 - **PreToolUse security guards are BLOCKING** (exit 2 = deny): `security-command-guard`,
   `security-secret-shield`, `security-injection-guard`, `security-sql-guard`.
