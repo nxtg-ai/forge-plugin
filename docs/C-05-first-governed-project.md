@@ -163,6 +163,8 @@ forge run
 
 Autonomous mode picks up all ready tasks, assigns them to available agents, respects dependency order, manages file locks, and runs up to 3 tasks in parallel. Use `--dry-run` to preview what would happen without executing.
 
+Forge asks once per project before it starts anything there. A project that you made with `forge init` in forge 1.8.9 or later is allowed from the start (see [`forge allow`](C-10-cli-commands.md#forge-allow)).
+
 ## Step 8: Check Your Progress
 
 Run `forge status` again after completing a task:

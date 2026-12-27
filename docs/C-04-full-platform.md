@@ -16,7 +16,7 @@ If the TUI dashboard (`forge dashboard --pty`) covers your needs, stay on [L2](C
 ## Install
 
 ```bash
-git clone --branch v3.5.18 https://github.com/nxtg-ai/forge-ui
+git clone --branch stable https://github.com/nxtg-ai/forge-ui
 cd forge-ui
 npm install
 npm run dev

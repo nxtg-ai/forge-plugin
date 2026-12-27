@@ -142,16 +142,16 @@ curl -fsSL https://forge.nxtg.ai/install.sh | sh
 forge init
 ```
 
-**Use forge 1.8.8 or later.** With an earlier version, a project that someone else made can make a program that forge starts run code from that project ([v1.8.8 release notes](https://github.com/nxtg-ai/forge-orchestrator/releases/tag/v1.8.8)). If `forge --version` prints an older one, run `brew update && brew upgrade forge` or get the newest from the [releases page](https://github.com/nxtg-ai/forge-orchestrator/releases/latest), then restart Claude Code.
+**Use forge 1.8.9 or later.** With an earlier version, a project that someone else made can start agents and scripts on your machine when you open it in the dashboard ([GHSA-hrcf-mhp6-3cc4](https://github.com/nxtg-ai/forge-orchestrator/security/advisories/GHSA-hrcf-mhp6-3cc4)). If `forge --version` prints an older one, run `brew update && brew upgrade forge` or get the newest from the [releases page](https://github.com/nxtg-ai/forge-orchestrator/releases/latest), then restart Claude Code.
 
 One Rust binary with no runtime dependencies. It keeps the task board, file locks and shared knowledge that separate AI tools work from.
 
 Once `forge init` has run, and the orchestrator's tools are in the session (they come from the `nxtg-forge-orchestrator` companion plugin), `/nxtg-forge:feature` tracks each feature as an orchestrator task. With forge 1.7.0 or later it creates the task with the `forge_create_task` MCP tool. With an older forge, or when that call returns an error or no task id, a helper is the fallback: it writes a one-heading spec to `.forge/feature-requests/F-NNN.md` and runs `forge plan --generate --spec` on it. The helper keeps an existing `.forge/plan.md`: the feature's plan is appended below it, and a copy of the plan as it was is saved next to the spec. Either way the command claims the task as `claude` and completes it with a summary of the work; if the work does not finish, it leaves the task claimed and says why.
 
-For a browser dashboard and the Infinity Terminal (a browser shell that keeps running for 5 minutes after you close the tab or lose the network; restarting the forge-ui server ends it), add NXTG-Forge UI (v3.5.18). It listens on 127.0.0.1 and asks for an access token; its README explains sign-in:
+For a browser dashboard and the Infinity Terminal (a browser shell that keeps running for 5 minutes after you close the tab or lose the network; restarting the forge-ui server ends it), add NXTG-Forge UI. It listens on 127.0.0.1 and asks for an access token; its README explains sign-in:
 
 ```bash
-git clone --branch v3.5.18 https://github.com/nxtg-ai/forge-ui && cd forge-ui && npm install && npm run dev
+git clone --branch stable https://github.com/nxtg-ai/forge-ui && cd forge-ui && npm install && npm run dev
 ```
 
 Each depth builds on the last. Nothing forces you to go deeper. Adoption follows the pain.
