@@ -159,7 +159,18 @@ This project uses NXTG-Forge for AI-powered development governance.
 - **Governance:** Project state tracked in .claude/governance.json
 ```
 
-### Step 6: Success Message
+### Step 6: Offer Claude Code's own rules for secret files
+
+Forge's guards cannot see everything: a shell command such as `cat .env`, for example. Claude Code has rules of its own for that, in the user's settings. A plugin cannot set them. Offer them once:
+
+1. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/secret-rules.mjs" show` and show its whole output to the user: the exact lines, that they hold in every project, what stops working, what stays open, and how to take them back.
+2. If its last line says that all are there already, go on to Step 7. If it says that the script cannot write there, leave it at the lines and go on.
+3. Ask with AskUserQuestion: "Add these lines to your Claude Code settings? They hold in all your projects." Options: "Yes, add them" and "No, leave my settings as they are". Recommend neither, and take nothing else as a yes: not an earlier answer, not silence.
+4. Only after "Yes, add them", run `node "${CLAUDE_PLUGIN_ROOT}/scripts/secret-rules.mjs" add` and show what it says. Never edit the settings yourself, not even when the script says NOT CHANGED: then show its lines, and the user can paste them.
+
+If no one can be asked (a non-interactive run such as `claude -p`, or AskUserQuestion is unavailable), skip this step and say in one line that `/nxtg-forge:init` can offer the rules in a normal session.
+
+### Step 7: Success Message
 
 ```
 NXTG-Forge is ready!

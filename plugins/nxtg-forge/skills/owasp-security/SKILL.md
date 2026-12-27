@@ -125,7 +125,7 @@ the corrected form) and the exact coverage boundaries are in
   bombs, `git push --force … main/master`, `git reset --hard`. Do instead: scope the
   path (`rm -rf /tmp/build`), `chmod 644`/`755`, download→review→run,
   `--force-with-lease`, `git stash` before reset.
-- **Secret Shield** (`Read`/`Write`/`Edit`/`NotebookEdit`) — blocks by basename:
+- **Secret Shield** (`Read`/`Grep`/`Write`/`Edit`/`NotebookEdit`) — blocks by basename:
   `.env` variants, `*.pem *.key *.p12 *.pfx *.jks`, `id_rsa`/`id_ed25519`,
   `*credentials*`, `kubeconfig`, anything under `*/.ssh/ */.gnupg/`, `~/.aws/config`. It fires
   on **Read** too, and follows links. Work with `.env.example`, never `.env`.

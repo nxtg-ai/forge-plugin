@@ -111,7 +111,7 @@ plugins/nxtg-forge/
 | Trigger | Script | Purpose |
 |---------|--------|---------|
 | **PreToolUse (Bash/PowerShell)** | `security-command-guard.sh` | **BLOCKS** dangerous commands: `rm -rf /`, `chmod 777`, `curl\|sh`, fork bombs, force push to main |
-| **PreToolUse (Read/Write/Edit/NotebookEdit)** | `security-secret-shield.sh` | **BLOCKS** access to `.env`, `*.pem`, `*.key`, credentials, `~/.ssh/` |
+| **PreToolUse (Read/Grep/Write/Edit/NotebookEdit)** | `security-secret-shield.sh` | **BLOCKS** access to `.env`, `*.pem`, `*.key`, credentials, `~/.ssh/` |
 | **PreToolUse (Write/Edit/NotebookEdit)** | `security-injection-guard.sh` | **BLOCKS** `eval()`, `os.system()`, `subprocess(shell=True)`, `child_process.exec()` |
 | **PreToolUse (Write/Edit/NotebookEdit)** | `security-sql-guard.sh` | **BLOCKS** string concatenation with SQL keywords (CWE-89) |
 | PreToolUse (Write/Edit/NotebookEdit) | `agent-writes.sh` | Refuses a `Write` of a whole file that another agent of the session wrote; that agent uses `Edit` |

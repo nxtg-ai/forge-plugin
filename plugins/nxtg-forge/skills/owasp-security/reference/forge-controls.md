@@ -30,7 +30,7 @@ environment-variable escape hatch.
 In PowerShell also: `Remove-Item -Recurse` on a drive, the root, the home folder, `C:\Windows` or `C:\Users`;
 `irm … | iex` and its other forms; `icacls … /grant Everyone:F`; `Format-Volume`, `Clear-Disk`, `format D:`.
 
-## 2. Secret Shield (Read/Write/Edit/NotebookEdit) — `security-secret-shield.sh`
+## 2. Secret Shield (Read/Grep/Write/Edit/NotebookEdit) — `security-secret-shield.sh`
 
 Blocks by **basename** — it fires on Read too, not just writes:
 `.env` / `.env.local|production|staging|development`, `*.pem *.key *.p12 *.pfx
@@ -41,6 +41,17 @@ A link is judged by its own name and by the file it leads to.
 - **Allowlisted** (pass through): `*.example *.sample *.template`, `.env.test`, and any
   file in a `test/`, `tests/`, `__tests__/`, `fixtures/` or `testdata/` folder of the project, plus `*.md/.txt/.rst`.
 - **To work with env config:** read `.env.example`, never `.env`.
+
+**Claude Code's own rules go further, and only the user can set them.** `/nxtg-forge:init` offers these lines for
+`permissions.deny` in the user's settings: `Read(//**/.env)`, `Read(//**/.env.local)`, `Read(//**/.env.production)`,
+`Read(//**/*.pem)`, `Read(//**/.ssh/**)`, `Read(//**/.aws/credentials)`. They hold in every project.
+
+- They also stop `cat .env`, `grep x .env`, `sed -i`, links, and leave these files out of a search with the Grep tool.
+- What stops working: Claude can no longer edit a `.env`, and commands that name such a file, such as `ls -la .env`, are
+  refused. `source .env` and programs that read their own `.env` still work.
+- What stays open with the guard and the rules: a search over a whole folder in the shell (`grep -r`), and a script that
+  opens the file itself.
+- To take them back: open `/permissions` in Claude Code and delete the lines.
 
 ## 3. Injection Guard (Write/Edit/NotebookEdit) — `security-injection-guard.sh`
 
@@ -106,8 +117,9 @@ relying on it — behavior can change between plugin versions.
 6. **Guards skip test/fixture/config/doc paths** (`__tests__`, `*.test.*`,
    `*/fixtures/*`, `*.json/.yaml/.md`) — expected for the guard, but the deep review
    should still cover test helpers that ship to production.
-7. **Secret Shield sees `Read`, `Write`, `Edit` and `NotebookEdit`.** It does not see a shell
-   command such as `cat .env`, and not the `Grep` tool.
+7. **Secret Shield sees `Read`, `Write`, `Edit`, `NotebookEdit`, and a `Grep` that names a secret
+   file, folder or pattern.** It does not see a shell command such as `cat .env`, and not that a `Grep` over a
+   whole folder finds such a file. The rules in section 2 do.
 8. **A hook has 5 seconds, then the call goes on without it.** On Alpine Linux a command of
    hundreds of thousands of characters can take longer. With `jq` and `gawk` installed it does not.
 9. **Semgrep is advisory and optional.** No finding ≠ clean; it may simply be

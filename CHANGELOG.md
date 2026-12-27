@@ -21,6 +21,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **The agents `builder`, `testing`, `ui`, `database` and `refactor` work in your project folder**, on your latest commit and your unsaved changes, not in a copy of their own.
 - The pages, the skills and our tests follow forge v1.8.9: forge asks once per project before it starts anything there. The skills tell an agent to leave that yes to you.
 
+### Added
+
+- **`/nxtg-forge:init` offers Claude Code's own rules for secret files.** They stop more than a guard can, for example `cat .env`. Init shows the six lines and what stops working, and adds them to your settings only after you say yes. They hold in all your projects. A copy of the file is kept, and the page on the guards says how to take the lines back.
+- The secret guard also looks at the Grep tool, when it names a secret file, a folder such as `.ssh`, or a pattern such as `.env*`.
+
 ### Fixed
 
 - Agents that work at the same time do not write over each other's files. Forge refuses to write a whole file that another agent of the session wrote. The page on the feature command says what stays open.

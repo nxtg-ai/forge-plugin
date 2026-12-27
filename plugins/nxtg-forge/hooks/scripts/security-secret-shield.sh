@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # NXTG-Forge Security: Secret Shield
-# PreToolUse hook for Read/Write/Edit/NotebookEdit — blocks access to sensitive files
+# PreToolUse hook for Read/Write/Edit/NotebookEdit/Grep — blocks access to sensitive files
 #
 # BLOCKING: exit 2 = block tool call, exit 0 = allow
 # Input: JSON on stdin with { tool_name, tool_input: { file_path, ... } }
@@ -17,8 +17,17 @@ FILE_PATH=$(security_json_field "$INPUT" tool_input.file_path && printf x) || se
 [ "$FILE_PATH" != x ] || FILE_PATH=$(security_json_field "$INPUT" tool_input.notebook_path && printf x) || security_fail_closed
 FILE_PATH="${FILE_PATH%x}"
 
+# Grep names a file or a folder in "path", and can name files by a pattern in "glob".
+GLOB=""
+TOOL_NAME=$(security_json_field "$INPUT" tool_name) || security_fail_closed
+if [ "$TOOL_NAME" = Grep ]; then
+    FILE_PATH=$(security_json_field "$INPUT" tool_input.path && printf x) || security_fail_closed
+    FILE_PATH="${FILE_PATH%x}"
+    GLOB=$(security_json_field "$INPUT" tool_input.glob) || security_fail_closed
+fi
+
 # No file path = allow (a missing jq no longer reads as "no file path")
-[ -z "$FILE_PATH" ] && exit 0
+[ -z "$FILE_PATH$GLOB" ] && exit 0
 
 # Blocks (exit 2) when the name or the folder of this file is a sensitive one, and returns otherwise.
 check() {
@@ -85,7 +94,7 @@ check() {
 
     # ── L2: SSH/AWS/GnuPG directories ────────────────────────────────
     case "$PATH_LOWER" in
-        */.ssh/*|*/.gnupg/*|*/.aws/credentials|*/.aws/config)
+        */.ssh|*/.ssh/*|*/.gnupg|*/.gnupg/*|*/.aws|*/.aws/credentials|*/.aws/config)
             echo "SECURITY BLOCK: Access to sensitive config directory" >&2
             echo "Path: $FILE_PATH" >&2
             exit 2 ;;
@@ -98,6 +107,26 @@ check() {
             exit 2 ;;
     esac
 }
+
+# A pattern is looked at as the names it asks for: "*.{pem,key}" is *.pem and *.key, and ".env*" starts like .env. What
+# begins with "!" is left out of the search. A search over a folder that holds such a file among others is not seen here.
+if [ -n "$GLOB" ]; then
+    set -f
+    for PATTERN in $GLOB; do
+        case "$PATTERN" in "!"*) continue ;; esac
+        NAMES="$PATTERN"
+        case "$PATTERN" in *"{"*"}"*)
+            NAMES=""; HEAD="${PATTERN%%"{"*}"; TAIL="${PATTERN#*"{"}"; ANY="${TAIL%%"}"*}"; TAIL="${TAIL#*"}"}"
+            for NAME in $(printf '%s' "$ANY" | tr ',' ' '); do NAMES="$NAMES $HEAD$NAME$TAIL"; done ;;
+        esac
+        for NAME in $(printf '%s' "$NAMES" | tr ',' ' '); do
+            NAME="${NAME//\*/}"
+            [ -z "$NAME" ] || check "/$NAME"
+        done
+    done
+    set +f
+fi
+[ -n "$FILE_PATH" ] || exit 0
 
 check "$FILE_PATH"
 
