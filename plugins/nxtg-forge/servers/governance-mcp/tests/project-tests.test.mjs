@@ -37,7 +37,7 @@ describe('what the script says', () => {
   ])('%s', (_, files, command, types) => {
     const out = said(files);
     expect(all(out)).toEqual([command]);
-    expect(out).toMatch(new RegExp(`type check: +${types.replace(/[.*+?]/g, '\\$&')}\n`));
+    expect(out).toMatch(new RegExp(`type check: +${types.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\n`));
   });
 
   it('says plainly when there is nothing, or when the runner is not installed', () => {
