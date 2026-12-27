@@ -131,13 +131,12 @@ look_at() {
     [ -z "$name" ] || check "/$name"
 }
 if [ -n "$GLOB" ]; then
-    set -f; COUNT=0
+    set -f; COUNT=0; STEPS=0
     for PATTERN in $GLOB; do
         case "$PATTERN" in "!"*) continue ;; esac
         # The innermost {a,b} first, until none is left.
         TODO=("$PATTERN")
         while [ ${#TODO[@]} -gt 0 ]; do
-            COUNT=$((COUNT + 1))
             if [ $COUNT -gt 60 ]; then
                 echo "SECURITY BLOCK: this search names more file patterns than this Forge guard looks at. Search with fewer patterns at a time." >&2
                 exit 2
@@ -149,14 +148,14 @@ if [ -n "$GLOB" ]; then
                     TODO[${#TODO[@]}]="$HEAD${REST%%,*}$TAIL"; REST="${REST#*,}"
                     [ ${#TODO[@]} -le 60 ] || break
                 done
-                [ ${#TODO[@]} -le 60 ] || COUNT=60
+                STEPS=$((STEPS + 1)); { [ ${#TODO[@]} -le 60 ] && [ $STEPS -le 60 ]; } || COUNT=61
             else
                 REST="$NAME,"
                 while [ -n "$REST" ]; do
                     COUNT=$((COUNT + 1)); [ $COUNT -le 60 ] || break
                     look_at "${REST%%,*}"; REST="${REST#*,}"
                 done
-                [ -z "$REST" ] || TODO[${#TODO[@]}]=more
+                [ $COUNT -le 60 ] || TODO[${#TODO[@]}]=more
             fi
         done
     done

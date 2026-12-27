@@ -8,6 +8,7 @@
 // nothing and prints the lines for the user to paste. One limit: a program that saves the settings in the moment between the
 // last look at the file and the rename loses what it saved. The time between the two is kept as short as it can be.
 import { closeSync, constants, existsSync, fchmodSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -60,12 +61,14 @@ function read(path) {
   return { raw, text, data, mode };
 }
 
-/** Puts the text there in one step, or not at all. */
-function replace(path, text, mode, before) {
+/** Puts the text there in one step, or not at all. `like` is the file whose access rights the new one gets, lists and attributes included. */
+function replace(path, text, mode, before, like) {
   const tmp = `${path}.forge-${randomBytes(6).toString('hex')}`; let fd;
   try {
-    fd = openSync(tmp, 'wx', 0o600);
-    try { writeFileSync(fd, text); fchmodSync(fd, mode); } finally { closeSync(fd); }
+    closeSync(openSync(tmp, 'wx', 0o600)); fd = -1;
+    if (like) for (const how of ['-a', '-p']) if (spawnSync('/bin/cp', [how, '--', like, tmp], { stdio: 'ignore', timeout: 10000 }).status === 0) break;
+    fd = openSync(tmp, constants.O_WRONLY | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0));
+    try { writeFileSync(fd, text); if ((fstatSync(fd).mode & 0o7777) !== mode) fchmodSync(fd, mode); } finally { closeSync(fd); }
     if (before !== undefined && (read(path)?.text ?? null) !== before) throw new Stop('it was changed in the meantime');
     renameSync(tmp, path);
   } catch (e) { if (fd !== undefined) rmSync(tmp, { force: true }); if (e instanceof Stop) throw e; throw new Stop(`it cannot be written (${e.code ?? e.message})`); }
@@ -79,7 +82,8 @@ const write = (now, data) => {
 };
 
 const first = (path) => `${path}.before-forge-rules`;
-const earlier = (path) => { try { return read(first(path)); } catch (e) { throw new Stop(`the copy from before (${first(path)}) cannot be used: ${e.message}`); } };
+const there = (f) => Boolean(lstatSync(f, { throwIfNoEntry: false })); // a link that leads nowhere is there too
+const earlier = (path, copy = first(path)) => { try { return read(copy); } catch (e) { throw new Stop(`the copy from before (${copy}) cannot be used: ${e.message}`); } };
 
 export function add(path) {
   const now = read(path), deny = now?.data.permissions?.deny ?? [], more = RULES.filter((r) => !deny.includes(r));
@@ -88,10 +92,10 @@ export function add(path) {
   if (!now) { try { mkdirSync(join(path, '..'), { recursive: true, mode: 0o700 }); } catch (e) { throw new Stop(`its folder cannot be made (${e.code})`); } }
   let copy = first(path);
   // Lines of an earlier run are still there: its copy says which ones the user had before, so it stays, and this one goes beside it.
-  if (existsSync(copy)) { const had = earlier(path)?.data.permissions?.deny ?? []; if (deny.some((r) => RULES.includes(r) && !had.includes(r))) copy += '-2'; }
-  if (existsSync(copy)) read(copy);
-  replace(copy, now?.raw ?? '{}\n', now?.mode ?? 0o600); // no settings yet: an empty copy, so that a later run knows that no line was the user's
-  replace(path, text, now?.mode ?? 0o600, now?.text ?? null);
+  if (there(copy)) { const had = earlier(path)?.data.permissions?.deny ?? []; if (deny.some((r) => RULES.includes(r) && !had.includes(r))) copy += '-2'; }
+  if (there(copy)) earlier(path, copy);
+  replace(copy, now?.raw ?? '{}\n', now?.mode ?? 0o600, undefined, now ? path : undefined); // no settings yet: an empty copy, so that a later run knows that no line was the user's
+  replace(path, text, now?.mode ?? 0o600, now?.text ?? null, now ? path : undefined);
   return { added: more, copy: now ? copy : null };
 }
 
@@ -103,7 +107,9 @@ export function remove(path) {
   const had = before.data.permissions?.deny ?? [], gone = deny.filter((r) => RULES.includes(r) && !had.includes(r));
   if (!gone.length) return { removed: [] };
   const permissions = { ...now.data.permissions, deny: deny.filter((r) => !gone.includes(r)) };
-  replace(path, write(now, { ...now.data, permissions }), now.mode, now.text);
+  replace(path, write(now, { ...now.data, permissions }), now.mode, now.text, path);
+  // This copy has done its work. Left under its name, it would later take a line that the user adds for one of Forge's.
+  try { renameSync(first(path), `${first(path)}-old`); } catch (e) { throw new Stop(`the lines are taken out, but the old copy ${first(path)} could not be renamed (${e.code}); delete it`); }
   return { removed: gone };
 }
 

@@ -76,6 +76,9 @@ describe('it writes nothing, and prints the lines', () => {
     const t = home('{}'), real = join(t.h, 'real'); writeFileSync(real, 'mine'); symlinkSync(real, `${t.file}.before-forge-rules`);
     expect(t.answer()).toContain('NOT CHANGED'); expect(readFileSync(real, 'utf8')).toBe('mine'); expect(t.text()).toBe('{}');
   });
+  it('a copy that is a link to nowhere', () => {
+    const t = home('{}'), copy = `${t.file}.before-forge-rules`; symlinkSync('missing.json', copy); expect(t.answer()).toContain('NOT CHANGED'); expect(t.text()).toBe('{}'); expect(lstatSync(copy).isSymbolicLink()).toBe(true);
+  });
   it.skipIf(process.getuid?.() === 0)('a folder it may not write to', () => {
     const t = home('{}'); chmodSync(t.dir, 0o500);
     const said = t.answer(); chmodSync(t.dir, 0o700);
@@ -112,7 +115,16 @@ describe('show and remove', () => {
   it('remove takes out what add put there, and leaves a line that the user had before', () => {
     const before = { permissions: { deny: ['WebFetch', RULES[3]] } }, t = home(before); t.answer();
     expect(remove(t.file).removed).toHaveLength(5); expect(t.data()).toEqual(before);
-    expect(remove(t.file).removed).toEqual([]); expect(lstatSync(t.file).isFile()).toBe(true); expect(remove(home().file).removed).toEqual([]);
+    expect(() => remove(t.file)).toThrow('which lines were yours'); expect(t.data()).toEqual(before); expect(lstatSync(t.file).isFile()).toBe(true); expect(remove(home().file).removed).toEqual([]);
+  });
+  it('a line that the user adds after a remove is theirs', () => {
+    const t = home({}); t.answer(); remove(t.file); writeFileSync(t.file, JSON.stringify({ permissions: { deny: [RULES[0], 'WebFetch'] } })); const own = t.text();
+    expect(() => remove(t.file)).toThrow('which lines were yours'); expect(t.text()).toBe(own); t.answer(); expect(remove(t.file).removed).toHaveLength(5); expect(t.data().permissions.deny).toEqual([RULES[0], 'WebFetch']);
+  });
+  it('keeps the access list and the attributes of the file', () => {
+    const t = home({}), py = (code) => spawnSync('python3', ['-c', `import os,sys\n${code}`, t.file], { encoding: 'utf8' }), get = () => py("print(os.getxattr(sys.argv[1], 'user.forge').decode())").stdout;
+    if (py("os.setxattr(sys.argv[1], 'user.forge', b'keep')").status !== 0) return; // not on this system
+    t.answer(); expect(get()).toBe('keep\n'); remove(t.file); expect(get()).toBe('keep\n');
   });
   it('remove takes nothing when it cannot know which lines the user had before', () => {
     const own = home({ permissions: { deny: [RULES[0], 'WebFetch'] } }), text = own.text(); expect(() => remove(own.file)).toThrow('which lines were yours'); expect(own.text()).toBe(text);
@@ -139,8 +151,8 @@ describe('the secret guard and the Grep tool', () => {
     if (i.path === 'link') { writeFileSync(join(tmp, '.env'), 'x'); symlinkSync('.env', join(tmp, 'link')); }
     expect(grep(i)).toBe(2);
   });
-  it.each([[{}], [{ path: '/p' }], [{ path: '/p/src', glob: '*.ts' }], [{ glob: '**/*.{ts,tsx}' }], [{ glob: '!.env' }], [{ glob: '*.js !.env !**/*.pem' }], [{ glob: '*.ts,!*.pem' }], [{ glob: '*.[jt]s' }], [{ glob: '*.??' }], [{ glob: '*.p?p' }], [{ glob: '*.{c,h}{,pp}' }], [{ glob: '[!.]*.ts' }], [{ glob: '{' }], [{ glob: ',' }], [{ glob: Array.from({ length: 25 }, (_, i) => `f${i}.ts`).join(' ') }], [{ glob: '.env.example' }], [{ glob: '*' }], [{ glob: '**/*' }], [{ glob: '{src,env}/**' }], [{ glob: '*.md' }], [{ glob: '$(touch RAN) `touch RAN`;touch RAN' }], [{ path: '/p/README.md' }]])('allows %j', (i) => { expect(grep(i)).toBe(0); expect(existsSync(join(tmp, 'RAN'))).toBe(false); });
-  it.each([['names', Array.from({ length: 1000 }, (_, i) => `f${i}.ts`).join(' ') + ' .env'], ['names in one bracket', `{${Array.from({ length: 5000 }, (_, i) => `a${i}`)},.env}`], ['brackets', '{a,b}'.repeat(20)], ['commas', 'a,'.repeat(3000) + '.env']])('refuses more patterns than it can look at in its time: %s', (_, glob) => {
+  it.each([[{}], [{ path: '/p' }], [{ path: '/p/src', glob: '*.ts' }], [{ glob: '**/*.{ts,tsx}' }], [{ glob: '!.env' }], [{ glob: '*.js !.env !**/*.pem' }], [{ glob: '*.ts,!*.pem' }], [{ glob: '*.[jt]s' }], [{ glob: '*.??' }], [{ glob: '*.p?p' }], [{ glob: '*.{c,h}{,pp}' }], [{ glob: '[!.]*.ts' }], [{ glob: '{' }], [{ glob: ',' }], [{ glob: Array.from({ length: 60 }, (_, i) => `f${i}.ts`).join(' ') }], [{ glob: '.env.example' }], [{ glob: '*' }], [{ glob: '**/*' }], [{ glob: '{src,env}/**' }], [{ glob: '*.md' }], [{ glob: '$(touch RAN) `touch RAN`;touch RAN' }], [{ path: '/p/README.md' }]])('allows %j', (i) => { expect(grep(i)).toBe(0); expect(existsSync(join(tmp, 'RAN'))).toBe(false); });
+  it.each([['one more', Array.from({ length: 61 }, (_, i) => `f${i}.ts`).join(' ')], ['names', Array.from({ length: 1000 }, (_, i) => `f${i}.ts`).join(' ') + ' .env'], ['names in one bracket', `{${Array.from({ length: 5000 }, (_, i) => `a${i}`)},.env}`], ['brackets', '{a,b}'.repeat(20)], ['commas', 'a,'.repeat(3000) + '.env']])('refuses more patterns than it can look at in its time: %s', (_, glob) => {
     const t = Date.now(); expect(grep({ glob })).toBe(2); expect(Date.now() - t).toBeLessThan(5000);
   });
 });
