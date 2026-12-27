@@ -113,6 +113,24 @@ forge status --events 20           # Show 20 recent events
 
 ---
 
+## forge allow
+
+A project carries its own tasks, settings and test script. So from forge 1.8.9 on, `forge dashboard`, `forge run` and `forge start` ask once per project before they start anything there. Forge shows the number of open tasks and the agents with their permissions; the dashboard also shows the project's checks, because it runs them. `forge run` and `forge start` run no checks. In a project that you make with `forge init`, forge asks only about checks that are in the folder already.
+
+`forge allow` gives the same answer beforehand, for example in CI, where forge cannot ask. Look at the project first.
+
+```bash
+forge allow                        # Allow the project in this folder
+forge --project <path> allow       # Allow a project in another folder, for example in CI
+forge allow --remove               # Take the permission back
+```
+
+- Your answer is kept in `~/.forge/allowed/`, not in the project. It belongs to the folder: before you put another project in the same place, take it back.
+- A setting that gives an agent more than you allowed asks again. A changed check asks again when you open the dashboard.
+- Without an answer and without a terminal, forge runs no task and no check in that project.
+
+---
+
 ## forge run
 
 Execute tasks. Can run a single task with a specific agent, or run all tasks autonomously in parallel.
@@ -127,13 +145,13 @@ forge run --task T-001 --agent claude      # Single task mode
 | Flag | Description |
 |------|------------|
 | `-t, --task <id>` | Task ID (e.g., T-001). Omit for autonomous mode. |
-| `-a, --agent <name>` | Agent name (claude, codex, gemini). Required with `--task`; omit both for autonomous mode. |
+| `-a, --agent <name>` | Agent name (claude, codex, gemini; `gemini` starts Antigravity CLI, `agy`). Required with `--task`; omit both for autonomous mode. |
 | `-p, --parallel <n>` | Max parallel tasks in autonomous mode (default: 3) |
 | `--dry-run` | Show what would run without executing |
 
 **Modes:**
-- **Single task**: Specify both `--task` and `--agent`. Runs one task with one agent.
-- **Autonomous**: Omit both. Forge assigns tasks to available agents, respects dependencies, manages file locks, and runs in parallel.
+- **Single task**: Specify both `--task` and `--agent`. Runs one task with one agent. Refused while another task holds one of its files.
+- **Autonomous**: Omit both. Forge assigns tasks to available agents, respects dependencies, and runs in parallel. It does not check here whether two tasks touch the same file; give such tasks a dependency, or use `--parallel 1`.
 
 ---
 
@@ -144,14 +162,14 @@ Live TUI dashboard with task board, agent output panes, and event log.
 ```bash
 forge dashboard                    # Text output mode
 forge dashboard --pty              # Stargate PTY mode (interactive agent TUIs)
-forge dashboard --watch            # Watch mode (display only, no execution)
+forge dashboard --watch            # Watch mode (shows the tasks, starts nothing)
 forge dashboard --parallel 5       # Run up to 5 agents simultaneously
 ```
 
 | Flag | Description |
 |------|------------|
 | `--pty` | Enable Stargate PTY mode — agents render with full terminal interactivity |
-| `-w, --watch` | Watch mode: display tasks without auto-executing |
+| `-w, --watch` | Watch mode: show the tasks. Starts no task, no check and, without `--pty`, no agent |
 | `-p, --parallel <n>` | Max parallel agent tasks (default: 3) |
 | `--i-accept-subscription-risk` | Bypass subscription risk warning |
 
@@ -187,7 +205,7 @@ forge start --loop                         # CEO Mode: loop until all complete
 
 ## forge sync
 
-Reconcile state. Updates summaries, renders adapter config files (CLAUDE.md, AGENTS.md, GEMINI.md), and runs governance checks.
+Reconcile state. Updates summaries, renders adapter config files (CLAUDE.md, AGENTS.md, ANTIGRAVITY.md), and runs governance checks.
 
 ```bash
 forge sync
@@ -275,7 +293,7 @@ Aggregate health verdict: quality gates, release debt and drift, in one fail-clo
 
 ## forge pod
 
-Declarative tmux pod management (Unix only): `forge pod start|stop|list|validate|show|state|ps|gc|reload|completions|preflight|adopt|unadopt <...>`. Run `forge pod --help` for each verb.
+Declarative tmux pod management (Unix only): `forge pod start|stop|list|validate|show|state|ps|gc|reload|completions|preflight|adopt|unadopt <...>`. Run `forge pod --help` for each verb. A bare name such as `forge pod start work` finds your own pod first, then a file with that name in the current folder. Panes restart in the folder they started in.
 
 ## forge uninstall
 

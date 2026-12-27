@@ -59,11 +59,11 @@ Create a structured specification:
 ## Implementation Plan
 
 ### Files to Create
-- `src/{path}/{file}.ts` - {purpose}
-- `src/{path}/__tests__/{file}.test.ts` - {tests}
+- `{path of the source file}` - {purpose}
+- `{path of its test file}` - {tests}
 
 ### Files to Modify
-- `src/{existing}.ts` - {what changes}
+- `{path}` - {what changes}
 
 ### Implementation Steps
 1. {step}
@@ -87,7 +87,7 @@ Create a structured specification:
 - [ ] {criterion 2}
 - [ ] {criterion 3}
 - [ ] All tests passing
-- [ ] TypeScript compiles without errors
+- [ ] The type check of the project is clean, if it has one
 
 ## Estimated Complexity
 {LOW / MEDIUM / HIGH}

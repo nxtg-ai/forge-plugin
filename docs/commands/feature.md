@@ -122,7 +122,7 @@ For large features, the parallel agent pipeline (Phase B) can cut implementation
 
 - The spec is saved to `.claude/plans/{feature-slug}-spec.md`. Re-running the command writes a new spec; it does not read an edited one.
 - Phase B (parallel build + test) requires the Task tool. If it is unavailable, the command falls back to sequential inline implementation.
-- The quality gate in Phase C checks types (`tsc --noEmit`), tests (`vitest run`), and security. If it finds issues, they are addressed before the feature is marked complete.
+- The quality gate in Phase C runs your project's type check, if it has one, its tests, and a security check. If it finds issues, they are addressed before the feature is marked complete.
 - Governance state in `.claude/governance.json` is updated with the new workstream when that file exists.
 
 ---

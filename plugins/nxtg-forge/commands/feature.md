@@ -31,10 +31,11 @@ If no one can be asked (a non-interactive run such as `claude -p`, or AskUserQue
 
 Before planning, understand the current codebase. **No writes during this step.**
 
-1. **Directory structure**: Use Glob to map `src/**/*.ts`
-2. **Existing patterns**: Use Grep to find similar implementations
-3. **Test patterns**: Check `src/**/__tests__/*.test.ts`
-4. **Dependencies**: Read `package.json` for available libraries
+1. **Languages and tests**: Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/project-tests.mjs"`. It names each language of the project, its test command, its type check, and where new tests go. Everything below follows it. If it knows no tests for this project, say so in one line and ask for the test command; if no one can be asked, go on and say at the end that the tests were not run.
+2. **Directory structure**: Use Glob to map the source files of that language
+3. **Existing patterns**: Use Grep to find similar implementations
+4. **Test patterns**: Read one or two of the project's own tests
+5. **Dependencies**: Read the project's manifest (`package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`) for available libraries
 
 ## Step 3: Generate Feature Spec
 
@@ -48,14 +49,14 @@ Description:
   {What this feature does}
 
 Files to Create:
-  - src/{path}/{file}.ts - {purpose}
-  - src/{path}/__tests__/{file}.test.ts - {test purpose}
+  - {path of the source file} - {purpose}
+  - {path of its test file} - {test purpose}
 
 Files to Modify:
-  - src/{existing_file}.ts - {what changes}
+  - {path} - {what changes}
 
 Dependencies:
-  - {any new npm packages needed}
+  - {any new packages needed}
 
 Implementation Steps:
   1. {Step 1 description}
@@ -131,7 +132,7 @@ Task(
   subagent_type: "testing",
   prompt: "Generate comprehensive tests for the {feature_name} feature per the spec at
            .claude/plans/{feature-slug}-spec.md.
-           Write test files ONLY (src/__tests__/*.test.ts or *.test.ts alongside source).
+           Write test files ONLY, as listed in the spec.
            Do NOT modify source files. Cover: happy path, errors, edge cases."
 )
 ```
@@ -144,7 +145,8 @@ Wait for both Tasks to complete before proceeding to Phase C.
 Task(
   subagent_type: "guardian",
   prompt: "Run quality gate on the completed {feature_name} implementation.
-           Check: all tests pass, zero type errors (tsc --noEmit), no security issues.
+           Check: all tests pass and the type check is clean ({test command} and {type check}
+           from Step 2), no security issues.
            Report findings."
 )
 ```
@@ -176,8 +178,8 @@ Progress: {step}/{total}
 
 After implementation:
 
-1. Run tests: `node_modules/.bin/vitest run`
-2. Check types: `node_modules/.bin/tsc --noEmit` (not there: the tool is not installed; say so, and do not fetch it with `npx`)
+1. Run all tests with the command from Step 2
+2. Run the type check from Step 2 (none set up, or not installed: say so, and do not fetch it with `npx`)
 3. Verify no regressions
 
 Display results:
@@ -189,7 +191,7 @@ Files created: {count}
 Files modified: {count}
 Tests added: {count}
 All tests: {PASSING / FAILING}
-Type check: {OK / ERRORS}
+Type check: {OK / ERRORS / none set up}
 
 Next steps:
   /nxtg-forge:test         Verify full test suite

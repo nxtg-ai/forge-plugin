@@ -400,21 +400,21 @@ using the Task tool. Use this exact invocation pattern:
 Task(
   subagent_type: "builder",
   prompt: "Implement the {feature} per the spec at .claude/plans/{slug}-spec.md.
-           Write source files ONLY (src/*.ts). Do NOT write test files.
+           Write source files ONLY, as listed in the spec. Do NOT write test files.
            No writes outside the declared file list."
 )
 
 Task(
   subagent_type: "testing",
   prompt: "Generate tests for the {feature} per the spec at .claude/plans/{slug}-spec.md.
-           Write test files ONLY (src/__tests__/*.test.ts). Do NOT write source files.
+           Write test files ONLY, as listed in the spec. Do NOT write source files.
            No writes outside the test directory."
 )
 ```
 
 **File boundary contract (enforced by prompt):**
-- builder writes: `src/*.ts`, `src/**/*.ts` (non-test)
-- testing writes: `src/__tests__/*.test.ts`, `src/**/__tests__/*.test.ts`
+- builder writes the source files of the spec, and no test files
+- testing writes the test files of the spec, and no source files
 - No overlap — both agents can run truly in parallel
 
 After both complete, invoke guardian for the quality gate:

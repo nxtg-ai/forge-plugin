@@ -181,9 +181,8 @@ Your Next Steps:
 
 Quick Tips:
   - Forge tracks all work in .claude/governance.json
-  - 23 specialized agents are available automatically
-  - 32 skills provide context-aware guidance
-  - All hooks run advisory governance checks
+  - Specialized agents and skills are there automatically: /agents and /skills list them
+  - Security guards block dangerous commands and access to secret files; the other hooks give advice
 ```
 
 ## Error Handling

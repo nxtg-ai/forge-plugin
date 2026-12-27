@@ -1,0 +1,84 @@
+#!/usr/bin/env node
+// Which tests does this project have, and how do they run? One answer for the commands and the agents, so that none of
+// them has to assume a language. It only looks at files; it runs nothing of the project.
+//   node project-tests.mjs [folder]
+import { existsSync, realpathSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readProjectFile } from '../servers/governance-mcp/project-files.mjs';
+import { detectTestCommand } from './forge-task.mjs';
+import { listFiles } from './gap-report.mjs';
+
+const PYTHON = ['pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', 'pytest.ini', 'conftest.py', 'tox.ini'];
+const MARKS = new Set(['package.json', 'Cargo.toml', 'go.mod', ...PYTHON.filter((f) => f !== 'conftest.py')]);
+const SHOWN = 6;
+const text = (p) => { try { return readProjectFile(p); } catch { return ''; } };
+
+/** What one folder has: a list, because a folder can hold a Python service and its web page. */
+export function kinds(dir) {
+  const has = (...p) => existsSync(join(dir, ...p));
+  const out = [];
+  if (has('package.json')) {
+    let pkg = {}; try { pkg = JSON.parse(text(join(dir, 'package.json'))) ?? {}; } catch { /* then only what is installed counts */ }
+    const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+    const ts = has('tsconfig.json') || 'typescript' in deps;
+    const k = { language: ts ? 'TypeScript' : 'JavaScript', place: `beside the source as name.test.${ts ? 'ts' : 'js'}, or where the project has its tests` };
+    const bin = (n) => `node_modules/.bin/${n}`;
+    const runner = ['vitest', 'jest'].find((n) => has('node_modules', '.bin', n));
+    const wanted = ['vitest', 'jest'].find((n) => n in deps);
+    if (runner === 'vitest') Object.assign(k, { all: `${bin('vitest')} run`, one: `${bin('vitest')} run "<pattern>"`, coverage: `${bin('vitest')} run --coverage`, watch: bin('vitest') });
+    else if (runner === 'jest') Object.assign(k, { all: bin('jest'), one: `${bin('jest')} "<pattern>"`, coverage: `${bin('jest')} --coverage`, watch: `${bin('jest')} --watch` });
+    else if (wanted) k.missing = `${wanted} is in package.json but not installed. Install the project's packages first. Do not fetch it with npx.`;
+    else if (detectTestCommand(dir) === 'npm test') Object.assign(k, { all: 'npm test', one: 'npm test -- "<pattern>"   (if its runner takes a pattern)' });
+    else k.missing = 'package.json has no test script, and neither Vitest nor Jest is installed.';
+    if (ts) k.types = has('node_modules', '.bin', 'tsc') ? `${bin('tsc')} --noEmit` : 'not checked: tsc is not installed. Do not fetch it with npx.';
+    out.push(k);
+  }
+  if (has('Cargo.toml')) out.push({ language: 'Rust', all: 'cargo test', one: 'cargo test "<pattern>"', coverage: 'cargo llvm-cov   (when cargo-llvm-cov is installed)', types: 'cargo check --all-targets', place: 'unit tests in a #[cfg(test)] module of the source file, integration tests in tests/' });
+  if (has('go.mod')) out.push({ language: 'Go', all: 'go test ./...', one: 'go test ./... -run "<pattern>"', coverage: 'go test ./... -cover', types: 'go vet ./...', place: 'beside the source as name_test.go' });
+  const py = PYTHON.some((f) => has(f));
+  if (py) {
+    const run = has('.venv', 'bin', 'python') ? '.venv/bin/python' : 'python3', conf = text(join(dir, 'pyproject.toml')) + text(join(dir, 'setup.cfg'));
+    const k = { language: 'Python', place: 'tests/test_name.py, or where the project has its tests' };
+    if (detectTestCommandOfPython(dir) === 'unittest') Object.assign(k, { all: `${run} -m unittest`, one: `${run} -m unittest -k "<pattern>"` });
+    else Object.assign(k, { all: `${run} -m pytest -q`, one: `${run} -m pytest -q -k "<pattern>"`, coverage: `${run} -m pytest -q --cov   (when pytest-cov is installed)` });
+    if (/^\s*\[(tool\.)?mypy/m.test(conf) || has('mypy.ini')) k.types = `${run} -m mypy .`;
+    else if (/^\s*\[tool\.(based)?pyright/m.test(conf) || has('pyrightconfig.json')) k.types = 'pyright';
+    out.push(k);
+  }
+  if (!out.length && detectTestCommand(dir) === 'make test') out.push({ language: 'by the Makefile', all: 'make test' });
+  return out;
+}
+// The task engine takes unittest when there are test files and no word of pytest. Say the same thing here.
+function detectTestCommandOfPython(dir) {
+  const c = detectTestCommand(dir);
+  return c === 'python3 -m unittest' && !/pytest/.test(text(join(dir, 'pyproject.toml')) + text(join(dir, 'requirements.txt')) + text(join(dir, 'tox.ini'))) ? 'unittest' : 'pytest';
+}
+
+/** The project folder, and the folders below it with a language that no folder above them has. */
+export function projectTests(root) {
+  const found = kinds(root).map((k) => ({ folder: '.', ...k }));
+  const below = [...new Set(listFiles(root).filter((f) => f.includes('/') && MARKS.has(basename(f)) && !/(^|\/)(tests?|__tests__|fixtures?|testdata|examples?|vendor)\//.test(f)).map(dirname))].sort();
+  const js = (l) => l.replace('TypeScript', 'JavaScript');
+  const above = (at, f) => at === '.' || f.startsWith(`${at}/`);
+  // The tests of a workspace run from its root, so a part of it counts only for a language that is not there yet.
+  for (const f of below) for (const k of kinds(join(root, f))) if (!found.some((h) => h.all && above(h.folder, f) && js(h.language) === js(k.language))) found.push({ folder: f, ...k });
+  return found.some((k) => k.all) ? found.filter((k) => k.all || k.folder === '.' || k.missing?.includes('not installed.')) : found;
+}
+
+export function render(found) {
+  if (!found.length) return 'No tests that Forge knows how to run were found here.\nForge knows Vitest, Jest and other npm test scripts, pytest and unittest, cargo test, go test, and a test target in a Makefile.\nTell the user this in one line and ask for the test command. Do not guess one.';
+  // A folder can have any name, a line break included. None of them may write a line of its own here.
+  const code = (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`, odd = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/g;
+  const bytes = (c) => [...Buffer.from(c)].map((b) => `\\${b.toString(8).padStart(3, '0')}`).join(''); // \012, which bash 3.2 knows too
+  const name = (f) => JSON.stringify(f).replace(odd, code);
+  const quote = (f) => (/^[\w./-]+$/.test(f) ? f : f.search(odd) >= 0 ? `$'${f.replace(/[\\']/g, '\\$&').replace(odd, bytes)}'` : `'${f.replaceAll("'", "'\\''")}'`);
+  return found.slice(0, SHOWN).map((k) => [
+    `${k.language}${k.folder === '.' ? '' : `, in the folder ${name(k.folder)}: run its commands there (cd ${quote(k.folder)})`}`,
+    ...[['all tests', k.all], ['one file or name', k.one], ['with coverage', k.coverage], ['watch', k.watch], ['type check', k.types ?? 'none set up'], ['new tests go', k.place]].filter(([n, v]) => v && (k.all || n !== 'type check' || k.types)).map(([n, v]) => `  ${(n + ':').padEnd(18)}${v}`),
+    ...(k.missing ? [`  no test command:  ${k.missing}`] : []),
+  ].join('\n')).join('\n\n') + (found.length > SHOWN ? `\n\nand in ${found.length - SHOWN} more folders: ${found.slice(SHOWN).map((k) => name(k.folder)).join(', ')}` : '');
+}
+
+const self = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : null;
+if (self && self === realpathSync(fileURLToPath(import.meta.url))) console.log(render(projectTests(resolve(process.argv[2] ?? '.'))));

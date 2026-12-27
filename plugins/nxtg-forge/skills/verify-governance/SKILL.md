@@ -70,7 +70,7 @@ grep -n 'as any' src/path/to/file.ts                 # verify line(s) the hook r
 
 Scope concern — the directive is the authority, **not** the workstreams array:
 ```bash
-jq -r '.constitution.directive' .claude/governance.json      # the binding scope statement
+jq -r '.constitution.directive // .project.vision // .vision // "none"' .claude/governance.json   # the binding scope statement; init writes project.vision
 jq -r '.workstreams[]?.id // "none"' .claude/governance.json # may be empty ([]) — that is NOT a violation
 ```
 
@@ -183,7 +183,8 @@ The `toBeNull()` assertion matches the contract.
   human/agent judgment grounded in the implementation — not as a hook output.
 - **Empty `workstreams` is normal, not a violation.** `.claude/governance.json` `workstreams` is
   often `[]`. `jq '.workstreams[].id'` returning nothing means "no workstreams defined," not
-  "out of scope." Scope authority is `.constitution.directive`.
+  "out of scope." Scope authority is the directive: `.constitution.directive`, or `.project.vision` as
+  `/nxtg-forge:init` writes it. No directive at all means there is no scope to judge by: say so.
 - **The sentinel curl needs a live server.** `POST /api/governance/sentinel` is served by forge-ui
   on port 5051, up only when the dashboard is running. It 400s without `type`+`source`+`message`.
 - **Since forge-ui v3.4.1 it also needs the token, and the token must stay secret.** Use the

@@ -13,6 +13,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Changed
 
 - **The marketplace serves v3.14.22.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.22` at its release commit, so `claude plugin update` delivers it.
+- **`/nxtg-forge:test`, `/nxtg-forge:feature` and the testing agent use the test runner of your project.** They were written for TypeScript with Vitest. Now they also run pytest, unittest, `cargo test`, `go test`, Jest and other npm test scripts, each in its own folder. When Forge knows no tests for a project, they say so. `deploy`, `command-center`, `status-enhanced` and the builder and guardian agents ask the same script.
+- The pages, the skills and our tests follow forge v1.8.9: forge asks once per project before it starts anything there. The skills tell an agent to leave that yes to you.
+
+### Fixed
+
+- The Oracle agent and the skill `verify-governance` find the goal that `/nxtg-forge:init` wrote. They looked for it under another name.
+- `/nxtg-forge:init` no longer names a wrong number of agents and skills.
 
 ## [3.14.22] — 2026-12-24
 

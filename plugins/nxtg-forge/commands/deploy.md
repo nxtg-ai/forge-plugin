@@ -22,17 +22,16 @@ Options:
 
 Run all checks and report status:
 
-### 1a. TypeScript Check
+### 1a. Type Check
 ```bash
-node_modules/.bin/tsc --noEmit 2>&1
+node "${CLAUDE_PLUGIN_ROOT}/scripts/project-tests.mjs"
 ```
+It names the type check and the test command of this project. Run the type check.
 
 ### 1b. Test Suite
-```bash
-node_modules/.bin/vitest run --reporter=verbose 2>&1
-```
+Run the command for all tests.
 
-If a file in `node_modules/.bin` is not there, that tool is not installed: say so. Do not fetch it with `npx`, which asks the registry that the project names.
+If a tool is not installed, or the project has no type check, say so: that is "not checked", not a pass. Do not fetch it with `npx`, which asks the registry that the project names.
 
 ### 1c. Security Audit
 ```bash
@@ -55,7 +54,7 @@ Display validation results:
 PRE-DEPLOYMENT VALIDATION
 ===========================
 
-  TypeScript:  {PASS / FAIL - N errors}
+  Type check:  {PASS / FAIL - N errors / none set up}
   Tests:       {PASS / FAIL - N/M passing}
   Security:    {PASS / WARN - N vulnerabilities}
   Git:         {CLEAN / DIRTY - N uncommitted}

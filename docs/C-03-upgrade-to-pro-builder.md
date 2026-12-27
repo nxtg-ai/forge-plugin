@@ -26,7 +26,7 @@ Or via Homebrew:
 brew install nxtg-ai/tap/forge
 ```
 
-**Use forge 1.8.8 or later.** With an earlier version, a project that someone else made can make a program that forge starts run code from that project ([v1.8.8 release notes](https://github.com/nxtg-ai/forge-orchestrator/releases/tag/v1.8.8)). If `forge --version` prints an older one, run `brew update && brew upgrade forge` or get the newest from the [releases page](https://github.com/nxtg-ai/forge-orchestrator/releases/latest), then restart Claude Code.
+**Use forge 1.8.9 or later.** With an earlier version, a project that someone else made can start agents and scripts on your machine when you open it in the dashboard ([GHSA-hrcf-mhp6-3cc4](https://github.com/nxtg-ai/forge-orchestrator/security/advisories/GHSA-hrcf-mhp6-3cc4)). If `forge --version` prints an older one, run `brew update && brew upgrade forge` or get the newest from the [releases page](https://github.com/nxtg-ai/forge-orchestrator/releases/latest), then restart Claude Code.
 
 ## Quick Demo
 
@@ -81,7 +81,7 @@ Each agent runs in its own PTY session. You see their actual TUI, not piped text
 | **Knowledge capture** | No | Yes — decisions, patterns, learnings |
 | **Drift detection** | No | Yes — compares work vs. spec |
 | **TUI dashboard** | No | Yes — live agent panes |
-| **Headless mode** | No | Yes — `forge run` for CI/CD |
+| **Headless mode** | No | Yes — `forge run`; in CI, run `forge allow` first |
 | **MCP tools** | 8 | 8 + 12 orchestrator tools |
 
 ## How It Connects to L1
@@ -108,7 +108,7 @@ forge mcp                      # Start MCP server (stdio)
 
 ## File Locking in Practice
 
-When the orchestrator assigns a task to an agent, it locks the task's target files. If another agent tries to claim a task that touches those same files, the claim is rejected until the lock is released.
+When an agent claims a task through MCP, or you run a single task with `forge run --task`, the orchestrator locks the files that the task names. If another agent tries to claim a task that names one of those files, the claim is rejected until the lock is released. `forge run` without a task, `forge start` and the dashboard do not check this yet.
 
 ```
 Agent A claims T-001 (editing src/auth.rs, src/auth_test.rs)

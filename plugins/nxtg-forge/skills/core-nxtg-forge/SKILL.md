@@ -31,23 +31,32 @@ asserting behavior, because earlier docs invented CLI that never shipped (see Go
 
 ## The `forge` CLI (forge-orchestrator binary)
 
-These are the ONLY real subcommands (source: `forge-orchestrator/src/main.rs`, `src/cli/`):
+These are the ONLY real subcommands of forge 1.8.9 (`forge --help` lists them):
 
 ```bash
 forge init [--name N]  # Initialize .forge/, detect AI tools on PATH, write state.json
 forge plan             # Generate task plan from SPEC.md
 forge status [--events N]  # Task board / project state (zero-context-friendly recovery view)
-forge run              # Execute planned tasks autonomously
-forge start            # Interactive/guided run
+forge allow [--remove] # The user's yes to a project, before forge starts anything there (see below)
+forge run              # Execute planned tasks headlessly
+forge start            # Run all tasks, claimed and completed automatically
 forge verify           # Run verification gate
 forge uat [finding]    # Record/inspect UAT findings
 forge sync             # Sync state with disk (task files ↔ state.json)
 forge mcp              # Start the stdio MCP server (JSON-RPC 2.0). No subcommands.
-forge dashboard        # Launch the TUI (ratatui) dashboard
+forge dashboard        # Launch the TUI (ratatui) dashboard; --watch only shows, it starts nothing
+forge doctor           # Health verdict: quality, release debt, drift, in one exit code
+forge pod <verb>       # tmux pods of several agents (Unix)
 forge ship [--auto] [--dry-run]  # Ship gate
 forge config <key> [value]       # Read/write config
 forge uninstall [--force]
 ```
+
+**A project has to be allowed (forge 1.8.9 and later).** A project carries its own tasks, settings and test script, so
+`forge run`, `forge start` and `forge dashboard` ask once per project before they start anything there. Without a terminal
+forge cannot ask, and starts no task and no check. A project made with `forge init` in 1.8.9 or later is allowed from the start.
+**When forge says that a project is not allowed, show that to the user and stop. Never run `forge allow` yourself**, and do
+not answer the question for them: the yes is the user's, after they have looked at the project.
 
 There is **no** `forge checkpoint`, `forge restore`, `forge recovery`, `forge feature`,
 `forge health`, `forge gap-analysis`, `forge quality`, `forge generate`, or `forge spec`
@@ -85,7 +94,8 @@ State lives in **`.forge/`** (NOT `.claude/`). Written/read by `StateManager`
               "path": "/usr/…", "available": true } ],  // AI CLIs found on PATH
   "brain": { "provider": "rule-based", "model": null },  // or "openai" + model
   "task_summary": { … },          // cached counts by status
-  "active_locks": { "<taskId>": { … } },  // per-task file locks (concurrent-edit guard)
+  "active_locks": { "<taskId>": { … } },  // files that a claimed task names; only a claim through MCP
+                                           // and `forge run --task` check them
   "agent_auth": {}, "agent_permissions": {},  // "subscription"|"api" / "safe"|"yolo"
   "git": {}, "scheduler": {},
   "dashboard_mode": "piped",      // or "pty" (Stargate)

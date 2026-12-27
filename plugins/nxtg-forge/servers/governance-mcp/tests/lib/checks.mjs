@@ -57,7 +57,7 @@ export const ORCH_TOOLS = [
 ];
 
 // The pinned orchestrator binary version the L2 harness requires (fixture dep, not a package dep).
-export const FORGE_PIN = "1.8.8"; // latest orchestrator release (2026-12-24), and the minimum the docs name; 1.6.3 was the first with completed_by + result_summary in forge_get_tasks (F-L)
+export const FORGE_PIN = "1.8.9"; // latest orchestrator release (2026-12-25), and the minimum the docs name; 1.6.3 was the first with completed_by + result_summary in forge_get_tasks (F-L)
 
 // `forge --version` string matches the pin? actual = parsed version (e.g. "1.5.2") or null if absent.
 // Returns { ok, reason } — named findings FORGE_ABSENT / WRONG_BINARY_VERSION for deterministic fail.

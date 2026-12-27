@@ -66,10 +66,10 @@ Full detail: [reference/concepts.md](reference/concepts.md).
 
 ## The real `forge` CLI surface
 
-Verbs in the shipped Rust binary (`forge-orchestrator/src/cli/mod.rs`):
+Verbs in the shipped Rust binary, forge 1.8.9 (`forge --help` lists them):
 
 ```
-init · plan · status · run · start · sync · mcp · dashboard · verify · uat · ship · config · uninstall
+init · plan · status · run · start · sync · mcp · dashboard · doctor · pod · verify · uat · ship · allow · config · uninstall
 ```
 
 Worked lifecycle:
@@ -83,6 +83,10 @@ forge verify             # governance / quality gate
 forge ship --dry-run     # preview SemVer bump + CHANGELOG entry
 ```
 
+`forge run`, `forge start` and `forge dashboard` ask once per project before they start anything there (`dashboard --watch`
+starts nothing). When forge says that a project is not allowed, show that to the user. Never run `forge allow` yourself: that
+yes is the user's.
+
 Full workflows: [reference/workflows.md](reference/workflows.md).
 
 ## Gotchas
@@ -90,7 +94,7 @@ Full workflows: [reference/workflows.md](reference/workflows.md).
 - **Retired Python-prototype commands.** Older docs (and prior versions of this
   skill) show `forge spec generate`, `forge generate`, `forge recovery`, `forge
   health`, `forge gap-analysis`, `forge checkpoint`. **None exist in the shipped
-  binary.** Use the real verbs above; grep `forge-orchestrator/src/cli/mod.rs`
+  binary.** Use the real verbs above; look in `forge --help`
   before quoting any `forge` subcommand.
 - **State path is `.forge/state.json`, NOT `.claude/state.json`.** The
   orchestrator's `StateManager` (`src/core/state.rs`) owns `.forge/`. `.claude/`
