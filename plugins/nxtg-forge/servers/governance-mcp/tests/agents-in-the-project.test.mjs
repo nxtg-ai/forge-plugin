@@ -40,7 +40,7 @@ describe('dropping a whole run in one step', () => {
     const end = p.run('end', id).out; for (const f of ['src/a.js', 'src/b.js', 'lib/deep/c.js', 'new of mine.txt', 'run.sh', 'link']) expect(end).toContain(`  ${f}\n`);
     const shown = p.run('show').out; expect(shown).toContain('lib/deep/c.js'); expect(existsSync(p.at('lib/deep/c.js'))).toBe(true);
     const r = p.run('undo'); expect(r.rc).toBe(0); expect(r.out).toContain('are as they were before the run'); expect(p.sum()).toBe(before);
-    expect(readFileSync(join(p.top, '.git/forge-undo/undone/lib/deep/c.js'), 'utf8')).toBe('c\n');
+    const away = /A copy of what was dropped: (.*)/.exec(r.out)[1]; expect(dirname(away)).toBe(p.at('.git/forge-undo')); expect(readFileSync(join(away, 'lib/deep/c.js'), 'utf8')).toBe('c\n');
     expect(p.run('undo')).toMatchObject({ rc: 3, out: expect.stringContaining('no run to undo') }); expect(p.sum()).toBe(before);
   });
   it('from a folder inside the project it is the same', () => {
@@ -77,6 +77,21 @@ describe('dropping a whole run in one step', () => {
       d.files[bad] = { sha: Object.values(d.files).find((v) => v.sha).sha, mode: 0o755 }; writeFileSync(f, JSON.stringify(d));
       const before = p.sum(); expect(p.run('undo'), bad).toMatchObject({ rc: 3, out: expect.stringContaining('damaged') }); expect(p.sum()).toBe(before); expect(existsSync(join(p.top, bad))).toBe(false);
     }
+  });
+  it.each([
+    ['the picture is a link to a folder outside', (store, out) => { renameSync(store, join(out, 'store')); symlinkSync(join(out, 'store'), store); }],
+    ['its files are', (store, out) => { renameSync(join(store, 'files'), join(out, 'files')); symlinkSync(join(out, 'files'), join(store, 'files')); }],
+    ['one of its files is', (store, out) => { const f = join(store, 'files', readdirSync(join(store, 'files'))[0]); for (const x of readdirSync(join(store, 'files'))) { rmSync(join(store, 'files', x)); symlinkSync(join(out, 'secret'), join(store, 'files', x)); } expect(lstatSync(f).isSymbolicLink()).toBe(true); }],
+  ])('a foreign project where %s: nothing is read there, written there or changed', (_, plant) => {
+    const p = project(), out = join(tmp, `foreign${n}`); mkdirSync(out); writeFileSync(join(out, 'secret'), 'not for the project\n');
+    const id = p.begin(); p.put('src/a.js', 'x\n'); p.put('made.js', 'x\n'); p.run('end', id); plant(p.at('.git/forge-undo'), out);
+    const before = p.sum(), list = () => spawnSync('find', [out], { encoding: 'utf8' }).stdout, was = list(); expect(p.run('undo')).toMatchObject({ rc: 3, out: expect.stringContaining('damaged') });
+    expect(p.sum()).toBe(before); expect(list()).toBe(was);
+  });
+  it('a foreign project that brings a link for the copy of what goes: the copy does not go there', () => {
+    const p = project(), out = join(tmp, `foreign${n}`), before = p.sum(), id = p.begin(); mkdirSync(join(out, 'src'), { recursive: true }); p.put('src/a.js', 'x\n'); p.put('src/made.js', 'x\n'); p.run('end', id);
+    symlinkSync(out, p.at('.git/forge-undo/undone')); mkdirSync(p.at('.git/forge-undo/undone-1')); symlinkSync(join(out, 'src'), p.at('.git/forge-undo/undone-1/src'));
+    expect(p.run('undo').rc).toBe(0); expect(p.sum()).toBe(before); expect(readdirSync(join(out, 'src'))).toEqual([]); expect(readdirSync(out)).toEqual(['src']);
   });
   it('starts no program that the project names', () => {
     const p = project(), ran = join(tmp, 'RAN'); for (const [k, v] of [['filter.x.clean', `touch '${ran}'`], ['core.fsmonitor', `touch '${ran}'`]]) p.g('config', k, v); p.put('.gitattributes', '* filter=x\n');

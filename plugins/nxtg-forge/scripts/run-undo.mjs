@@ -28,6 +28,11 @@ function place(cwd) {
   return { top: realpathSync(top), store: join(dir, 'forge-undo') };
 }
 
+/** The picture is read, and the copy of what goes is written, only in real folders: a link in a .git that came with the project could lead anywhere. */
+function real(store) {
+  for (const d of [store, join(store, 'files')]) if (!stat(d)?.isDirectory()) throw new Stop('The picture from before the run is damaged, so Forge does not use it.');
+}
+
 /** The project as it is now: files, folders, and what is staged. With `keep`, the content of each file goes there. */
 function look(top, keep) {
   const ls = (...args) => { const b = git(top, 'ls-files', '-z', ...args); if (!b) throw new Stop('git could not list the files of this project, so Forge cannot keep a picture of it. This run cannot be undone in one step.'); return b; };
@@ -65,7 +70,7 @@ const load = (f) => {
   if (!ok) throw new Stop('The picture from before the run is damaged, so Forge does not use it.');
   return d;
 };
-const save = (f, data) => { writeFileSync(`${f}.new`, JSON.stringify(data), { mode: 0o600 }); renameSync(`${f}.new`, f); };
+const save = (f, data) => { rmSync(`${f}.new`, { force: true }); writeFileSync(`${f}.new`, JSON.stringify(data), { mode: 0o600, flag: 'wx' }); renameSync(`${f}.new`, f); };
 
 export function begin(cwd) {
   const { top, store } = place(cwd), next = `${store}.new`;
@@ -88,7 +93,8 @@ export function end(cwd, id) {
 
 /** What undo would do. `after` is how the run left the files; for a run that never ended it is how they are now. */
 function plan(cwd, all) {
-  const { top, store } = place(cwd), before = load(join(store, 'before.json'));
+  const { top, store } = place(cwd); if (!stat(store)) throw new Stop('There is no run to undo here.');
+  real(store); const before = load(join(store, 'before.json'));
   if (!before) throw new Stop('There is no run to undo here.');
   const now = look(top), after = load(join(store, 'after.json'));
   if (!after && !all) throw new Stop(`The last run never came to its end, so Forge cannot tell its changes from yours. Since it began, these files changed:\n${list(changed(before, now)) || '  none'}\nTo put all of them back as they were before the run, use "undo --all".`);
@@ -102,11 +108,13 @@ function plan(cwd, all) {
 }
 
 export function undo(cwd, all = false) {
-  const p = plan(cwd, all), { top, store, before, now } = p, away = join(store, 'undone');
+  const p = plan(cwd, all), { top, store, before, now } = p, away = join(store, `undone-${randomBytes(4).toString('hex')}`);
   // First a copy of everything that goes, so that a wrong undo costs nothing.
-  mkdirSync(away, { recursive: true, mode: 0o700 });
+  mkdirSync(away, { mode: 0o700 }); // a new folder each time; it fails when something is there
   const failed = [], attempt = (n, f) => { try { f(); } catch (e) { if (e instanceof Stop) throw e; failed.push(`${n} (${e.code ?? e.message})`); } };
   for (const n of p.back) if (now.files[n]?.sha) { mkdirSync(join(away, dirname(n)), { recursive: true }); copyFileSync(join(top, n), join(away, n)); }
+  const kept = (id) => { const f = join(store, 'files', id), data = stat(f)?.isFile() ? readFileSync(f) : null; if (!data || sha(data) !== id) throw new Error('its picture is damaged'); return data; };
+  for (const n of p.back) if (before.files[n]?.sha) try { kept(before.files[n].sha); } catch { throw new Stop('The picture from before the run is damaged, so Forge does not use it. Nothing was changed.'); }
   const gone = [...p.back].reverse();
   for (const n of gone) if (now.files[n]) attempt(n, () => unlinkSync(join(top, n)));
   // The folders that the run made, when nothing is left in them.
@@ -118,7 +126,7 @@ export function undo(cwd, all = false) {
     mkdirSync(dirname(f), { recursive: true });
     if (!(realpathSync(dirname(f)) + sep).startsWith(top + sep)) throw new Stop(`${n} would now lie outside the project; it was not put back. The picture is in ${store}.`);
     if (was.link !== undefined) { symlinkSync(was.link, f); return; }
-    const tmp = `${f}.forge-${randomBytes(4).toString('hex')}`; writeFileSync(tmp, readFileSync(join(store, 'files', was.sha)), { flag: 'wx', mode: 0o600 }); chmodSync(tmp, was.mode); renameSync(tmp, f);
+    const tmp = `${f}.forge-${randomBytes(4).toString('hex')}`; writeFileSync(tmp, kept(was.sha), { flag: 'wx', mode: 0o600 }); chmodSync(tmp, was.mode); renameSync(tmp, f);
     });
   }
   for (const d of before.dirs) if (!stat(join(top, d))) mkdirSync(join(top, d), { recursive: true });
@@ -126,7 +134,7 @@ export function undo(cwd, all = false) {
   let staged = 'same';
   if (p.end.staged !== before.staged) {
     const index = line(git(top, 'rev-parse', '--path-format=absolute', '--git-path', 'index')), copy = join(store, 'index');
-    if (!p.moved && now.staged === p.end.staged && index) { if (existsSync(copy)) { copyFileSync(copy, `${index}.forge`); renameSync(`${index}.forge`, index); } else rmSync(index, { force: true }); staged = 'back'; } else staged = 'left';
+    if (!p.moved && now.staged === p.end.staged && index) { if (stat(copy)?.isFile()) { copyFileSync(copy, `${index}.forge`); renameSync(`${index}.forge`, index); } else rmSync(index, { force: true }); staged = 'back'; } else staged = 'left';
   }
   if (!failed.length) { rmSync(join(store, 'before.json')); rmSync(join(store, 'after.json'), { force: true }); } // else it can be tried again
   return { ...p, away, staged, failed };

@@ -42,7 +42,7 @@ Without this command, restoring means remembering which checkpoint file to read,
 - puts back the files that it changed or deleted, byte for byte, with their permissions, and what was staged in git,
 - touches nothing else. What you had before the run is as it was, saved in git or not.
 
-It works on files, not on git: it makes no commit, and it changes no branch and no stash. A copy of what it dropped stays in `.git/forge-undo/undone`.
+It works on files, not on git: it makes no commit, and it changes no branch and no stash. A copy of what it dropped stays in `.git/forge-undo`; the command names the folder.
 
 **What to know:**
 
