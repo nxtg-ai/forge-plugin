@@ -67,6 +67,10 @@ describe('the commands and the agents', () => {
   it('none of them names a runner as the one of every project', () => {
     for (const [f, t] of Object.entries(texts)) { expect(t, f).not.toMatch(/node_modules\/\.bin\/(vitest|jest)/); expect(t, f).not.toMatch(/This project uses \*\*/); }
   });
+  it('no page of a command says that it runs vitest only', () => {
+    const pages = join(PLUGIN, '..', '..', 'docs', 'commands');
+    for (const f of readdirSync(pages)) expect(readFileSync(join(pages, f), 'utf8'), f).not.toMatch(/vitest only|npx vitest|no other test runner/);
+  });
   it('init names no number of agents or skills, and what it writes as the goal is read', () => {
     expect(texts['commands/init.md']).not.toMatch(/\d+ (specialized )?(agents|skills)/);
     const written = JSON.parse(/```json\n(\{[\s\S]*?\n\})\n```/.exec(texts['commands/init.md'])[1]);

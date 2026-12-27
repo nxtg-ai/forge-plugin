@@ -12,7 +12,7 @@
 
 ## What It Does
 
-`/nxtg-forge:deploy` is the safety-first deployment command. Before any deployment action occurs, it runs a five-point pre-flight validation: TypeScript compilation, test suite (vitest only: `npx vitest run`), security audit, git cleanliness check, and production build. The security audit reports PASS or WARN and never blocks; the other checks report PASS or FAIL, and the overall verdict is READY or NOT READY. If a blocking check fails, deployment is blocked with specific guidance on what to fix.
+`/nxtg-forge:deploy` is the safety-first deployment command. Before any deployment action occurs, it runs a five-point pre-flight validation: type check, test suite (each the one of your project; a project without a type check gets "none set up"), security audit, git cleanliness check, and production build. The security audit reports PASS or WARN and never blocks; the other checks report PASS or FAIL, and the overall verdict is READY or NOT READY. If a blocking check fails, deployment is blocked with specific guidance on what to fix.
 
 When all checks pass and you confirm, the command creates a pre-deployment checkpoint (so you can roll back), executes the build, and runs your project's deploy script. If no deploy script exists in `package.json`, it suggests common deployment targets: Vercel, Netlify, Docker, or custom SCP. After deployment, it shows the version, commit hash, branch, and checkpoint ID for rollback.
 
@@ -50,7 +50,7 @@ For just running tests, use `/nxtg-forge:test`. For just checking project health
 PRE-DEPLOYMENT VALIDATION
 ===========================
 
-  TypeScript:  PASS
+  Type check:  PASS
   Tests:       PASS - 47/47 passing
   Security:    WARN - 2 moderate vulnerabilities
   Git:         CLEAN
@@ -81,7 +81,7 @@ Runs all five checks and reports results without deploying. Stops after the vali
 PRE-DEPLOYMENT VALIDATION
 ===========================
 
-  TypeScript:  FAIL - 3 errors
+  Type check:  FAIL - 3 errors
   Tests:       FAIL - 2/47 failing
   Security:    PASS
   Git:         DIRTY - 5 uncommitted
@@ -90,7 +90,7 @@ PRE-DEPLOYMENT VALIDATION
   Overall: NOT READY
 
 Deployment blocked:
-  - 3 TypeScript errors
+  - 3 type errors
   - 2 failing tests
   - 5 uncommitted files
 

@@ -94,7 +94,8 @@ State lives in **`.forge/`** (NOT `.claude/`). Written/read by `StateManager`
               "path": "/usr/…", "available": true } ],  // AI CLIs found on PATH
   "brain": { "provider": "rule-based", "model": null },  // or "openai" + model
   "task_summary": { … },          // cached counts by status
-  "active_locks": { "<taskId>": { … } },  // per-task file locks (concurrent-edit guard)
+  "active_locks": { "<taskId>": { … } },  // files that a claimed task names; only a claim through MCP
+                                           // and `forge run --task` check them
   "agent_auth": {}, "agent_permissions": {},  // "subscription"|"api" / "safe"|"yolo"
   "git": {}, "scheduler": {},
   "dashboard_mode": "piped",      // or "pty" (Stargate)

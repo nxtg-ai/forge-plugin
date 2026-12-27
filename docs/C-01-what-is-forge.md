@@ -10,7 +10,7 @@ This is the same coordination problem human engineering teams have faced for dec
 
 ## What It Actually Does
 
-Forge decomposes your project spec into tasks, assigns each task to the right AI tool, locks files so tools don't step on each other, captures every decision in a searchable knowledge base, and detects when work drifts from your spec.
+Forge decomposes your project spec into tasks, assigns each task to the right AI tool, refuses a claim of a task whose files another task holds, captures every decision in a searchable knowledge base, and detects when work drifts from your spec.
 
 ## Three Levels, Your Choice
 

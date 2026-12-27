@@ -105,7 +105,7 @@ In `--interactive` mode, the questions surface architectural decisions you might
 - Specs are saved to `.claude/plans/` by default. Create this directory structure once and it persists across sessions.
 - The complexity estimate (LOW/MEDIUM/HIGH) is based on file count and integration point count -- use it as a rough guide, not a commitment.
 - The `--output` flag lets you save specs alongside your project docs (e.g., `--output docs/specs/auth-spec.md`).
-- Acceptance criteria always include "All tests passing" and "TypeScript compiles without errors" as baseline gates.
+- Acceptance criteria always include "All tests passing" and a clean type check, if the project has one, as baseline gates.
 
 ---
 
