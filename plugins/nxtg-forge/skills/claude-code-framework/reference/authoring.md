@@ -42,7 +42,7 @@ matches the `description`.
 | `color` | ONLY `purple\|cyan\|green\|orange\|blue\|red`. |
 | `tools` | Allowlist. Omit `Task` for leaf workers so they can't spawn sub-agents. |
 | `disallowedTools` | Denylist. |
-| `isolation` | `worktree` — parallel file work without conflicts. |
+| `isolation` | `worktree` — a copy of its own, from the default branch on the remote; its files must be brought back. |
 | `memory` | `user` \| `project` \| `local` — cross-session persistence. |
 | `skills` | Preload full skill content at agent startup. |
 | `permissionMode` | `default\|acceptEdits\|dontAsk\|bypassPermissions\|plan`. |

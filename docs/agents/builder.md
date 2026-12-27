@@ -7,7 +7,7 @@
 | **Level** | L1 Vibe Coder |
 | **Category** | Core Workflow |
 | **Model** | Sonnet |
-| **Isolation** | Worktree (writes code in an isolated branch) |
+| **Works in** | Your project folder, on your files as they are now |
 
 ---
 
@@ -42,12 +42,13 @@ Builder is NOT for exploration or planning. If you don't know what to build yet,
 
 6. **Reports what it built.** Lists every file created/modified, line counts, test coverage, and asks if you want refinements.
 
-### Worktree Isolation
+### Where It Works
 
-Builder runs in a git worktree — an isolated copy of your repo. This means:
-- Your working directory stays clean while Builder works
-- If Builder's changes don't look right, they're trivially discardable
-- No risk of Builder breaking your in-progress work
+Builder works in your project folder. It sees your latest commits and your unsaved changes, and its files are where you expect them.
+
+- **Drop a whole run in one step.** `/nxtg-forge:feature` keeps a picture of your files before it writes anything. `/nxtg-forge:restore last-run` puts back every file that the run changed or deleted and removes the ones it made. What you had before is not touched, saved in git or not. The details are on the page of [restore](../commands/restore.md).
+- **Agents that work at the same time.** See [what Forge refuses, and what stays open](../commands/feature.md#tips--gotchas).
+- **A copy of its own.** If you want one, ask for it ("use the builder in a worktree"). Such a copy starts from the code on GitHub, not from your latest commit, and you bring the result back yourself.
 
 ## Examples
 
@@ -147,7 +148,7 @@ Builder enforces 6 non-negotiable quality rules:
 ## Tips & Gotchas
 
 - **Don't skip planning for big features.** If you jump straight to Builder without a plan, you'll get working code that might not fit your architecture. Use Planner first for anything touching 3+ files.
-- **Builder uses worktree isolation.** Your working tree stays clean. If you don't like what Builder produced, the changes are in a separate branch.
+- **Builder writes into your project folder.** After `/nxtg-forge:feature`, `/nxtg-forge:restore last-run` drops everything that run made. When you start Builder by itself, commit first: then `git diff` shows what it did.
 - **Builder reads your patterns.** If your codebase uses a specific error handling style, Builder follows it. If you want a different style, say so explicitly.
 - **Tests are parallel, not sequential.** Builder spawns the Testing agent as soon as implementation is done — they run simultaneously because they write to different file paths.
 - **Type errors are blockers.** Builder will not declare work complete if `tsc --noEmit` fails. This is intentional — shipping type errors creates cascading problems.

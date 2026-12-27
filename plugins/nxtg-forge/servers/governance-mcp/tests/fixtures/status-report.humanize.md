@@ -66,13 +66,13 @@ Not initialized. Run `/nxtg-forge:init` (or `forge init`) to set up Forge here.
 ◐ **Connected; not initialized here** — run `forge init` in this project
 Plain text: CONNECTED, NOT INITIALIZED HERE - run `forge init` in this project
 
-## Tooling: 33 agents, 24 commands, 14 hook scripts
+## Tooling: 33 agents, 24 commands, 15 hook scripts
 
 | Category | Count                         | Source       |
 |----------|-------------------------------|--------------|
 | Agents   | 33                            | Forge plugin |
 | Commands | 24                            | Forge plugin |
-| Hooks    | 14 scripts (27 registrations) | Forge plugin |
+| Hooks    | 15 scripts (28 registrations) | Forge plugin |
 
 ## Next actions (3)
 1. Initialize governance: `/nxtg-forge:init`

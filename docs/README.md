@@ -1,6 +1,6 @@
 # NXTG-Forge Documentation
 
-> Your AI Chief of Staff for software development. 33 specialized agents, 24 commands, 27 knowledge skills, 27 hook registrations (including 4 blocking security guards).
+> Your AI Chief of Staff for software development. 33 specialized agents, 24 commands, 27 knowledge skills, 28 hook registrations (including 4 blocking security guards).
 
 ---
 
@@ -12,7 +12,7 @@ NXTG-Forge grows with you. Start where you are, level up when you're ready.
 
 **What you have:** The forge-plugin installed in Claude Code.
 
-**What you get:** All 33 agents, 24 slash commands, 27 skills, and 27 hook registrations (including 4 blocking security guards) — working inside Claude Code. The health score needs Node.js 20 or newer, and the security guards need `jq`.
+**What you get:** All 33 agents, 24 slash commands, 27 skills, and 28 hook registrations (including 4 blocking security guards) — working inside Claude Code. The health score needs Node.js 20 or newer, and the security guards need `jq`.
 
 **Start here:**
 1. [/nxtg-forge:init](commands/init.md) — guided setup wizard
@@ -79,7 +79,7 @@ graph TD
 ```
 
 **Three products, one experience:**
-- **forge-plugin** (L1): 33 agents, 24 commands, 27 skills, 27 hook registrations (including 4 blocking security guards), 2 MCP servers
+- **forge-plugin** (L1): 33 agents, 24 commands, 27 skills, 28 hook registrations (including 4 blocking security guards), 2 MCP servers
 - **forge-orchestrator** (L2): Rust binary. Task management, knowledge, governance via 12 MCP tools.
 - **forge-ui** (L3): React dashboard. Health score, command center, Infinity Terminal.
 

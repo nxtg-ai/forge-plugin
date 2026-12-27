@@ -1,12 +1,12 @@
 # /nxtg-forge:restore
 
-> Restore project state from a previously saved checkpoint with preview, diff comparison, and safety warnings.
+> Restore project state from a previously saved checkpoint, or drop everything that the last feature run made.
 
 | | |
 |---|---|
 | **Level** | L1 Vibe Coder |
 | **Category** | State Management |
-| **Syntax** | `/nxtg-forge:restore [checkpoint-name] [--preview]` |
+| **Syntax** | `/nxtg-forge:restore [checkpoint-name \| last-run] [--preview]` |
 
 ---
 
@@ -21,13 +21,36 @@ Without this command, restoring means remembering which checkpoint file to read,
 ## Syntax & Options
 
 ```
-/nxtg-forge:restore [checkpoint-name] [--preview]
+/nxtg-forge:restore [checkpoint-name | last-run] [--preview]
 ```
 
 | Option | Description |
 |--------|------------|
 | `checkpoint-name` | The ID of the checkpoint to restore. If omitted, shows an interactive list of all checkpoints. |
+| `last-run` | Drop everything that the last run of `/nxtg-forge:feature` made. See below. |
 | `--preview` | Show what would be restored without making any changes. |
+
+## Drop What the Last Feature Run Made
+
+```
+/nxtg-forge:restore last-run
+```
+
+`/nxtg-forge:feature` keeps a picture of your files before it writes anything. This one step then
+
+- removes the files that the run made, with the folders it made for them,
+- puts back the files that it changed or deleted, byte for byte, with their permissions, and what was staged in git,
+- touches nothing else. What you had before the run is as it was, saved in git or not.
+
+It works on files, not on git: it makes no commit, and it changes no branch and no stash. A copy of what it dropped stays in `.git/forge-undo/undone`.
+
+**What to know:**
+
+- **Your own changes after the run are kept.** A file that you changed after the run stays as it is, and is named. What you change *while* the run works cannot be told apart from the run, and goes with it.
+- **Files that git ignores are not in the picture**, for example `node_modules`, built files, and usually `.env`. New ones are named; a changed one is not noticed.
+- **A commit made during the run stays.** The agents are told not to commit.
+- **Not possible** in a project without git, with more than 50,000 files, or with more than 1 GB of them. The feature command says so before it starts. A repository inside yours is not in the picture.
+- **Only the last run**, and for 7 days at most. The picture is in the folder `.git/forge-undo`, readable for you alone, and never pushed. It takes about as much room as the files of the project; the feature command names the size.
 
 ## When to Use It
 

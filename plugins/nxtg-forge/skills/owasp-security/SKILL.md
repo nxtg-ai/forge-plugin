@@ -83,7 +83,7 @@ detail: [reference/agentic-ai.md](reference/agentic-ai.md).
 | ID | Risk | What to check |
 |----|------|---------------|
 | ASI01 | Excessive Agency | agent `tools:` list wider than the role needs (leaf worker with `Task`/`Bash`/`Write`) |
-| ASI02 | Inadequate Sandboxing | file-writing agent without `isolation: worktree`; `dangerouslyDisableSandbox` |
+| ASI02 | Inadequate Sandboxing | file-writing agent with no limit on where it writes; `dangerouslyDisableSandbox` |
 | ASI03 | Prompt Injection | tool results / file contents / hook input treated as instructions |
 | ASI04 | Insecure Tool Use | MCP handler using a parameter without schema validation |
 | ASI05 | Insufficient Monitoring | no event log / audit trail for agent tool calls |
@@ -214,7 +214,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit --omit=dev   # or: pip
 
 - Every agent must declare `tools:` explicitly — **omission grants all tools**, so a
   missing `tools:` on a leaf worker is an ASI01 finding, not a safe default.
-- File-writing agents use `isolation: worktree`. Leaf workers get read-only tools;
+- File-writing agents get named files, and their result is checked against that list. Leaf workers get read-only tools;
   only orchestrators get `Task`. Subagent tool lists must be a **subset** of the
   parent's.
 - MCP tool handlers validate every parameter against a schema before use; never

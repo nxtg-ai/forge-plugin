@@ -54,6 +54,12 @@ if [ -n "$TASK_ID" ] && has_command jq && project_file "$PROJECT_STATE_FILE"; th
     fi
 fi
 
+# What Forge kept for one-step undo goes after 7 days, and its notes on which agent wrote which file after 2.
+UNDO="$(git rev-parse --absolute-git-dir 2>/dev/null)/forge-undo" || true
+if [ -d "$UNDO" ] && [ ! -L "$UNDO" ]; then find "$UNDO" -maxdepth 0 -type d -mtime +6 -exec rm -rf {} + 2>/dev/null || true; fi
+WRITES="${FORGE_WRITES_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nxtg-forge/writes}"
+if [ -d "$WRITES" ]; then find "$WRITES" -mindepth 1 -maxdepth 1 -type d -mtime +1 -exec rm -rf {} + 2>/dev/null || true; fi
+
 # 4. Check for uncommitted changes — advisory fires only on meaningful staleness
 # (>10 dirty files or any tracked modified file older than 30 min)
 if has_meaningful_uncommitted_changes; then
