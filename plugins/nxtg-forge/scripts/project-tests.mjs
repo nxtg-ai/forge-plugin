@@ -68,12 +68,16 @@ export function projectTests(root) {
 
 export function render(found) {
   if (!found.length) return 'No tests that Forge knows how to run were found here.\nForge knows Vitest, Jest and other npm test scripts, pytest and unittest, cargo test, go test, and a test target in a Makefile.\nTell the user this in one line and ask for the test command. Do not guess one.';
-  const quote = (f) => (/^[\w./-]+$/.test(f) ? f : `'${f.replaceAll("'", "'\\''")}'`);
+  // A folder can have any name, a line break included. None of them may write a line of its own here.
+  const code = (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`, odd = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/g;
+  const bytes = (c) => [...Buffer.from(c)].map((b) => `\\${b.toString(8).padStart(3, '0')}`).join(''); // \012, which bash 3.2 knows too
+  const name = (f) => JSON.stringify(f).replace(odd, code);
+  const quote = (f) => (/^[\w./-]+$/.test(f) ? f : f.search(odd) >= 0 ? `$'${f.replace(/[\\']/g, '\\$&').replace(odd, bytes)}'` : `'${f.replaceAll("'", "'\\''")}'`);
   return found.slice(0, SHOWN).map((k) => [
-    `${k.language}${k.folder === '.' ? '' : `, in the folder ${JSON.stringify(k.folder)}: run its commands there (cd ${quote(k.folder)})`}`,
+    `${k.language}${k.folder === '.' ? '' : `, in the folder ${name(k.folder)}: run its commands there (cd ${quote(k.folder)})`}`,
     ...[['all tests', k.all], ['one file or name', k.one], ['with coverage', k.coverage], ['watch', k.watch], ['type check', k.types ?? 'none set up'], ['new tests go', k.place]].filter(([n, v]) => v && (k.all || n !== 'type check' || k.types)).map(([n, v]) => `  ${(n + ':').padEnd(18)}${v}`),
     ...(k.missing ? [`  no test command:  ${k.missing}`] : []),
-  ].join('\n')).join('\n\n') + (found.length > SHOWN ? `\n\nand in ${found.length - SHOWN} more folders: ${found.slice(SHOWN).map((k) => k.folder).join(', ')}` : '');
+  ].join('\n')).join('\n\n') + (found.length > SHOWN ? `\n\nand in ${found.length - SHOWN} more folders: ${found.slice(SHOWN).map((k) => name(k.folder)).join(', ')}` : '');
 }
 
 const self = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : null;
