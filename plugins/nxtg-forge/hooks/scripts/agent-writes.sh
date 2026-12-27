@@ -10,10 +10,11 @@
 #
 # BLOCKING: exit 2 = this one Write is refused, exit 0 = go on. When it cannot tell, it lets the call pass.
 #
+source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
+
 INPUT=$(cat 2>/dev/null)
 case "$INPUT" in *'"agent_id"'*) ;; *) exit 0 ;; esac
 
-source "$(cd "${BASH_SOURCE[0]%/*}" >/dev/null 2>&1; pwd)/../../servers/lib/absolute-path.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/security-lib-json.sh"
 AGENT=$(security_json_field "$INPUT" agent_id) || exit 0
 SESSION=$(security_json_field "$INPUT" session_id) || exit 0
