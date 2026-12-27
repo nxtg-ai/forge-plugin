@@ -150,8 +150,8 @@ forge run --task T-001 --agent claude      # Single task mode
 | `--dry-run` | Show what would run without executing |
 
 **Modes:**
-- **Single task**: Specify both `--task` and `--agent`. Runs one task with one agent.
-- **Autonomous**: Omit both. Forge assigns tasks to available agents, respects dependencies, manages file locks, and runs in parallel.
+- **Single task**: Specify both `--task` and `--agent`. Runs one task with one agent. Refused while another task holds one of its files.
+- **Autonomous**: Omit both. Forge assigns tasks to available agents, respects dependencies, and runs in parallel. It does not check here whether two tasks touch the same file; give such tasks a dependency, or use `--parallel 1`.
 
 ---
 
@@ -205,7 +205,7 @@ forge start --loop                         # CEO Mode: loop until all complete
 
 ## forge sync
 
-Reconcile state. Updates summaries, renders adapter config files (CLAUDE.md, AGENTS.md, GEMINI.md), and runs governance checks.
+Reconcile state. Updates summaries, renders adapter config files (CLAUDE.md, AGENTS.md, ANTIGRAVITY.md), and runs governance checks.
 
 ```bash
 forge sync

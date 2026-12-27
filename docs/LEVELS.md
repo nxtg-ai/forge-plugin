@@ -54,7 +54,7 @@
 | Drift detection | Compare completed tasks with your `SPEC.md` | `forge_check_drift` |
 | Project state | Shared state file at `.forge/state.json` all tools read | `forge_get_state` |
 | Plan awareness | Agents read and follow your `SPEC.md` plan | `forge_get_plan` |
-| File locking | Prevents two tools from editing the same file | Built into task system |
+| File locking | Refuses a claim of a task whose files another task holds | Built into task system |
 | Health scoring | Governance health over documentation, architecture, task health, knowledge coverage and drift | `forge_get_health` |
 | Event audit trail | Every action logged to `.forge/events.jsonl` | `forge_get_events` |
 
@@ -109,7 +109,7 @@ graph LR
 - Terminal commands are your preferred interface
 
 ### Upgrade to L2 if:
-- You run 2+ AI tools on the same codebase → file locking prevents conflicts
+- You run 2+ AI tools on the same codebase → file locking refuses a claim that overlaps
 - You want knowledge to accumulate → what agents learn persists
 - You're on a team → task assignments coordinate work
 - You need drift detection → keeps work aligned with spec

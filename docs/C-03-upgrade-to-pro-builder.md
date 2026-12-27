@@ -108,7 +108,7 @@ forge mcp                      # Start MCP server (stdio)
 
 ## File Locking in Practice
 
-When the orchestrator assigns a task to an agent, it locks the task's target files. If another agent tries to claim a task that touches those same files, the claim is rejected until the lock is released.
+When an agent claims a task through MCP, or you run a single task with `forge run --task`, the orchestrator locks the files that the task names. If another agent tries to claim a task that names one of those files, the claim is rejected until the lock is released. `forge run` without a task, `forge start` and the dashboard do not check this yet.
 
 ```
 Agent A claims T-001 (editing src/auth.rs, src/auth_test.rs)
