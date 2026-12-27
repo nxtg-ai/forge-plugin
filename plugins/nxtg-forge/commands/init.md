@@ -163,10 +163,11 @@ This project uses NXTG-Forge for AI-powered development governance.
 
 Forge's guards cannot see everything: a shell command such as `cat .env`, for example. Claude Code has rules of its own for that, in the user's settings. A plugin cannot set them. Offer them once:
 
-1. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/secret-rules.mjs" show` and show its whole output to the user: the exact lines, that they hold in every project, what stops working, what stays open, and how to take them back.
-2. If its last line says that all are there already, go on to Step 7. If it says that the script cannot write there, leave it at the lines and go on.
-3. Ask with AskUserQuestion: "Add these lines to your Claude Code settings? They hold in all your projects." Options: "Yes, add them" and "No, leave my settings as they are". Recommend neither, and take nothing else as a yes: not an earlier answer, not silence.
-4. Only after "Yes, add them", run `node "${CLAUDE_PLUGIN_ROOT}/scripts/secret-rules.mjs" add` and show what it says. Never edit the settings yourself, not even when the script says NOT CHANGED: then show its lines, and the user can paste them.
+1. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/secret-rules.mjs" show` and show the user all of it down to `STATE:`: the exact lines, that they hold in every project, what stops working, what stays open, and how to take them back.
+2. If `STATE:` says that there is nothing to ask, tell the user why and go on to Step 7.
+3. Ask with AskUserQuestion, this one question alone: the text after `QUESTION:` and the two options after `OPTION:`, word for word and in that order. Recommend neither.
+4. You do not write the lines, and there is no command for you to do it. The user's yes does: a hook of Forge then adds the lines and tells you the result. Show that result to the user. After any other answer nothing is written; go on to Step 7.
+5. If the user said yes and no result of Forge came with the answer (hooks can be switched off), say that nothing was changed and show the lines again, for the user to paste. Never edit the settings yourself.
 
 If no one can be asked (a non-interactive run such as `claude -p`, or AskUserQuestion is unavailable), skip this step and say in one line that `/nxtg-forge:init` can offer the rules in a normal session.
 

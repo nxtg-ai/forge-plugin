@@ -51,7 +51,9 @@ A link is judged by its own name and by the file it leads to.
   refused. `source .env` and programs that read their own `.env` still work.
 - What stays open with the guard and the rules: a search over a whole folder in the shell (`grep -r`), and a script that
   opens the file itself.
-- To take them back: open `/permissions` in Claude Code and delete the lines.
+- Only the user's own yes to that question writes them. Claude has no command for it, and must not edit the settings itself.
+- To take them back: open `/permissions` in Claude Code and delete the lines that were added (one that was there before is the
+  user's own), or run `node <plugin folder>/scripts/secret-rules.mjs remove` in a terminal. It leaves the user's own lines.
 
 ## 3. Injection Guard (Write/Edit/NotebookEdit) — `security-injection-guard.sh`
 
@@ -119,7 +121,7 @@ relying on it — behavior can change between plugin versions.
    should still cover test helpers that ship to production.
 7. **Secret Shield sees `Read`, `Write`, `Edit`, `NotebookEdit`, and a `Grep` that names a secret
    file, folder or pattern.** It does not see a shell command such as `cat .env`, and not that a `Grep` over a
-   whole folder finds such a file. The rules in section 2 do.
+   whole folder, or with a wide pattern such as `*.???`, finds such a file. It refuses a search with more than 60 patterns. The rules in section 2 do.
 8. **A hook has 5 seconds, then the call goes on without it.** On Alpine Linux a command of
    hundreds of thousands of characters can take longer. With `jq` and `gawk` installed it does not.
 9. **Semgrep is advisory and optional.** No finding ≠ clean; it may simply be

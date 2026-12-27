@@ -110,18 +110,54 @@ check() {
 
 # A pattern is looked at as the names it asks for: "*.{pem,key}" is *.pem and *.key, and ".env*" starts like .env. What
 # begins with "!" is left out of the search. A search over a folder that holds such a file among others is not seen here.
+# Pure bash up to check(): a hook has 5 seconds, then the call goes on without it.
+SAMPLES='.env .env.local .env.production .env.staging .env.development a.pem a.key a.p12 a.pfx a.jks a.keystore id_rsa id_ed25519 id_ecdsa id_dsa credentials .ssh .gnupg .aws'
+ORDINARY='a.ts a.py a.php a.js .git abc'
+look_at() {
+    local name="$1" part one rest
+    case "$name" in ""|"!"*) return 0 ;; esac
+    # "[e]" is e. Where a class or a "?" is left, the pattern is tried on names of secret files; one that also takes ordinary names is a wide search.
+    while [[ "$name" =~ ^(.*)\[([^]!^])\](.*)$ ]]; do name="${BASH_REMATCH[1]}${BASH_REMATCH[2]}${BASH_REMATCH[3]}"; done
+    case "$name" in *"["*|*"?"*)
+        rest="$name/"
+        while [ -n "$rest" ]; do
+            part="${rest%%/*}"; rest="${rest#*/}"
+            case "$part" in *"["*|*"?"*) ;; *) continue ;; esac
+            for one in $ORDINARY; do case "$one" in $part) continue 2 ;; esac; done
+            for one in $SAMPLES; do case "$one" in $part) check "/$one" ;; esac; done
+        done ;;
+    esac
+    name="${name//\*/}"
+    [ -z "$name" ] || check "/$name"
+}
 if [ -n "$GLOB" ]; then
-    set -f
+    set -f; COUNT=0
     for PATTERN in $GLOB; do
         case "$PATTERN" in "!"*) continue ;; esac
-        NAMES="$PATTERN"
-        case "$PATTERN" in *"{"*"}"*)
-            NAMES=""; HEAD="${PATTERN%%"{"*}"; TAIL="${PATTERN#*"{"}"; ANY="${TAIL%%"}"*}"; TAIL="${TAIL#*"}"}"
-            for NAME in $(printf '%s' "$ANY" | tr ',' ' '); do NAMES="$NAMES $HEAD$NAME$TAIL"; done ;;
-        esac
-        for NAME in $(printf '%s' "$NAMES" | tr ',' ' '); do
-            NAME="${NAME//\*/}"
-            [ -z "$NAME" ] || check "/$NAME"
+        # The innermost {a,b} first, until none is left.
+        TODO=("$PATTERN")
+        while [ ${#TODO[@]} -gt 0 ]; do
+            COUNT=$((COUNT + 1))
+            if [ $COUNT -gt 60 ]; then
+                echo "SECURITY BLOCK: this search names more file patterns than this Forge guard looks at. Search with fewer patterns at a time." >&2
+                exit 2
+            fi
+            LAST=$((${#TODO[@]} - 1)); NAME="${TODO[$LAST]}"; unset "TODO[$LAST]"
+            if [[ "$NAME" =~ ^(.*)\{([^{}]*)\}(.*)$ ]]; then
+                HEAD="${BASH_REMATCH[1]}"; TAIL="${BASH_REMATCH[3]}"; REST="${BASH_REMATCH[2]},"
+                while [ -n "$REST" ]; do
+                    TODO[${#TODO[@]}]="$HEAD${REST%%,*}$TAIL"; REST="${REST#*,}"
+                    [ ${#TODO[@]} -le 60 ] || break
+                done
+                [ ${#TODO[@]} -le 60 ] || COUNT=60
+            else
+                REST="$NAME,"
+                while [ -n "$REST" ]; do
+                    COUNT=$((COUNT + 1)); [ $COUNT -le 60 ] || break
+                    look_at "${REST%%,*}"; REST="${REST#*,}"
+                done
+                [ -z "$REST" ] || TODO[${#TODO[@]}]=more
+            fi
         done
     done
     set +f

@@ -124,6 +124,7 @@ plugins/nxtg-forge/
 | Stop | `required-output.sh` | Gate `/nxtg-forge:status`, `/nxtg-forge:gap-analysis`, `/nxtg-forge:feature` until required output is present |
 | PostToolUse (Write) | `enforce-file-placement.sh` | Note to Claude: a new report or summary in the project root |
 | PostToolUse (Write/Edit/NotebookEdit) | `governance-check.sh` | Note to Claude: added `as any` casts and fixed localhost addresses |
+| PostToolUse (AskUserQuestion) | `secret-rules-answer.sh` | Writes the deny rules for secret files after the user's yes to the question of `/nxtg-forge:init` |
 | **PostToolUse (Write/Edit/NotebookEdit)** | `security-semgrep-scan.sh` | Note to Claude: Semgrep findings in the added lines, when Semgrep is installed |
 
 PreToolUse security hooks are **BLOCKING** (exit 2 = deny tool call). Enforcement/loop hooks (`task-enforce.sh`, `ceo-loop-stop.sh`, `required-output.sh`) block only when active; all other hooks are **advisory** (non-blocking).

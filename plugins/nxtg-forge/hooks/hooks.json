@@ -279,6 +279,16 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/secret-rules-answer.sh\"",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

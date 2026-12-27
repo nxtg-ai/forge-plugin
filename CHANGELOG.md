@@ -23,12 +23,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
-- **`/nxtg-forge:init` offers Claude Code's own rules for secret files.** They stop more than a guard can, for example `cat .env`. Init shows the six lines and what stops working, and adds them to your settings only after you say yes. They hold in all your projects. A copy of the file is kept, and the page on the guards says how to take the lines back.
-- The secret guard also looks at the Grep tool, when it names a secret file, a folder such as `.ssh`, or a pattern such as `.env*`.
+- **`/nxtg-forge:init` offers Claude Code's own rules for secret files.** They stop more than a guard can, for example `cat .env`. Init shows the six lines and what stops working, and your own yes to that one question is what writes them: Claude has no command for it. They hold in all your projects. A copy of the file is kept, and the page on the guards says how to take the lines back.
+- The secret guard also looks at the Grep tool, when it names a secret file, a folder such as `.ssh`, or a pattern such as `.env*`. It refuses a search with more than 60 patterns.
 
 ### Fixed
 
 - Agents that work at the same time do not write over each other's files. Forge refuses to write a whole file that another agent of the session wrote. The page on the feature command says what stays open.
+- On a system without `jq` and with an older BusyBox, the four guards refused every call. They read the call now.
 - The Oracle agent and the skill `verify-governance` find the goal that `/nxtg-forge:init` wrote. They looked for it under another name.
 - `/nxtg-forge:init` no longer names a wrong number of agents and skills.
 
