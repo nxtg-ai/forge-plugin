@@ -36,7 +36,7 @@ Without orchestration, multi-tool AI development fails in predictable ways:
 
 | Failure Mode | What Happens | Forge's Fix |
 |-------------|-------------|------------|
-| File conflicts | Two tools edit the same file simultaneously | Exclusive file locking per task |
+| File conflicts | Two tools edit the same file simultaneously | A claim that overlaps another task's files is refused |
 | Lost context | Tool A's decisions aren't visible to Tool B | Shared knowledge base, auto-classified |
 | No plan | Each tool works on whatever seems important | Dependency-aware task graph from your spec |
 | Silent drift | Work diverges from the original spec | Drift detection compares progress vs. spec |

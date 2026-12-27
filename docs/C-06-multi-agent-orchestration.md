@@ -6,11 +6,11 @@ Forge solves this by turning independent AI tools into a coordinated team. Forge
 
 ## How Forge Solves It
 
-**Task decomposition.** You write a SPEC.md describing what you want built. `forge plan --generate` reads it and decomposes it into a dependency-aware task graph. Tasks have IDs, acceptance criteria, file assignments, and dependency chains. No two tasks claim the same files without explicit sequencing.
+**Task decomposition.** You write a SPEC.md describing what you want built. `forge plan --generate` reads it and decomposes it into a dependency-aware task graph. Tasks have IDs, acceptance criteria and dependency chains. With the OpenAI brain, a task also names the files it will change; the rule-based brain names none.
 
 **Assignment by task type.** The orchestrator assigns tasks to a tool based on task type. With the rule-based brain, architecture, design, planning and review go to Claude; implementation goes to Codex; testing and documentation go to the `gemini` agent, which runs Antigravity CLI (`agy`). When the preferred tool is not installed, tasks are spread round-robin across the tools you have. Verification tasks go to a different agent than the one that built the work. You can override assignments.
 
-**File locking.** When an agent claims a task, Forge locks that task's target files. If another agent tries to claim a task that touches locked files, the claim is rejected. No merge conflicts. No silent overwrites. Locks release automatically when tasks complete.
+**File locking.** When an agent claims a task through MCP, or you start one with `forge run --task <id> --agent <name>`, Forge locks the files that the task names. A claim of another task that names one of them is refused until the first task is complete. The lock is a rule between tasks, not a lock on the disk. `forge run` without a task, `forge start` and the dashboard do not check it yet before they start a task.
 
 **Knowledge capture.** Decisions, patterns, and learnings are written to `.forge/knowledge/` and persist across sessions and tools. When Claude discovers that your API uses snake_case, that learning is available to Codex and `agy` on their next task. Context is shared, not siloed.
 
