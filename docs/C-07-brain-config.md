@@ -92,7 +92,7 @@ forge config brain rule-based    # Switch back to free
 forge plan --generate
 ```
 
-Generate again only for a new plan: in a project that has tasks already, `forge plan --generate` adds every task a second time.
+Up to forge 1.9.1, `forge plan --generate` adds every task a second time in a project that has tasks already. So generate again only for a new plan.
 
 ## Drift Detection
 

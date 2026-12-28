@@ -35,7 +35,8 @@ These are the ONLY real subcommands of forge 1.9.1 (`forge --help` lists them):
 
 ```bash
 forge init [--name N]  # Initialize .forge/, detect AI tools on PATH, write state.json
-forge plan             # Generate task plan from SPEC.md
+forge plan             # Show the plan
+forge plan --generate  # Generate the plan and its tasks from SPEC.md; up to 1.9.1 a second time doubles the tasks
 forge status [--events N]  # Task board / project state (zero-context-friendly recovery view)
 forge allow [--remove] # The user's yes to a project, before forge starts anything there (see below)
 forge run              # Execute planned tasks headlessly. Exit code 0 all done, 1 failed, 3 left to somebody else
