@@ -161,7 +161,7 @@ Or let Forge handle everything autonomously:
 forge run
 ```
 
-Autonomous mode picks up all ready tasks, assigns them to available agents, respects dependency order, and runs up to 3 tasks in parallel. It does not check whether two of them touch the same file; use `--parallel 1` when they might. Use `--dry-run` to preview what would happen without executing.
+Autonomous mode picks up all ready tasks, assigns them to available agents, respects dependency order, and runs up to 3 tasks in parallel. A task that names a file of a running task waits until that file is free. Tasks that name no files run without this check: name them with a line `Files: src/a.rs` under the heading in SPEC.md. Use `--dry-run` to preview what would happen without executing.
 
 Forge asks once per project before it starts anything there. A project that you made with `forge init` in forge 1.8.9 or later is allowed from the start (see [`forge allow`](C-10-cli-commands.md#forge-allow)).
 

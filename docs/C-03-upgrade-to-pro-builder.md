@@ -26,7 +26,7 @@ Or via Homebrew:
 brew install nxtg-ai/tap/forge
 ```
 
-**Use forge 1.8.9 or later.** With an earlier version, a project that someone else made can start agents and scripts on your machine when you open it in the dashboard ([GHSA-hrcf-mhp6-3cc4](https://github.com/nxtg-ai/forge-orchestrator/security/advisories/GHSA-hrcf-mhp6-3cc4)). If `forge --version` prints an older one, run `brew update && brew upgrade forge` or get the newest from the [releases page](https://github.com/nxtg-ai/forge-orchestrator/releases/latest), then restart Claude Code.
+**Use forge 1.9.1 or later.** Up to 1.9.0, `forge sync` and `forge start` replaced a `CLAUDE.md`, `AGENTS.md` or `ANTIGRAVITY.md` that you had written yourself; since 1.9.1 your file stays. With a version before 1.8.9, a project that someone else made can start agents and scripts on your machine when you open it in the dashboard ([GHSA-hrcf-mhp6-3cc4](https://github.com/nxtg-ai/forge-orchestrator/security/advisories/GHSA-hrcf-mhp6-3cc4)). If `forge --version` prints an older one, run `brew update && brew upgrade forge` or get the newest from the [releases page](https://github.com/nxtg-ai/forge-orchestrator/releases/latest), then restart Claude Code.
 
 ## Quick Demo
 
@@ -108,7 +108,7 @@ forge mcp                      # Start MCP server (stdio)
 
 ## File Locking in Practice
 
-When an agent claims a task through MCP, or you run a single task with `forge run --task`, the orchestrator locks the files that the task names. If another agent tries to claim a task that names one of those files, the claim is rejected until the lock is released. `forge run` without a task, `forge start` and the dashboard do not check this yet.
+When a task starts, the orchestrator locks the files that the task names. That holds for every way to start one, in one project on one computer: a claim through MCP, `forge run`, `forge start` and the dashboard. A task that names a file of a running task waits, and a claim of it is refused, until the files are free again. A task that names no files runs without this check. Name them with a line `Files: src/a.rs, src/b.rs` under the heading in SPEC.md. The lock decides which task may start; it does not stop a tool from writing a file.
 
 ```
 Agent A claims T-001 (editing src/auth.rs, src/auth_test.rs)

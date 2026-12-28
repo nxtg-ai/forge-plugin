@@ -149,7 +149,7 @@ ORCHESTRATOR
   File locks: {active_locks}
   Knowledge: {knowledge_count} entries
   Health: {orchestrator_health_summary}
-  Drift: {aligned/drifting}
+  Drift: {aligned / drifting / not measured (`vision_alignment` is null)}
 
 RECOMMENDATIONS
   1. {based on lowest score dimension}

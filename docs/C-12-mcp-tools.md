@@ -208,13 +208,13 @@ Query the knowledge base. List entries by category, search by keyword, or option
 
 ### forge_check_drift
 
-Compares the titles of completed tasks with `SPEC.md`, or with `.forge/plan.md` when there is no `SPEC.md`, using the configured brain. It does not read the code.
+Compares the completed tasks with `SPEC.md`, using the configured brain. The rule-based brain compares words; the OpenAI brain asks the model. It does not read the code.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | *(none)* | | | No input parameters |
 
-**Returns:** Vision alignment score, explanation, completed/total task counts, and summary. Returns a note if no SPEC.md or plan.md exists.
+**Returns:** `vision_alignment` (0.0 = aligned, 1.0 = drifted, `null` = not measured), an explanation, the tasks that do not match with the words that are missing (`off_spec_tasks`, rule-based brain), completed/total task counts, and a summary.
 
 ### forge_get_health (Orchestrator)
 

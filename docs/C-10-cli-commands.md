@@ -83,7 +83,7 @@ forge plan --from-findings         # Generate fix tasks from UAT findings
 **Generated tasks have:**
 - Unique IDs (T-001, T-002, ...)
 - Dependency chains (`depends_on`)
-- File assignments (`locked_files`)
+- File assignments (`locked_files`), from a line `Files: src/a.rs, src/b.rs` under a heading in SPEC.md
 - Task types (design, implement, review, test, document)
 - Acceptance criteria
 
@@ -151,7 +151,19 @@ forge run --task T-001 --agent claude      # Single task mode
 
 **Modes:**
 - **Single task**: Specify both `--task` and `--agent`. Runs one task with one agent. Refused while another task holds one of its files.
-- **Autonomous**: Omit both. Forge assigns tasks to available agents, respects dependencies, and runs in parallel. It does not check here whether two tasks touch the same file; give such tasks a dependency, or use `--parallel 1`.
+- **Autonomous**: Omit both. Forge assigns tasks to available agents, respects dependencies, and runs in parallel. A task that names a file of a running task waits until the file is free. Tasks that name no files run without this check.
+
+### Exit codes
+
+`forge run` and `forge start` say with their exit code whether the work is done:
+
+| Code | Meaning |
+|------|------------|
+| 0 | Everything that was asked for is done |
+| 1 | A task failed, or could not start, for example because it needs one that failed |
+| 3 | A task was left to somebody else: an agent that claimed it through MCP, or another forge |
+
+Up to forge 1.8.9 they ended with 0 in all three cases.
 
 ---
 
@@ -187,7 +199,7 @@ Each agent pane shows the agent's actual TUI (Claude's interactive mode, Codex's
 
 ## forge start
 
-Start autonomous orchestration. Runs all tasks with auto-claim and auto-complete.
+Start autonomous orchestration. Runs all tasks with auto-claim and auto-complete. Its [exit codes](#exit-codes) are those of `forge run`.
 
 ```bash
 forge start                                # Run all pending tasks
@@ -205,10 +217,13 @@ forge start --loop                         # CEO Mode: loop until all complete
 
 ## forge sync
 
-Reconcile state. Updates summaries, renders adapter config files (CLAUDE.md, AGENTS.md, ANTIGRAVITY.md), and runs governance checks.
+Reconcile state. Updates the task summary, frees files that a finished or failed task still holds, and brings the list of tasks in CLAUDE.md, AGENTS.md and ANTIGRAVITY.md up to date. It runs no governance checks; use `forge doctor` for them.
+
+Since forge 1.9.1 one of these files that you wrote yourself stays as it is. Forge then puts its list into `.forge/context/` and says how to include it. Older versions replaced the file.
 
 ```bash
 forge sync
+forge sync --give-back T-001       # Give a task back that an agent claimed through MCP and will not finish
 ```
 
 Run this after manual changes to tasks or state to ensure everything is consistent.
