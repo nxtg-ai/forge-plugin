@@ -10,6 +10,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [3.15.0] — 2026-12-28
+
 ### Added
 
 - **Drop a whole feature run in one step: `/nxtg-forge:restore last-run`.** `/nxtg-forge:feature` keeps a picture of your files before it writes anything. The undo removes what the run made and puts back what it changed or deleted. What you had before, saved in git or not, is not touched.
@@ -25,6 +27,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Fixed
 
+- **What `/nxtg-forge:feature` builds arrives in your project.** Its builder and testing agents worked in separate copies of the project. Such a copy starts from the code on GitHub, so it had neither your latest commits nor the plan, and nothing told Claude to bring the files back. The quality check then looked at your project without the feature. Affected are versions 3.3.0 to 3.14.22. Files of earlier runs may still be in `.claude/worktrees/`; `git worktree list` names the copies.
 - Agents that work at the same time do not write over each other's files. Forge refuses to write a whole file that another agent of the session wrote. The page on the feature command says what stays open.
 - On a system without `jq` and with an older BusyBox, the four guards refused every call. They read the call now.
 - The Oracle agent and the skill `verify-governance` find the goal that `/nxtg-forge:init` wrote. They looked for it under another name.
