@@ -7,7 +7,7 @@
 // It only touches permissions.deny. It keeps a copy of the file from before. When anything is not as expected, it changes
 // nothing and prints the lines for the user to paste. One limit: a program that saves the settings in the moment between the
 // last look at the file and the rename loses what it saved. The time between the two is kept as short as it can be.
-import { closeSync, constants, existsSync, fchmodSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, existsSync, fchmodSync, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
@@ -37,18 +37,17 @@ export function saidYes(input) {
 
 /** The settings as they are: { raw, text, data, mode }, or null when there is no file. Throws Stop when they cannot be changed safely. */
 function read(path) {
-  let st; try { st = lstatSync(path); } catch (e) { if (e.code === 'ENOENT') return null; throw new Stop(`it cannot be read (${e.code})`); }
-  if (st.isSymbolicLink()) throw new Stop('it is a link');
-  if (!st.isFile()) throw new Stop('it is not a regular file');
-  if (st.nlink > 1) throw new Stop('it is the same file as another one (a hard link)');
-  if (process.getuid && st.uid !== process.getuid()) throw new Stop('it belongs to another user');
+  // Opened once and never through a link; what is looked at below is the open file itself.
   let fd, raw, mode;
+  try { fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0), 0o600); } catch (e) { if (e.code === 'ENOENT') return null; throw new Stop(['ELOOP', 'EMLINK'].includes(e.code) ? 'it is a link' : `it cannot be read (${e.code})`); }
   try {
-    fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0), 0o600);
     const s = fstatSync(fd); mode = s.mode & 0o7777;
-    if (!s.isFile() || s.size > MAX) throw new Stop('it is too large');
+    if (!s.isFile()) throw new Stop('it is not a regular file');
+    if (s.nlink > 1) throw new Stop('it is the same file as another one (a hard link)');
+    if (process.getuid && s.uid !== process.getuid()) throw new Stop('it belongs to another user');
+    if (s.size > MAX) throw new Stop('it is too large');
     raw = readFileSync(fd);
-  } catch (e) { if (e instanceof Stop) throw e; throw new Stop(`it cannot be read (${e.code})`); } finally { if (fd !== undefined) closeSync(fd); }
+  } catch (e) { if (e instanceof Stop) throw e; throw new Stop(`it cannot be read (${e.code})`); } finally { closeSync(fd); }
   const text = raw.toString('utf8');
   if (!Buffer.from(text).equals(raw)) throw new Stop('it is not valid UTF-8');
   if (/\r(?!\n)/.test(text)) throw new Stop('it has unusual line ends');
@@ -65,10 +64,9 @@ function read(path) {
 function replace(path, text, mode, before, like) {
   const tmp = `${path}.forge-${randomBytes(6).toString('hex')}`; let fd;
   try {
-    closeSync(openSync(tmp, 'wx', 0o600)); fd = -1;
+    fd = openSync(tmp, 'wx', 0o600); // stays open: cp fills the same file, and its text is then replaced through this one
     if (like) for (const how of ['-a', '-p']) if (spawnSync('/bin/cp', [how, '--', like, tmp], { stdio: 'ignore', timeout: 10000 }).status === 0) break;
-    fd = openSync(tmp, constants.O_WRONLY | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0));
-    try { writeFileSync(fd, text); if ((fstatSync(fd).mode & 0o7777) !== mode) fchmodSync(fd, mode); } finally { closeSync(fd); }
+    try { ftruncateSync(fd, 0); writeFileSync(fd, text); if ((fstatSync(fd).mode & 0o7777) !== mode) fchmodSync(fd, mode); } finally { closeSync(fd); }
     if (before !== undefined && (read(path)?.text ?? null) !== before) throw new Stop('it was changed in the meantime');
     renameSync(tmp, path);
   } catch (e) { if (fd !== undefined) rmSync(tmp, { force: true }); if (e instanceof Stop) throw e; throw new Stop(`it cannot be written (${e.code ?? e.message})`); }
