@@ -26,7 +26,7 @@ afterEach(() => rmSync(tmp, { recursive: true, force: true }));
 
 const STAGE = '**Stage: Alpha.** The Forge plugin and orchestrator are in alpha. On 2026-10-15 (UTC) a separate NXTG.AI team (product-oracle) ran the pre-registered core-job test on a clean install of the plugin (v3.14.0) and the orchestrator (forge 1.7.0). The test passed; each repeated check passed 3 of 3 (run 7). The evidence is attached to the forge-plugin v3.14.0 release. No SLA; interfaces may change without notice.';
 const humanize = () => ({
-  ...structuredClone(FX.humanize_785e5dc), stage: STAGE, tooling: { agents: 33, commands: 24, hooks: 14, registrations: 27 },
+  ...structuredClone(FX.humanize_785e5dc), stage: STAGE, tooling: { agents: 33, commands: 24, hooks: 15, registrations: 28 },
   root: '/home/dev/humanize', versions: { plugin: '3.13.0', orchestrator: '1.6.3' }, generatedAt: '2026-10-14 01:52:10 UTC', elapsedMs: 1234,
   previous: null, snapshot: { saved: true, display: '~/.local/state/nxtg-forge/status/2c6a1d0e9b7f4a31.json' },
 });
@@ -181,7 +181,7 @@ describe('status: the enterprise report (founder directive via EMMA-SOUL 02:29Z)
   });
   it('2. sections carry counts in their headings, severity badges, and padded (aligned) tables', () => {
     const l = block(humanize());
-    for (const h of ['## Git: 0 changed files', '## Health: D (60/100), 3 of 5 dimensions below max', '## Tests: 6 files, 68 cases', '## Tooling: 33 agents, 24 commands, 14 hook scripts', '## Next actions (3)'])
+    for (const h of ['## Git: 0 changed files', '## Health: D (60/100), 3 of 5 dimensions below max', '## Tests: 6 files, 68 cases', '## Tooling: 33 agents, 24 commands, 15 hook scripts', '## Next actions (3)'])
       expect(l).toContain(h);
     expect(l.filter((x) => /\| \[(OK|WARN|FAIL)\] +\|$/.test(x)).length).toBe(6);
     const health = l.slice(l.findIndex((x) => x.startsWith('| Dimension')), l.findIndex((x) => x.startsWith('| **Overall**')) + 1);

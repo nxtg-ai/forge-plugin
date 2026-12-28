@@ -121,6 +121,9 @@ For large features, the parallel agent pipeline (Phase B) can cut implementation
 ## Tips & Gotchas
 
 - The spec is saved to `.claude/plans/{feature-slug}-spec.md`. Re-running the command writes a new spec; it does not read an edited one.
+- **Drop a whole run in one step:** `/nxtg-forge:restore last-run`. The command keeps a picture of your files before it writes the first one. If it cannot (the project is not in git, for example), it says so before the run. [What the undo does and does not do](restore.md#drop-what-the-last-feature-run-made).
+- **The agents work in your project folder**, on your latest commit and your unsaved changes. They do not commit.
+- **Agents that work at the same time:** the spec gives each its own files. If two of them still pick the same one, Claude Code refuses to write over a file that changed since the agent read it, an edit of one place keeps what others changed, and Forge refuses to write a whole file that another agent of the session wrote. What stays open: a file written by a shell command (`sed -i`, `>`), and the main session, which Forge does not check. There the last one wins. The price: an agent that comes later in the same session changes a file of another one with an edit, and cannot write it anew, also when it has read it.
 - Phase B (parallel build + test) requires the Task tool. If it is unavailable, the command falls back to sequential inline implementation.
 - The quality gate in Phase C runs your project's type check, if it has one, its tests, and a security check. If it finds issues, they are addressed before the feature is marked complete.
 - Governance state in `.claude/governance.json` is updated with the new workstream when that file exists.

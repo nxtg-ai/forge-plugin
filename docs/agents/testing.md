@@ -47,7 +47,7 @@ The Testing agent follows a structured generation process:
 
 For React components, it uses React Testing Library patterns: render, query by role/text/testid, fire events, assert on DOM state. For services, it uses dependency injection mocks. For utilities, it uses direct input/output testing.
 
-The isolation model uses worktrees -- the Testing agent operates in a separate git worktree so its file writes cannot conflict with other agents running in parallel.
+The Testing agent works in your project folder, so it sees the code that Builder has just written. In `/nxtg-forge:feature` it writes the test files of the spec and Builder the others.
 
 ## Examples
 
@@ -128,7 +128,7 @@ Testing:
 
 | Level | What You Get |
 |-------|-------------|
-| **L1 Vibe Coder** | Test generation for components, services, and utilities. Coverage gap analysis. Flaky test diagnosis. MOCK_SHAPE_SYNC, TYPECHECK_ZERO_TOLERANCE, NEW_FILE_NEW_TEST, and AUTH_E2E_GUARD enforcement rules. Worktree isolation for parallel execution. |
+| **L1 Vibe Coder** | Test generation for components, services, and utilities. Coverage gap analysis. Flaky test diagnosis. MOCK_SHAPE_SYNC, TYPECHECK_ZERO_TOLERANCE, NEW_FILE_NEW_TEST, and AUTH_E2E_GUARD enforcement rules. |
 | **L2 Pro Builder** | The same. This agent works with Claude Code's own tools and has none of the orchestrator's |
 
 ## Tips & Gotchas

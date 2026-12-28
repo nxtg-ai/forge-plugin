@@ -10,14 +10,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Added
+
+- **Drop a whole feature run in one step: `/nxtg-forge:restore last-run`.** `/nxtg-forge:feature` keeps a picture of your files before it writes anything. The undo removes what the run made and puts back what it changed or deleted. What you had before, saved in git or not, is not touched.
+
 ### Changed
 
 - **The marketplace serves v3.14.22.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.14.22` at its release commit, so `claude plugin update` delivers it.
 - **`/nxtg-forge:test`, `/nxtg-forge:feature` and the testing agent use the test runner of your project.** They were written for TypeScript with Vitest. Now they also run pytest, unittest, `cargo test`, `go test`, Jest and other npm test scripts, each in its own folder. When Forge knows no tests for a project, they say so. `deploy`, `command-center`, `status-enhanced` and the builder and guardian agents ask the same script.
+- **The agents `builder`, `testing`, `ui`, `database` and `refactor` work in your project folder**, on your latest commit and your unsaved changes, not in a copy of their own.
 - The pages, the skills and our tests follow forge v1.8.9: forge asks once per project before it starts anything there. The skills tell an agent to leave that yes to you.
 
 ### Fixed
 
+- Agents that work at the same time do not write over each other's files. Forge refuses to write a whole file that another agent of the session wrote. The page on the feature command says what stays open.
 - The Oracle agent and the skill `verify-governance` find the goal that `/nxtg-forge:init` wrote. They looked for it under another name.
 - `/nxtg-forge:init` no longer names a wrong number of agents and skills.
 

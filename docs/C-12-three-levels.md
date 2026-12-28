@@ -10,7 +10,7 @@ Forge is structured as three independent products that snap together. Each level
 
 **Product**: forge-plugin (Claude Code plugin)
 **Install**: `claude plugin marketplace add nxtg-ai/forge-plugin && claude plugin install nxtg-forge`
-**What it adds**: 33 specialized agents, 24 slash commands, 27 knowledge skills, 27 hook registrations, 8 MCP tools
+**What it adds**: 33 specialized agents, 24 slash commands, 27 knowledge skills, 28 hook registrations, 8 MCP tools
 
 L1 gives you governance inside Claude Code. Health scoring, gap analysis, quality gates, and specialized agents for building, testing, security review, and documentation — all running automatically through hooks and on-demand through slash commands.
 

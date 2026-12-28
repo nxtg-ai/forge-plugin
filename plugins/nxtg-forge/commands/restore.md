@@ -1,7 +1,7 @@
 ---
-description: "Restore project state from a checkpoint"
+description: "Restore project state from a checkpoint, or drop what the last feature run made"
 disable-model-invocation: true
-argument-hint: "[checkpoint-name]"
+argument-hint: "[checkpoint-name | last-run]"
 ---
 
 # NXTG-Forge Restore
@@ -14,11 +14,22 @@ This command is a shortcut for `/nxtg-forge:checkpoint restore`.
 
 Arguments received: `$ARGUMENTS`
 
+- `last-run`: drop everything that the last run of `/nxtg-forge:feature` made (see below). It is not a checkpoint
 - If a checkpoint ID is provided: restore that specific checkpoint
 - If `--preview` flag: show what would be restored without changing anything
 - If no arguments: list available checkpoints and ask user to choose
 
 ## Execution
+
+### `last-run` - drop what the last feature run made
+
+The user typed it, so do it at once; with `--preview`, run `show` instead of `undo`:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/run-undo.mjs" undo
+```
+
+Show its whole output and add nothing to it: which files are as before, which stay because the user changed them later, and where the copy of the dropped files is. If it says that the last run never came to its end, show its list and ask with AskUserQuestion whether to put all of these files back; only after a yes run it with `undo --all`. Never use `git reset`, `git checkout`, `git stash` or `git clean` for this: they would take the user's own unsaved work too.
 
 ### No arguments - Interactive restore
 

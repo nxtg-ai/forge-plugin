@@ -10,9 +10,9 @@ Agents granted more permissions than their task requires (a read-only agent give
 
 ## ASI02: Inadequate Sandboxing
 
-Agents escaping their execution boundary — a subagent modifying files outside its worktree; shell commands reaching host resources.
+Agents escaping their execution boundary — a subagent modifying files outside its task; shell commands reaching host resources.
 
-**In a plugin:** use `isolation: worktree` for agents that write files. Never grant `dangerouslyDisableSandbox` unless the task is impossible without it. **Fix:** worktree isolation for writers; restrict `Bash` via hook validation; monitor file paths in `PostToolUse` hooks.
+**In a plugin:** name the files that an agent may write, and compare afterwards. A worktree (`isolation: worktree`) keeps an agent's files apart, but it is no sandbox. Never grant `dangerouslyDisableSandbox` unless the task is impossible without it. **Fix:** named files for writers; Claude Code's sandbox for untrusted work; restrict `Bash` via hook validation; monitor file paths in `PostToolUse` hooks.
 
 ## ASI03: Prompt Injection
 

@@ -63,7 +63,7 @@ and quality gates requiring all findings to include severity and fix.
 ## Power Applications
 
 - Use `<example>` blocks in descriptions to train Claude's delegation accuracy for edge cases
-- Set `isolation: worktree` on builder agents to enable safe parallel execution without merge conflicts
+- `isolation: worktree` gives an agent a copy of its own, which starts from the default branch on the remote. Unsaved files and commits that are not pushed are missing in it, and someone has to bring the result back
 - Use `memory: project` on learning agents to persist patterns and preferences across sessions
 
 ## Related Skills

@@ -25,7 +25,7 @@ This page lists what the Forge plugin and its orchestrator companion do in the [
 - A smoke-test reminder.
 - A Semgrep scan after each Write or Edit, when Semgrep is installed.
 
-These hooks report and never block. In all there are 27 hook registrations across PreToolUse, PostToolUse, Stop and UserPromptSubmit.
+These hooks report and never block. In all there are 28 hook registrations across PreToolUse, PostToolUse, Stop and UserPromptSubmit.
 
 ## MCP tools
 

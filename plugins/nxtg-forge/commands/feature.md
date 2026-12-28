@@ -37,6 +37,16 @@ Before planning, understand the current codebase. **No writes during this step.*
 4. **Test patterns**: Read one or two of the project's own tests
 5. **Dependencies**: Read the project's manifest (`package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`) for available libraries
 
+## Step 2.5: Keep a picture of the project
+
+Before the first file is written, spec included:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/run-undo.mjs" begin
+```
+
+It keeps the files of the project as they are now, saved in git or not, so that the user can drop everything this run makes in one step. Remember the id after `RUN`. If it prints no `RUN`, it says why no picture could be made: tell the user that now, and again in the question of Step 4.
+
 ## Step 3: Generate Feature Spec
 
 Based on analysis, create a structured spec:
@@ -73,14 +83,14 @@ Estimated Complexity: {LOW / MEDIUM / HIGH}
 
 Create `.claude/plans/` directory if it doesn't exist: `mkdir -p .claude/plans`
 
-Save the spec to `.claude/plans/{feature-slug}-spec.md`
+Save the spec to `.claude/plans/{feature-slug}-spec.md`. Claude Code protects the `.claude` folder and asks the user first; in a run without a user it refuses. Then go on without the file: the prompts of Step 4.5 carry the spec itself.
 
 ## Step 4: Confirm Plan
 
 Present the spec to the user and ask for confirmation:
 - "Looks good, start implementing" -> Proceed to Step 4.2
 - "Modify the plan" -> Go back to Step 3
-- "Cancel" -> Exit
+- "Cancel" -> Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/run-undo.mjs" end <id>`, then exit
 
 If no one can be asked (a non-interactive run such as `claude -p`, or AskUserQuestion is unavailable), do not stop and do not exit. Say "No one to confirm with; proceeding with the plan as written," then Proceed to Step 4.2.
 
@@ -117,13 +127,14 @@ and file boundaries before Phase B begins.
 
 **Phase B — Parallel build + test (simultaneous):**
 
-Spawn builder and testing at the same time using the Task tool:
+Spawn builder and testing at the same time using the Task tool. Both work in the user's project, on its files as they are now. So the spec must name every file once: a file that both need belongs to builder. Put the whole spec into both prompts, not only its path: an agent knows nothing but its prompt.
 
 ```
 Task(
   subagent_type: "builder",
   prompt: "Implement the {feature_name} feature per the spec at
-           .claude/plans/{feature-slug}-spec.md.
+           .claude/plans/{feature-slug}-spec.md, which says:
+           {the whole text of the spec}
            Write source files ONLY as listed in 'Files to Create/Modify'.
            Do NOT write test files. No writes outside the declared file list."
 )
@@ -131,7 +142,8 @@ Task(
 Task(
   subagent_type: "testing",
   prompt: "Generate comprehensive tests for the {feature_name} feature per the spec at
-           .claude/plans/{feature-slug}-spec.md.
+           .claude/plans/{feature-slug}-spec.md, which says:
+           {the whole text of the spec}
            Write test files ONLY, as listed in the spec.
            Do NOT modify source files. Cover: happy path, errors, edge cases."
 )
@@ -181,6 +193,7 @@ After implementation:
 1. Run all tests with the command from Step 2
 2. Run the type check from Step 2 (none set up, or not installed: say so, and do not fetch it with `npx`)
 3. Verify no regressions
+4. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/run-undo.mjs" end <id>` with the id from Step 2.5. It lists the files that this run changed: check them against the spec, and tell the user of any that the spec does not name. Do this also when the run stops early
 
 Display results:
 ```
@@ -195,6 +208,7 @@ Type check: {OK / ERRORS / none set up}
 
 Next steps:
   /nxtg-forge:test         Verify full test suite
+  /nxtg-forge:restore last-run   Drop everything this run made
   /nxtg-forge:checkpoint   Save current state
   /nxtg-forge:status       View updated project status
 ```
@@ -218,6 +232,7 @@ Check these before reporting the feature done:
 - Running `forge plan --generate` yourself instead of the helper. forge rewrites `.forge/plan.md`, and only the helper puts the user's existing plan back. Never leave a user's plan replaced without a backup and a warning.
 - Going from Step 4 to Step 4.5 or Step 5 without Step 4.2 when the orchestrator tools are available.
 - Writing to `.forge/governance.json`; `forge init` owns it.
+- Committing, stashing or resetting during the run, or letting an agent do it. The user decides about commits, and the one-step undo leaves commits alone.
 
 ## Error Handling
 

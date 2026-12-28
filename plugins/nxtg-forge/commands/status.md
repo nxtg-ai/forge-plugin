@@ -44,6 +44,7 @@ The Tooling row counts the distinct hook scripts wired in the plugin's `hooks/ho
 - **PreToolUse (Write/Edit/NotebookEdit)**: `security-injection-guard.sh` — blocks eval/exec code injection
 - **PreToolUse (Write/Edit/NotebookEdit)**: `security-sql-guard.sh` — blocks SQL string concatenation
 - **PostToolUse (Write/Edit/NotebookEdit)**: `security-semgrep-scan.sh` — note to Claude about Semgrep findings in the added lines, when Semgrep is installed
+- **PreToolUse (Write/Edit/NotebookEdit)**: `agent-writes.sh` — refuses a write over a file that another agent of the session wrote
 - **UserPromptSubmit**: `pre-task.sh` — sync governance state, initialize context
 - **Stop**: `ceo-loop-stop.sh` — CEO-LOOP ORBIT continuation between iterations
 - **Stop**: `post-task.sh` — quality checks on completed work

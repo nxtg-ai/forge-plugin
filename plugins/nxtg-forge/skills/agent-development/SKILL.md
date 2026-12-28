@@ -38,7 +38,7 @@ description: |                 # REQUIRED. When Claude should delegate here. Add
 model: sonnet                  # optional. sonnet | opus | haiku. Omit to inherit the main thread's model.
 color: green                   # optional. EXACTLY one of: purple cyan green orange blue red
 tools: Glob, Grep, Read, Write, Edit, Bash, TodoWrite  # optional allowlist. Omit Task for leaf workers.
-isolation: worktree            # optional. Own git worktree for conflict-free parallel file edits.
+isolation: worktree            # optional. A copy of its own; someone must bring the result back.
 memory: project                # optional. project | user | local. Persists MEMORY.md across sessions.
 skills: nxtg-forge:parallel-execution  # optional. Preloads FULL skill text at startup (token cost).
 disallowedTools: WebFetch      # optional denylist, complements `tools`.
@@ -53,8 +53,10 @@ permissionMode: acceptEdits    # optional. default | acceptEdits | plan | dontAs
 - **model**: `sonnet` for most specialists; `opus` for orchestration/high-stakes judgment
   (`orchestrator`, `ceo-loop`); `haiku` only for cheap mechanical work. Omit to inherit.
 - **tools**: allowlist. A leaf worker that must never spawn subagents omits `Task`.
-- **isolation: worktree**: use for agents that write files in parallel with others (`builder`,
-  `testing`) so edits land on separate branches instead of colliding.
+- **isolation: worktree**: gives the agent a copy of its own. The copy starts from the default branch on the
+  remote, so unsaved files and commits that are not pushed are missing in it, and its files stay there until
+  someone brings them back. Forge's own agents do not use it. Give agents that write at the same time
+  different files instead.
 - **memory: project**: use for agents that must remember across sessions (`learning`). Writes a
   git-tracked `MEMORY.md`.
 - **skills**: preloads the entire skill body into the agent's context at startup — real routing
@@ -186,7 +188,7 @@ not why. Match the tone of a sibling agent (read one before writing).
 ## Coordination patterns
 
 - **Sequential**: `planner → builder → guardian` (plan, build, gate).
-- **Parallel**: an orchestrator with `Task` fans out to isolated (`isolation: worktree`) workers,
+- **Parallel**: an orchestrator with `Task` fans out to workers that each have files of their own,
   then merges — up to the measured concurrency ceiling, not unbounded.
 - **Iterative**: `builder ⇄ testing` feedback loop until gates pass.
 
@@ -205,7 +207,7 @@ Only agents with `Task` in `tools` can launch other agents — that is the coord
 ## Learn from real agents
 
 Instead of a template, open a close match in `plugins/nxtg-forge/agents/`:
-- `builder.md` — worktree-isolated specialist that writes code + tests (`isolation`, `skills` preload).
+- `builder.md` — specialist that writes code + tests (`skills` preload).
 - `testing.md` — leaf worker, no `Task`.
 - `orchestrator.md` — opus coordinator with `Task`.
 - `learning.md` — cross-session `memory: project`.

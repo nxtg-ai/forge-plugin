@@ -80,7 +80,7 @@ claude plugin install nxtg-forge
 │                   ├── commands/     # 24 slash commands
 │                   ├── agents/       # 33 agent definitions
 │                   ├── skills/       # 27 skill modules
-│                   ├── hooks/        # 14 hook scripts (some block)
+│                   ├── hooks/        # 15 hook scripts (some block)
 │                   ├── .mcp.json     # MCP server config
 │                   └── servers/      # MCP dashboard server
 └── settings.json                     # Plugin listed in enabledPlugins
@@ -446,7 +446,7 @@ These come from the plugin and are available in every project:
 ├── commands/     → 24 slash commands (loaded globally)
 ├── agents/       → 33 agent definitions (loaded globally)
 ├── skills/       → 27 knowledge modules (loaded globally)
-├── hooks/        → 14 hook scripts; some block, the rest are advisory (run globally)
+├── hooks/        → 15 hook scripts; some block, the rest are advisory (run globally)
 └── servers/      → MCP server (available globally)
 ```
 
@@ -798,7 +798,7 @@ Plugin Install Location (GLOBAL):
   ├── commands/*.md                ← 24 slash commands (auto-discovered)
   ├── agents/*.md                  ← 33 agent specs (auto-discovered)
   ├── skills/*/SKILL.md            ← 27 knowledge modules (auto-discovered)
-  ├── hooks/hooks.json             ← 27 hook registrations (auto-registered; some block, the rest are advisory)
+  ├── hooks/hooks.json             ← 28 hook registrations (auto-registered; some block, the rest are advisory)
   ├── .mcp.json                    ← MCP server config (auto-registered)
   └── servers/governance-mcp/      ← MCP dashboard server (starts on demand)
 

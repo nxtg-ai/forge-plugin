@@ -34,7 +34,7 @@ The inline tables are a triage layer, not findings on their own. Start with the 
 |-------------------|------------------|
 | [OWASP Top 10](../../plugins/nxtg-forge/skills/owasp-security/reference/owasp-top10.md) | Application-security detection and remediation examples, including access control, cryptography, injection, authentication, logging, and SSRF |
 | [API Security](../../plugins/nxtg-forge/skills/owasp-security/reference/api-security.md) | Ownership checks, response and update-field allowlists, resource limits, endpoint inventory, and validation of external API data |
-| [Agentic AI Security](../../plugins/nxtg-forge/skills/owasp-security/reference/agentic-ai.md) | Tool least privilege, worktree isolation, untrusted tool results, input validation, monitoring, exfiltration, escalation, supply chains, and loop limits |
+| [Agentic AI Security](../../plugins/nxtg-forge/skills/owasp-security/reference/agentic-ai.md) | Tool least privilege, limits on where agents write, untrusted tool results, input validation, monitoring, exfiltration, escalation, supply chains, and loop limits |
 | [CWE and ASVS](../../plugins/nxtg-forge/skills/owasp-security/reference/cwe-asvs.md) | Weakness IDs and detection patterns for classifying findings, plus design-review requirements for authentication, sessions, access control, validation, cryptography, and APIs |
 | [Forge Security Controls](../../plugins/nxtg-forge/skills/owasp-security/reference/forge-controls.md) | Blocked-operation remediation and the coverage boundaries of the guards and advisory scans |
 

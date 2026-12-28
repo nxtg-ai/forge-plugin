@@ -213,9 +213,9 @@ them, never file writes.
   frontmatter before asserting cost/capability.
 - **Subagents are context-blind.** A subagent receives only its `prompt` — none of your
   conversation, files you've read, or prior agent output. Restate every fact it needs.
-- **Overlapping write scopes silently corrupt work.** Two parallel writers touching the
-  same file race; the last writer wins and the other's edits vanish. Partition paths
-  explicitly (`src/*.ts` vs `src/__tests__/*.test.ts`) or serialize them.
+- **Overlapping write scopes corrupt work.** All agents of Forge work in the project folder. A `Write` over a
+  file that another agent wrote is refused, and an `Edit` keeps what the other one changed. A shell command
+  (`sed -i`, `>`) is not checked: there the last writer wins. Partition paths explicitly (`src/*.ts` vs `src/__tests__/*.test.ts`) or serialize them.
 - **`run_in_background: true` needs a poll.** A background subagent does not block; you
   must check its completion before consuming its output. Use foreground unless you have
   genuine parallel work of your own.
