@@ -153,6 +153,12 @@ it('Claude Code waits longer for a tool call than the longest test run may take'
   expect(timeout).toBeGreaterThanOrEqual((Math.max(...Object.values(RUN_SECONDS)) + 15) * 1000);
 });
 
+it('Claude Code waits longer for the orchestrator than its one request to OpenAI may take', () => {
+  // forge_check_drift and forge_get_health ask OpenAI once when the project uses that brain; forge gives the request 120 s.
+  const { timeout } = JSON.parse(readFileSync(join(PLUGIN, '..', 'nxtg-forge-orchestrator', '.mcp.json'), 'utf8')).mcpServers['orchestrator-mcp'];
+  expect(timeout).toBeGreaterThan(120 * 1000);
+});
+
 it('one Maven test by name works in a project with modules', () => {
   project({ 'pom.xml': '<project><modules><module>a</module></modules></project>' });
   expect(projectTests(tmp)[0].one).toMatch(/^mvn test -Dtest="<pattern>" -Dsurefire\.failIfNoSpecifiedTests=false {3}\(/);

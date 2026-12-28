@@ -20,7 +20,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Fixed
 
-- **`forge_run_tests` can finish a test run of more than 15 seconds.** The plugin told Claude Code to end each call to its server after 15 seconds, so the call failed with "timed out after 15s". Affected are versions 3.8.0 to 3.15.0. `/nxtg-forge:test` runs the tests itself and never had this limit.
+- **`forge_run_tests` can finish a test run of more than 15 seconds.** The plugin told Claude Code to end each call to its server after 15 seconds, so the call failed with "timed out after 15s". Affected are versions 3.8.0 to 3.15.0. `/nxtg-forge:test` runs the tests itself and never had this limit. The orchestrator had a limit of 10 seconds for each call; it is 150 seconds now. That matters to you when your project uses the OpenAI brain: `forge_check_drift` and `forge_get_health` wait for OpenAI's answer, for up to 120 seconds.
 
 ### Added
 
