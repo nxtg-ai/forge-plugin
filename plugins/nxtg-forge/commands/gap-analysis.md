@@ -60,57 +60,52 @@ When the Task tool is available, spawn all 5 dimension agents in parallel:
 ```
 Task(
   subagent_type: "testing",
-  prompt: "Analyze test coverage: count source files vs test files in src/,
-           list untested source files, calculate coverage %. Read-only."
+  prompt: "Analyze test coverage: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" files` for the source files,
+           the test files and the source files without one, in each language of the project. Then read the
+           largest untested files and say which matter most. Read-only."
 )
 
 Task(
   subagent_type: "docs",
-  prompt: "Analyze documentation: check README.md, CHANGELOG.md, JSDoc on exports,
-           API docs. List gaps. Read-only."
+  prompt: "Analyze documentation: check README.md, CHANGELOG.md and API docs, and run
+           `node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" docs` for the public names without a
+           documentation comment. List gaps. Read-only."
 )
 
 Task(
   subagent_type: "security",
-  prompt: "Analyze security: check hardcoded secrets, eval/exec usage, .env in git,
-           run `node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit`. Report by severity. Read-only."
+  prompt: "Analyze security: check .env in git, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" danger`
+           for possible secrets and eval/exec usage, and read those places without repeating a secret. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit`. Report by severity. Read-only."
 )
 
 Task(
   subagent_type: "detective",
-  prompt: "Analyze architecture quality: large files (>300 lines), circular deps, 'as any' casts,
-           missing error handling, TODO/FIXME/HACK comments. Report findings. Read-only."
+  prompt: "Analyze architecture quality: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" files types markers`
+           for large files, places where the type check is switched off, and TODO/FIXME/HACK comments. Look for
+           circular dependencies and missing error handling. Report findings. Read-only."
 )
 
 Task(
   subagent_type: "performance",
-  prompt: "Analyze performance: bundle size, node_modules size, dep count, console.log
-           in production code, outdated deps (`node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" outdated`). Read-only."
+  prompt: "Analyze performance: size of what the project builds, number of dependencies in its manifest, debug
+           prints in production code (`node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" prints`), and for an npm project
+           the outdated deps (`node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" outdated`). Read-only."
 )
 ```
 
 Aggregate all 5 reports into the Summary Report below. If Task tool is not available,
 run each dimension sequentially as documented below.
 
+The script `source-facts.mjs` reads TypeScript, JavaScript, Python, Rust and Go, wherever the files are, and names what it did not look at. Write "not measured" for that, never 0.
+
 ### Dimension 1: Test Coverage
 
 **Gather data:**
 ```bash
-# Count source files
-find src -name "*.ts" -not -name "*.test.ts" -not -name "*.spec.ts" -not -path "*/__tests__/*" -not -path "*/node_modules/*" | sort
-
-# Count test files
-find src -name "*.test.ts" -o -name "*.spec.ts" | sort
-
-# Map source files to test files
-# For each source file, check if a corresponding test exists
+node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" files
 ```
 
-**Analysis:** Use Glob and Grep to:
-1. List all source files in `src/`
-2. For each source file, check if `__tests__/{name}.test.ts` exists
-3. Identify source files WITHOUT test coverage
-4. Calculate coverage percentage: (files with tests / total source files) * 100
+**Analysis:** The script lists the source files, the test files and the source files without a test file of the same name. A test under another name can still cover a file: look before you call it untested. File coverage: (source files with a test / all source files) * 100.
 
 **Report format:**
 ```
@@ -121,9 +116,7 @@ TEST COVERAGE GAPS
   File coverage: {percentage}%
 
   Untested files (prioritized by size/importance):
-    src/services/vision-service.ts (NO TEST)
-    src/services/command-service.ts (NO TEST)
-    src/adapters/interface.ts (NO TEST)
+    {file} ({lines} lines, NO TEST)
     ...
 
   Recommendations:
@@ -136,14 +129,15 @@ TEST COVERAGE GAPS
 **Gather data:**
 - Check for README.md in project root
 - Check for docs/ directory content
-- Check for JSDoc/TSDoc in exported functions
 - Check for CHANGELOG.md
 - Check for API documentation
+- Public names and their documentation comments:
 
-**Analysis:** Use Grep to:
-1. Count exported functions/classes without JSDoc: `export (function|class|const|interface)` without preceding `/**`
-2. Check if key files have documentation headers
-3. Identify missing docs
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" docs
+```
+
+**Analysis:** The script counts, for each language, the public names with the comment that the language uses: JSDoc, a docstring, `///`, or a comment above the name in Go. Check also if key files say what they are for.
 
 **Report format:**
 ```
@@ -153,8 +147,8 @@ DOCUMENTATION GAPS
   API docs: {EXISTS/MISSING}
   Architecture docs: {EXISTS/MISSING}
 
-  Undocumented exports:
-    {file}:{line} - export {name} (no JSDoc)
+  Public names without a documentation comment: {count} of {total}
+    {file}:{line} - {name}
     ...
 
   Recommendations:
@@ -165,21 +159,17 @@ DOCUMENTATION GAPS
 
 **Gather data:**
 ```bash
-# Check for hardcoded secrets
-grep -rn "password\s*=" src/ --include="*.ts" 2>/dev/null
-grep -rn "api_key\s*=" src/ --include="*.ts" 2>/dev/null
-grep -rn "secret\s*=" src/ --include="*.ts" 2>/dev/null
+# Possible hardcoded secrets, and eval, exec, shell or innerHTML (file and line; the text is not printed)
+node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" danger
 
-# Check for dangerous patterns
-grep -rn "eval(" src/ --include="*.ts" 2>/dev/null
-grep -rn "innerHTML" src/ --include="*.ts" --include="*.tsx" 2>/dev/null
-
-# Check dependency vulnerabilities
+# Check dependency vulnerabilities (npm projects; for another language say "not measured", or use its own audit tool when it is installed)
 node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit
 
 # Check for .env files committed
 git ls-files | grep -i "\.env"
 ```
+
+Read each place before you report it. Never repeat a secret in your reply: name the file and the line.
 
 **Report format:**
 ```
@@ -208,18 +198,10 @@ SECURITY GAPS
 
 **Analysis:**
 ```bash
-# Find large files
-find src -name "*.ts" -not -path "*/node_modules/*" -exec wc -l {} + | sort -rn | head -20
-
-# Find files with too many imports (coupling indicator)
-grep -c "^import" src/**/*.ts 2>/dev/null | sort -t: -k2 -rn | head -10
-
-# Check for 'as any' casts
-grep -rn "as any" src/ --include="*.ts" | wc -l
-
-# Check for console.log in production code
-grep -rn "console\.log" src/ --include="*.ts" --include="*.tsx" | grep -v test | grep -v __tests__ | wc -l
+node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" files types prints markers
 ```
+
+It lists the large files, the files with more than 10 imports, the places where the type check is switched off (`as any`, `type: ignore`, `unsafe` and the like), the prints and the TODO/FIXME/HACK comments. A command-line program prints on purpose: that is no gap.
 
 **Report format:**
 ```
@@ -229,10 +211,10 @@ ARCHITECTURE GAPS
     ...
 
   Type safety issues:
-    'as any' casts: {count}
+    {what the script names for the language}: {count}
 
   Code quality:
-    console.log in production: {count}
+    Debug prints left in production code: {count}
     TODO/FIXME/HACK comments: {count}
 
   Coupling indicators:
@@ -241,23 +223,18 @@ ARCHITECTURE GAPS
 
   Recommendations:
     1. Refactor {largest file} into smaller modules
-    2. Replace {count} 'as any' casts with proper types
+    2. {second most useful change}
 ```
 
 ### Dimension 5: Performance
 
 **Gather data:**
 ```bash
-# Check bundle size if dist exists
-du -sh dist/ 2>/dev/null
-
-# Check node_modules size
-du -sh node_modules/ 2>/dev/null
-
-# Count dependencies
-jq '.dependencies | length' package.json 2>/dev/null
-jq '.devDependencies | length' package.json 2>/dev/null
+# Size of what the project builds, if it is there
+du -sh dist/ build/ target/release/ node_modules/ 2>/dev/null
 ```
+
+Count the dependencies in the manifest of the project: `package.json`, `pyproject.toml`, `Cargo.toml` or `go.mod`.
 
 ## Summary Report
 

@@ -12,9 +12,9 @@
 
 ## What It Does
 
-`/nxtg-forge:status-enhanced` is the heavyweight sibling of `/nxtg-forge:status`. While the standard status command gives you a quick overview, the enhanced version runs a full seven-source analysis: complete git history with a 7-day commit activity heatmap, full test suite execution with verbose output, type check, security audit via `npm audit`, source code metrics (lines of code, file counts, `as any` casts), dependency health (outdated packages, prod vs dev counts), and orchestrator data (task board, knowledge base, drift detection).
+`/nxtg-forge:status-enhanced` is the heavyweight sibling of `/nxtg-forge:status`. While the standard status command gives you a quick overview, the enhanced version runs a full seven-source analysis: complete git history with a 7-day commit activity heatmap, full test suite execution with verbose output, type check, security audit via `npm audit`, source code metrics (lines of code, file counts, places where the type check is switched off), dependency health (outdated packages, prod vs dev counts), and orchestrator data (task board, knowledge base, drift detection).
 
-The health score uses a 100-point weighted system across four equally weighted dimensions: Tests (25 points based on pass rate), Types (25 points minus deductions per error and `as any` cast), Security (25 points minus deductions per vulnerability by severity), and Quality (25 points minus deductions for console statements and TODOs). This gives you a single number that tracks project trajectory over time.
+The health score uses a 100-point weighted system across four equally weighted dimensions: Tests (25 points based on pass rate), Types (25 points minus deductions per error and per place without the type check), Security (25 points minus deductions per vulnerability by severity), and Quality (25 points minus deductions for debug prints and TODOs). This gives you a single number that tracks project trajectory over time.
 
 Without this command, building the same picture would require running your test suite, type checker, and security auditor separately, counting code metrics manually, and checking `npm outdated` -- then doing the mental math to weight the results. The enhanced dashboard does all of this and ends with prioritized recommendations based on your lowest-scoring dimension.
 
@@ -86,7 +86,7 @@ Run `/nxtg-forge:status-enhanced` before and after a dependency upgrade cycle to
 ## Tips & Gotchas
 
 - This command runs the full test suite and type checker, so it takes at least as long as they do.
-- The health score formula is deterministic: Tests = 25 * (passing/total), Types = 25 - 5*errors - 1*anyCasts, Security = 25 - 10*critical - 5*high - 2*moderate, Quality = 25 - consoleLogs - TODOs/5. All minimums are 0.
+- The health score formula is deterministic: Tests = 25 * (passing/total), Types = 25 - 5*errors - 1 for each place where the check is switched off (`as any`, `type: ignore`, `unsafe` and the like), Security = 25 - 10*critical - 5*high - 2*moderate, Quality = 25 - prints - TODOs/5, with the prints of TypeScript and JavaScript only. All minimums are 0. The metrics read TypeScript, JavaScript, Python, Rust and Go.
 - If a data source fails (e.g., no test runner configured), that dimension shows "N/A" and the score is calculated from available dimensions.
 - The commit heatmap uses `git log` date filtering, which may behave differently across timezones.
 

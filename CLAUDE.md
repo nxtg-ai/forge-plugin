@@ -150,7 +150,7 @@ The plugin includes its own Node.js MCP server (8 tools) separate from forge-orc
 | `forge_get_governance_state` | Read `.claude/governance.json` |
 | `forge_get_git_status` | Branch, commits, clean status |
 | `forge_get_code_metrics` | Lines, files, deps, test ratio |
-| `forge_run_tests` | Auto-detect runner (vitest/jest/pytest) |
+| `forge_run_tests` | Auto-detect runner (vitest/jest/pytest/cargo test/go test) |
 | `forge_list_checkpoints` | Saved governance snapshots |
 | `forge_security_scan` | Secrets, eval/exec, npm audit |
 | `forge_open_dashboard` | Generate + launch HTML dashboard |

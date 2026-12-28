@@ -78,7 +78,7 @@ PULL REQUEST
 
 RECOMMENDATIONS
   1. Tests are passing -- consider merging the PR
-  2. 3 new files lack JSDoc -- run /nxtg-forge:docs-update --jsdoc
+  2. 3 new files have no documentation comments -- run /nxtg-forge:docs-update --jsdoc
   3. Save a checkpoint before merging: /nxtg-forge:checkpoint save pre-merge
 ```
 

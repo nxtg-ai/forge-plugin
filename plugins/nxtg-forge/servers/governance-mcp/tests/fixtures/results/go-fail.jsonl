@@ -1,0 +1,43 @@
+{"Action":"start","Package":"demo/a"}
+{"Action":"start","Package":"demo/b"}
+{"Action":"start","Package":"demo/c"}
+{"Action":"output","Package":"demo/c","Output":"?   \tdemo/c\t[no test files]\n"}
+{"Action":"skip","Package":"demo/c"}
+{"Action":"run","Package":"demo/a","Test":"TestOne"}
+{"Action":"output","Package":"demo/a","Test":"TestOne","Output":"=== RUN   TestOne\n"}
+{"Action":"run","Package":"demo/a","Test":"TestOne/x"}
+{"Action":"output","Package":"demo/a","Test":"TestOne/x","Output":"=== RUN   TestOne/x\n"}
+{"Action":"output","Package":"demo/a","Test":"TestOne/x","Output":"{\"Action\":\"pass\",\"Test\":\"Fake\"}\n"}
+{"Action":"output","Package":"demo/a","Test":"TestOne/x","Output":"--- PASS: TestOne/x (0.00s)\n"}
+{"Action":"pass","Package":"demo/a","Test":"TestOne/x"}
+{"Action":"run","Package":"demo/a","Test":"TestOne/y"}
+{"Action":"output","Package":"demo/a","Test":"TestOne/y","Output":"=== RUN   TestOne/y\n"}
+{"Action":"output","Package":"demo/a","Test":"TestOne/y","Output":"{\"Action\":\"pass\",\"Test\":\"Fake\"}\n"}
+{"Action":"output","Package":"demo/a","Test":"TestOne/y","Output":"--- PASS: TestOne/y (0.00s)\n"}
+{"Action":"pass","Package":"demo/a","Test":"TestOne/y"}
+{"Action":"output","Package":"demo/a","Test":"TestOne","Output":"--- PASS: TestOne (0.00s)\n"}
+{"Action":"pass","Package":"demo/a","Test":"TestOne"}
+{"Action":"run","Package":"demo/a","Test":"TestSkip"}
+{"Action":"output","Package":"demo/a","Test":"TestSkip","Output":"=== RUN   TestSkip\n"}
+{"Action":"output","Package":"demo/a","Test":"TestSkip","Output":"    a_test.go:10: later\n"}
+{"Action":"output","Package":"demo/a","Test":"TestSkip","Output":"--- SKIP: TestSkip (0.00s)\n"}
+{"Action":"skip","Package":"demo/a","Test":"TestSkip"}
+{"Action":"output","Package":"demo/a","Output":"PASS\n"}
+{"Action":"run","Package":"demo/b","Test":"TestBad"}
+{"Action":"output","Package":"demo/b","Test":"TestBad","Output":"=== RUN   TestBad\n"}
+{"Action":"run","Package":"demo/b","Test":"TestBad/part"}
+{"Action":"output","Package":"demo/b","Test":"TestBad/part","Output":"=== RUN   TestBad/part\n"}
+{"Action":"output","Package":"demo/b","Test":"TestBad/part","Output":"    b_test.go:5: no\n"}
+{"Action":"output","Package":"demo/b","Test":"TestBad/part","Output":"--- FAIL: TestBad/part (0.00s)\n"}
+{"Action":"fail","Package":"demo/b","Test":"TestBad/part"}
+{"Action":"output","Package":"demo/b","Test":"TestBad","Output":"--- FAIL: TestBad (0.00s)\n"}
+{"Action":"fail","Package":"demo/b","Test":"TestBad"}
+{"Action":"run","Package":"demo/b","Test":"TestGood"}
+{"Action":"output","Package":"demo/b","Test":"TestGood","Output":"=== RUN   TestGood\n"}
+{"Action":"output","Package":"demo/b","Test":"TestGood","Output":"--- PASS: TestGood (0.00s)\n"}
+{"Action":"pass","Package":"demo/b","Test":"TestGood"}
+{"Action":"output","Package":"demo/b","Output":"FAIL\n"}
+{"Action":"output","Package":"demo/b","Output":"FAIL\tdemo/b\t0.002s\n"}
+{"Action":"output","Package":"demo/a","Output":"ok  \tdemo/a\t0.002s\n"}
+{"Action":"fail","Package":"demo/b"}
+{"Action":"pass","Package":"demo/a"}

@@ -16,17 +16,17 @@ Options:
 - No arguments: Find and update all stale docs
 - `--file <path>`: Update specific documentation file
 - `--dry-run`: Show what would be updated without changing anything
-- `--jsdoc`: Focus on adding/updating JSDoc comments in source
+- `--jsdoc`: Focus on adding/updating documentation comments in source, in the form of each language (JSDoc, docstring, `///`, Go comment)
 
 ## Step 1: Identify Stale Documentation
 
 ### Find recently changed source files
 ```bash
-# Files changed in last 7 days
-git diff --name-only HEAD~20 -- src/ 2>/dev/null | sort -u
+# Source files changed in the last 7 days
+git log --since="7 days ago" --name-only --format= -- . ':!docs' ':!*.md' 2>/dev/null | sort -u
 
 # Files changed but docs not updated
-git log --oneline --since="7 days ago" -- src/ 2>/dev/null
+git log --oneline --since="7 days ago" -- . ':!docs' ':!*.md' 2>/dev/null
 git log --oneline --since="7 days ago" -- docs/ 2>/dev/null
 ```
 
@@ -47,10 +47,14 @@ For each identified gap:
 2. Update the documentation to match current source
 3. Preserve existing doc structure and formatting
 
-### JSDoc Mode (`--jsdoc`)
-For source files with exported symbols missing JSDoc:
-1. Read the function/class/interface
-2. Generate appropriate JSDoc comment
+### Comment Mode (`--jsdoc`)
+This lists the public names without a documentation comment, in each language of the project:
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" docs
+```
+For each of them:
+1. Read the code
+2. Write the comment in the form of the language: JSDoc for TypeScript and JavaScript, a docstring for Python, `///` for Rust, a comment that starts with the name for Go
 3. Add it to the source file
 
 ## Step 4: Report
@@ -71,7 +75,7 @@ Skipped:
 
 Summary:
   Files updated: {count}
-  JSDoc added: {count}
+  Documentation comments added: {count}
   Manual review needed: {count}
 ```
 

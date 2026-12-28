@@ -14,7 +14,7 @@
 
 ## What It Does
 
-`/nxtg-forge:gap-analysis` is an optional review prompt with no accuracy claim. It first prints a block of fixed checks computed by `scripts/gap-report.mjs`, then the model's own review. For that review it spawns five parallel agents (testing, docs, security, detective, performance) that simultaneously analyze your project across every quality dimension. The testing agent maps source files to test files and calculates file-level coverage. The docs agent checks for README, CHANGELOG, JSDoc on exports, and API documentation. The security agent scans for hardcoded secrets, dangerous patterns (eval, innerHTML), dependency vulnerabilities, and committed `.env` files. The detective agent finds large files, coupling indicators, type safety issues, and technical debt markers. The performance agent measures bundle size, dependency counts, and production console usage.
+`/nxtg-forge:gap-analysis` is an optional review prompt with no accuracy claim. It first prints a block of fixed checks computed by `scripts/gap-report.mjs`, then the model's own review. For that review it spawns five parallel agents (testing, docs, security, detective, performance) that simultaneously analyze your project across every quality dimension. The testing agent maps source files to test files and calculates file-level coverage. The docs agent checks for README, CHANGELOG, public names without a documentation comment, and API documentation. The security agent scans for hardcoded secrets, dangerous patterns (eval, innerHTML), dependency vulnerabilities, and committed `.env` files. The detective agent finds large files, coupling indicators, type safety issues, and technical debt markers. The performance agent measures the size of what the project builds, dependency counts, and debug prints in production code.
 
 Before running local analysis, the command pulls orchestrator data if available -- governance health, a comparison of completed tasks with your `SPEC.md`, and existing knowledge base entries. So the analysis also covers what the tasks and the knowledge base say, not only the code.
 
@@ -99,7 +99,7 @@ Phase 2: High Priority (Next Sprint)
   - [ ] Refactor auth-middleware.ts (4h)
 
 Phase 3: Medium Priority (Backlog)
-  - [ ] Add JSDoc to 23 undocumented exports (4h)
+  - [ ] Document 23 public names (4h)
   ...
 ```
 
@@ -130,6 +130,7 @@ Combine with orchestrator knowledge: gap analysis findings are recorded via `for
 
 - The five-agent parallel execution requires the Task tool. Without it, dimensions run sequentially (slower).
 - Effort estimates are rough approximations based on gap type and scope. Use them for relative prioritization, not project scheduling.
+- The fixed checks and the review read TypeScript, JavaScript, Python, Rust and Go. For a project in another language the block says "not checked", with the number of files.
 - With `--scope`, the review covers only that area. There is no confirmation prompt before the review.
 
 ---

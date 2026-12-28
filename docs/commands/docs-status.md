@@ -1,6 +1,6 @@
 # /nxtg-forge:docs-status
 
-> Show documentation health at a glance -- key files, source code JSDoc coverage, freshness, and actionable recommendations.
+> Show documentation health at a glance -- key files, source code comments, freshness, and actionable recommendations.
 
 | | |
 |---|---|
@@ -12,11 +12,11 @@
 
 ## What It Does
 
-`/nxtg-forge:docs-status` answers the question "how is our documentation?" in under a minute. It checks for essential files (README.md, CHANGELOG.md, CONTRIBUTING.md, LICENSE), counts files in the docs directory, measures JSDoc coverage on exported symbols in source code, and compares documentation freshness against source code modification times.
+`/nxtg-forge:docs-status` answers the question "how is our documentation?" in under a minute. It checks for essential files (README.md, CHANGELOG.md, CONTRIBUTING.md, LICENSE), counts files in the docs directory, counts the public names in the source that have a documentation comment, in each language of the project, and compares documentation freshness against source code modification times.
 
 The freshness check is particularly valuable: if source files have been modified more recently than documentation files, it warns you that docs may be stale. This catches the common scenario where features evolve but documentation falls behind, creating a mismatch between what the docs say and what the code does.
 
-Without this command, assessing documentation health means manually checking whether key files exist, grep-searching for JSDoc comments, and comparing file timestamps. `/nxtg-forge:docs-status` automates all of that and ends with prioritized recommendations and links to the deeper docs commands.
+Without this command, assessing documentation health means manually checking whether key files exist, searching for documentation comments, and comparing file timestamps. `/nxtg-forge:docs-status` automates all of that and ends with prioritized recommendations and links to the deeper docs commands.
 
 ## Syntax & Options
 
@@ -61,9 +61,9 @@ Documentation Directory:
     docs/TESTING.md
 
 Source Documentation:
-  Exported symbols: 87
-  With JSDoc: 52
-  Without JSDoc: 35
+  Public names: 87
+  With a documentation comment: 52
+  Without one: 35
   Coverage: 59.8%
 
 Freshness:
@@ -73,7 +73,7 @@ Freshness:
 
 Recommendations:
   1. Add CONTRIBUTING.md for new contributors
-  2. Add JSDoc to 35 undocumented exports (run /nxtg-forge:docs-update --jsdoc)
+  2. Document 35 public names (run /nxtg-forge:docs-update --jsdoc)
 
 ---
 Actions:
@@ -85,7 +85,7 @@ Actions:
 
 Run `/nxtg-forge:docs-status` as a pre-commit sanity check. If the freshness warning fires (source newer than docs), investigate before committing to prevent documentation drift.
 
-Track JSDoc coverage percentage over time. Run docs-status at sprint boundaries and compare the coverage number to measure documentation improvement.
+Track the documentation coverage over time. Run docs-status at sprint boundaries and compare the coverage number to measure documentation improvement.
 
 ## Combines With
 
@@ -99,11 +99,11 @@ Track JSDoc coverage percentage over time. Run docs-status at sprint boundaries 
 
 | Level | What You Get |
 |-------|-------------|
-| **L1 Vibe Coder** | Full documentation health check with key files, JSDoc coverage, and freshness |
+| **L1 Vibe Coder** | Full documentation health check with key files, documentation coverage, and freshness |
 
 ## Tips & Gotchas
 
-- The JSDoc coverage check looks for `/**` comments preceding `export` statements. Inline `//` comments do not count.
+- The coverage check reads TypeScript, JavaScript, Python, Rust and Go. A public name counts as documented when it has the comment that its language uses: `/** */` above an `export` in TypeScript and JavaScript, a docstring in Python, `///` in Rust, a comment right above the name in Go. For files in another language it says "not measured".
 - Freshness comparison uses git log timestamps. If docs were recently committed (even without content changes), the freshness warning may not fire.
 - If the `docs/` directory does not exist, the command notes it and suggests creating one with basic structure.
 - This command reads only -- it never modifies files. Use `/nxtg-forge:docs-update` for actual changes.

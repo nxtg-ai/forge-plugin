@@ -1,6 +1,6 @@
 # /nxtg-forge:optimize
 
-> Analyze your codebase across seven dimensions -- large files, type safety, dead code, dependencies, duplication, console statements, and TODO debt -- then optionally apply safe fixes.
+> Analyze your codebase across seven dimensions -- large files, type safety, dead code, dependencies, duplication, debug prints, and TODO debt -- then optionally apply safe fixes.
 
 | | |
 |---|---|
@@ -12,7 +12,7 @@
 
 ## What It Does
 
-`/nxtg-forge:optimize` is the codebase health scanner. It examines seven dimensions of code quality: large files that need refactoring (over 300 lines), type safety issues (`as any` and `as unknown` casts), dead code (exported symbols never imported elsewhere), dependency health (outdated, unused, and vulnerable packages), code duplication (repeated patterns across files), console statements in production code, and TODO/FIXME/HACK technical debt markers.
+`/nxtg-forge:optimize` is the codebase health scanner. It examines seven dimensions of code quality: large files that need refactoring (over 300 lines), places where the type check is switched off (`as any` in TypeScript, `type: ignore` in Python, `unsafe` in Rust and the like), dead code (public names never used elsewhere), dependency health (outdated, unused, and vulnerable packages), code duplication (repeated patterns across files), debug prints in production code, and TODO/FIXME/HACK technical debt markers.
 
 When the Task tool is available, the command spawns three parallel agents -- a detective for code quality, a performance agent for dependencies, and another detective for dead code. The results are merged into a single optimization report with a 0-100 score and five prioritized recommendations.
 
@@ -58,15 +58,15 @@ CODE SIZE
     src/components/Dashboard.tsx: 387 lines - consider splitting
 
 TYPE SAFETY
-  'as any' casts: 7
+  TypeScript, as any: 7
     src/utils/parser.ts:23 - JSON parse result
     src/api/client.ts:89 - Response typing
-  Type assertions: 2
+  TypeScript, as unknown: 2
 
 CODE QUALITY
-  Console statements: 12
+  Debug prints left behind: 12
   TODO/FIXME/HACK: 8
-  Dead exports: 3
+  Unused public names: 3
 
 DEPENDENCIES
   Total: 42
@@ -130,8 +130,9 @@ Use parallel agent execution for large codebases. When the Task tool is availabl
 ## Tips & Gotchas
 
 - The `--fix` flag always shows a plan and waits for confirmation. It never writes files without your approval.
-- "Dead exports" detection checks whether an exported symbol is imported anywhere in the project. It may flag symbols that are used by external consumers -- review before removing.
-- Console statement detection excludes test files by default. Production code console usage is what gets flagged.
+- The check for unused public names looks whether another file of the project uses the name. It may flag symbols that are used by external consumers -- review before removing.
+- The numbers for size, types, prints and TODO comments come from one script. It reads TypeScript, JavaScript, Python, Rust and Go, wherever the files are, and names the files that it did not look at.
+- Prints in test files are not counted. A command-line program prints on purpose, so not every print is a leftover.
 - The 0-100 optimization score is separate from the health score in `/nxtg-forge:status`. They measure different things.
 
 ---

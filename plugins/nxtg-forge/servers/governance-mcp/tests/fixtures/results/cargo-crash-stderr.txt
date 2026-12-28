@@ -1,0 +1,7 @@
+     Running unittests src/lib.rs (target/debug/deps/demo-8348ca7a80742723)
+     Running tests/crash.rs (target/debug/deps/crash-73660483e1969ded)
+error: test failed, to rerun pass `--test crash`
+     Running tests/it.rs (target/debug/deps/it-a69063779ff8c574)
+error: test failed, to rerun pass `--test it`
+   Doc-tests demo
+error: 2 targets failed:
