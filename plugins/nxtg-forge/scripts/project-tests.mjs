@@ -10,7 +10,7 @@ import { detectTestCommand } from './forge-task.mjs';
 import { listFiles } from './gap-report.mjs';
 
 const PYTHON = ['pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', 'pytest.ini', 'conftest.py', 'tox.ini'];
-const MARKS = new Set(['package.json', 'Cargo.toml', 'go.mod', ...PYTHON.filter((f) => f !== 'conftest.py')]);
+const MARKS = new Set(['package.json', 'Cargo.toml', 'go.mod', 'pom.xml', ...PYTHON.filter((f) => f !== 'conftest.py')]);
 const SHOWN = 6;
 const text = (p) => { try { return readProjectFile(p); } catch { return ''; } };
 
@@ -36,6 +36,7 @@ export function kinds(dir) {
   }
   if (has('Cargo.toml')) out.push({ language: 'Rust', all: 'cargo test', one: 'cargo test "<pattern>"', coverage: 'cargo llvm-cov   (when cargo-llvm-cov is installed)', types: 'cargo check --all-targets', place: 'unit tests in a #[cfg(test)] module of the source file, integration tests in tests/' });
   if (has('go.mod')) out.push({ language: 'Go', all: 'go test ./...', one: 'go test ./... -run "<pattern>"', coverage: 'go test ./... -cover', types: 'go vet ./...', place: 'beside the source as name_test.go' });
+  if (has('pom.xml')) out.push({ language: 'Java', all: 'mvn test', one: 'mvn test -Dtest="<pattern>"', types: 'mvn test-compile', place: 'src/test/java, in the package of the class, as NameTest.java' });
   const py = PYTHON.some((f) => has(f));
   if (py) {
     const run = has('.venv', 'bin', 'python') ? '.venv/bin/python' : 'python3', conf = text(join(dir, 'pyproject.toml')) + text(join(dir, 'setup.cfg'));
@@ -67,7 +68,7 @@ export function projectTests(root) {
 }
 
 export function render(found) {
-  if (!found.length) return 'No tests that Forge knows how to run were found here.\nForge knows Vitest, Jest and other npm test scripts, pytest and unittest, cargo test, go test, and a test target in a Makefile.\nTell the user this in one line and ask for the test command. Do not guess one.';
+  if (!found.length) return 'No tests that Forge knows how to run were found here.\nForge knows Vitest, Jest and other npm test scripts, pytest and unittest, cargo test, go test, Maven, and a test target in a Makefile.\nTell the user this in one line and ask for the test command. Do not guess one.';
   // A folder can have any name, a line break included. None of them may write a line of its own here.
   const code = (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`, odd = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/g;
   const bytes = (c) => [...Buffer.from(c)].map((b) => `\\${b.toString(8).padStart(3, '0')}`).join(''); // \012, which bash 3.2 knows too
