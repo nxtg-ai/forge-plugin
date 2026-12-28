@@ -13,17 +13,11 @@ Run all checks using native tools:
 
 ### 1. Coverage Analysis
 
-Use Grep and Glob to measure:
-- Count all exported symbols in `src/**/*.ts` (excluding tests)
-- Count which have JSDoc/TSDoc comments
-- Calculate documentation coverage percentage
-
 ```bash
-# Count exports
-grep -rn "^export " src/ --include="*.ts" | grep -v test | grep -v __tests__ | wc -l
-
-# Count documented exports (preceded by /** ... */)
+node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" docs
 ```
+
+It counts, for each language of the project, the public names and how many have the comment that the language uses for documentation (JSDoc, a Python docstring, `///` in Rust, a comment above the name in Go), and lists the names and the files without one. Tests are left out. For files that it did not look at, write "not measured".
 
 ### 2. File Inventory
 
@@ -51,7 +45,7 @@ For each link, verify the target file exists.
 
 Find code blocks in docs and check if they reference existing functions/files:
 ```bash
-grep -A5 '```typescript' docs/**/*.md 2>/dev/null
+grep -rnE -A5 '^ *```[a-zA-Z]+' docs/ README.md --include="*.md" 2>/dev/null
 ```
 
 ### 5. Freshness Check
@@ -69,7 +63,7 @@ DOCUMENTATION AUDIT REPORT
 Generated: {timestamp}
 
 SCORES
-  Coverage:    {pct}% ({documented}/{total} exports)
+  Coverage:    {pct}% ({documented}/{total} public names)
   Completeness: {pct}% ({existing}/{expected} key files)
   Freshness:   {pct}% ({current}/{total} docs up-to-date)
   Link Health: {pct}% ({valid}/{total} links working)
@@ -77,8 +71,8 @@ SCORES
   Overall: {average}%
 
 COVERAGE DETAILS
-  Documented exports: {count}
-  Undocumented exports: {count}
+  Documented public names: {count}
+  Undocumented public names: {count}
   Files with no docs: {list}
 
 KEY FILES
@@ -105,5 +99,5 @@ RECOMMENDATIONS
 ---
 Actions:
   /nxtg-forge:docs-update           Fix stale docs
-  /nxtg-forge:docs-update --jsdoc   Add missing JSDoc
+  /nxtg-forge:docs-update --jsdoc   Add missing documentation comments
 ```

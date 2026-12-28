@@ -134,7 +134,7 @@ use it as the shape of the bug class, not as a citation.)*
 ## Wiring into forge
 
 - **`forge_run_tests` (governance-mcp)** auto-detects the runner in order **vitest → jest →
-  pytest** (`servers/governance-mcp/tools.mjs:getTestResults`). It returns pass/fail counts (for pytest: the last lines of its output)
+  pytest (or unittest) for a Python project → cargo test → go test** (`servers/governance-mcp/tools.mjs:getTestResults`). It returns pass/fail counts (for pytest: the last lines of its output)
   — use it for the green baseline, then layer log/contract checks on top; a green
   `forge_run_tests` is necessary, not sufficient.
 - **`smoke-test-reminder.sh` (Stop hook)** fires when >3 `*.test.*` files OR any

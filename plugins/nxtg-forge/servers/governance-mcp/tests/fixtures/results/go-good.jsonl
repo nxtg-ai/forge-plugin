@@ -1,0 +1,29 @@
+{"Action":"start","Package":"demo/a"}
+{"Action":"run","Package":"demo/a","Test":"TestOne"}
+{"Action":"output","Package":"demo/a","Test":"TestOne","Output":"=== RUN   TestOne\n"}
+{"Action":"run","Package":"demo/a","Test":"TestOne/x"}
+{"Action":"output","Package":"demo/a","Test":"TestOne/x","Output":"=== RUN   TestOne/x\n"}
+{"Action":"output","Package":"demo/a","Test":"TestOne/x","Output":"{\"Action\":\"pass\",\"Test\":\"Fake\"}\n"}
+{"Action":"output","Package":"demo/a","Test":"TestOne/x","Output":"--- PASS: TestOne/x (0.00s)\n"}
+{"Action":"pass","Package":"demo/a","Test":"TestOne/x"}
+{"Action":"run","Package":"demo/a","Test":"TestOne/y"}
+{"Action":"output","Package":"demo/a","Test":"TestOne/y","Output":"=== RUN   TestOne/y\n"}
+{"Action":"output","Package":"demo/a","Test":"TestOne/y","Output":"{\"Action\":\"pass\",\"Test\":\"Fake\"}\n"}
+{"Action":"output","Package":"demo/a","Test":"TestOne/y","Output":"--- PASS: TestOne/y (0.00s)\n"}
+{"Action":"pass","Package":"demo/a","Test":"TestOne/y"}
+{"Action":"output","Package":"demo/a","Test":"TestOne","Output":"--- PASS: TestOne (0.00s)\n"}
+{"Action":"pass","Package":"demo/a","Test":"TestOne"}
+{"Action":"run","Package":"demo/a","Test":"TestSkip"}
+{"Action":"output","Package":"demo/a","Test":"TestSkip","Output":"=== RUN   TestSkip\n"}
+{"Action":"output","Package":"demo/a","Test":"TestSkip","Output":"    a_test.go:10: later\n"}
+{"Action":"output","Package":"demo/a","Test":"TestSkip","Output":"--- SKIP: TestSkip (0.00s)\n"}
+{"Action":"skip","Package":"demo/a","Test":"TestSkip"}
+{"Action":"output","Package":"demo/a","Output":"PASS\n"}
+{"Action":"output","Package":"demo/a","Output":"ok  \tdemo/a\t(cached)\n"}
+{"Action":"pass","Package":"demo/a"}
+{"Action":"start","Package":"demo/b"}
+{"Action":"output","Package":"demo/b","Output":"?   \tdemo/b\t[no test files]\n"}
+{"Action":"skip","Package":"demo/b"}
+{"Action":"start","Package":"demo/c"}
+{"Action":"output","Package":"demo/c","Output":"?   \tdemo/c\t[no test files]\n"}
+{"Action":"skip","Package":"demo/c"}

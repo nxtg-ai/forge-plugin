@@ -58,8 +58,8 @@ For the checks, count the entries of `statusCheckRollup` by result (`conclusion`
 ### 3. Test Status
 
 ```bash
-# Quick test count
-find src -name "*.test.ts" -o -name "*.spec.ts" 2>/dev/null | wc -l
+# Test files, in each language of the project
+node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" files | grep -E "test files:|NOT LOOKED AT|No source"
 ```
 
 ### 4. Governance Changes

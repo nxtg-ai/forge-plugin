@@ -1,6 +1,6 @@
 # /nxtg-forge:docs-audit
 
-> Comprehensive documentation quality audit covering JSDoc coverage, key file inventory, link validation, code example verification, and freshness scoring.
+> Comprehensive documentation quality audit covering documentation comments in the source, key file inventory, link validation, code example verification, and freshness scoring.
 
 | | |
 |---|---|
@@ -12,11 +12,11 @@
 
 ## What It Does
 
-`/nxtg-forge:docs-audit` is the deep documentation quality assessment. It runs five audit dimensions: coverage analysis (what percentage of exported symbols have JSDoc), file inventory (which key files like README, CHANGELOG, CONTRIBUTING, and LICENSE exist), link validation (do internal markdown links point to real files), code example validation (do code blocks in docs reference existing functions and files), and freshness scoring (how recently were docs updated relative to source).
+`/nxtg-forge:docs-audit` is the deep documentation quality assessment. It runs five audit dimensions: coverage analysis (what percentage of the public names have a documentation comment), file inventory (which key files like README, CHANGELOG, CONTRIBUTING, and LICENSE exist), link validation (do internal markdown links point to real files), code example validation (do code blocks in docs reference existing functions and files), and freshness scoring (how recently were docs updated relative to source).
 
-The output is a multi-score report: Coverage %, Completeness %, Freshness %, and Link Health %, plus an overall average. Each dimension lists specific findings -- undocumented exports, missing key files, broken links, stale pages -- so you know exactly what to fix. The issues are severity-ranked and the recommendations are prioritized by impact.
+The output is a multi-score report: Coverage %, Completeness %, Freshness %, and Link Health %, plus an overall average. Each dimension lists specific findings -- undocumented public names, missing key files, broken links, stale pages -- so you know exactly what to fix. The issues are severity-ranked and the recommendations are prioritized by impact.
 
-Without this command, auditing documentation quality means manually checking for broken links, eyeballing JSDoc coverage by scrolling through code, and hoping someone notices when key files are missing. `/nxtg-forge:docs-audit` automates the entire audit and gives you concrete scores to track over time.
+Without this command, auditing documentation quality means manually checking for broken links, judging the comments by scrolling through code, and hoping someone notices when key files are missing. `/nxtg-forge:docs-audit` automates the entire audit and gives you concrete scores to track over time.
 
 ## Syntax & Options
 
@@ -48,7 +48,7 @@ DOCUMENTATION AUDIT REPORT
 Generated: 2026-03-29T15:00:00Z
 
 SCORES
-  Coverage:     59% (52/87 exports documented)
+  Coverage:     59% (52/87 public names documented)
   Completeness: 75% (3/4 key files present)
   Freshness:    60% (3/5 docs up-to-date)
   Link Health:  90% (9/10 links working)
@@ -56,8 +56,8 @@ SCORES
   Overall: 71%
 
 COVERAGE DETAILS
-  Documented exports: 52
-  Undocumented exports: 35
+  Documented public names: 52
+  Undocumented public names: 35
   Files with no docs: src/utils/crypto.ts, src/services/cache.ts
 
 KEY FILES
@@ -72,19 +72,19 @@ FRESHNESS
 
 ISSUES FOUND
   HIGH - CONTRIBUTING.md is missing
-  HIGH - 35 exports lack JSDoc
+  HIGH - 35 public names have no documentation comment
   MEDIUM - docs/API.md is 3 weeks stale
   LOW - 1 broken internal link in docs/ARCHITECTURE.md
 
 RECOMMENDATIONS
   1. [HIGH] Create CONTRIBUTING.md for open-source readiness
-  2. [HIGH] Add JSDoc to 35 undocumented exports (/nxtg-forge:docs-update --jsdoc)
+  2. [HIGH] Document 35 public names (/nxtg-forge:docs-update --jsdoc)
   3. [MEDIUM] Update docs/API.md to match current source
 
 ---
 Actions:
   /nxtg-forge:docs-update           Fix stale docs
-  /nxtg-forge:docs-update --jsdoc   Add missing JSDoc
+  /nxtg-forge:docs-update --jsdoc   Add missing documentation comments
 ```
 
 ## Power Use Cases
@@ -112,7 +112,8 @@ Use the link validation dimension as a pre-merge check. Broken internal links in
 
 - The Overall score is an unweighted average of the four dimensions. A single weak dimension (e.g., 20% coverage) drags the overall score down significantly.
 - Link validation checks internal markdown links (`[text](./path.md)`). External URLs are not validated.
-- Code example validation checks whether TypeScript code blocks reference function or file names that exist in the codebase. It does not execute the examples.
+- Coverage is counted for TypeScript, JavaScript, Python, Rust and Go. For files in another language the audit says "not measured".
+- Code example validation checks whether code blocks reference function or file names that exist in the codebase. It does not execute the examples.
 - The freshness check uses file modification times (`stat` mtime), not git history. A file that was only touched or re-checked-out counts as "fresh."
 
 ---

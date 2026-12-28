@@ -1,0 +1,36 @@
+
+running 3 tests
+test tests::later ... ignored
+test tests::one ... ok
+test tests::two ... ok
+
+test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+
+running 1 test
+test outside ... FAILED
+
+failures:
+
+---- outside stdout ----
+
+thread 'outside' (3073640) panicked at tests/it.rs:1:24:
+assertion `left == right` failed
+  left: 4
+ right: 5
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    outside
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test src/lib.rs - add (line 2) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+

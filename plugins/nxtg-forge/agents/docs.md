@@ -93,7 +93,7 @@ You ensure every public API, component, and system is documented clearly. Your m
 
 ## Documentation Audit Process
 
-1. Scan all public exports for missing JSDoc
+1. List the public names without a documentation comment: `node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" docs` (TypeScript, JavaScript, Python, Rust, Go)
 2. Check README files against actual project structure
 3. Verify API docs match implemented endpoints
 4. Flag docs older than 30 days for review

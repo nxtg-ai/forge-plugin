@@ -56,18 +56,10 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" audit | tail -40
 
 ### 5. Code Metrics
 ```bash
-# Total lines of code
-find src -name "*.ts" -not -name "*.test.ts" -not -path "*/__tests__/*" | xargs wc -l 2>/dev/null | tail -1
-
-# File count
-find src -name "*.ts" -not -name "*.test.ts" -not -path "*/__tests__/*" | wc -l
-
-# Test file count
-find src -name "*.test.ts" -o -name "*.spec.ts" | wc -l
-
-# Type safety
-grep -rn "as any" src/ --include="*.ts" | grep -v test | grep -v __tests__ | wc -l
+node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" files types prints markers
 ```
+
+`FILES` has the source files, their lines and the test files, `TYPES` the places where the type check is switched off, then the prints and the TODO comments. For files that it did not look at, write "not measured".
 
 ### 6. Governance & Agents
 
@@ -98,9 +90,9 @@ For any other `orchestrator=` value, the computed line is the whole ORCHESTRATOR
 ### 7. Dependencies
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" outdated | head -40
-jq '.dependencies | length' package.json 2>/dev/null
-jq '.devDependencies | length' package.json 2>/dev/null
 ```
+
+Count the dependencies in the manifest of the project (`package.json`, `pyproject.toml`, `Cargo.toml` or `go.mod`). `npm-report.mjs` is for npm projects; for another language write "not measured".
 
 ## Display Enhanced Dashboard
 
@@ -116,9 +108,9 @@ PROJECT
 
 HEALTH SCORE: {calculated_score}/100
   Tests:    {test_score}/25  ({pass_count}/{total_count} passing)
-  Types:    {type_score}/25  ({error_count} TS errors, {any_count} 'as any')
+  Types:    {type_score}/25  ({error_count} type errors, {escape_count} places without the check)
   Security: {sec_score}/25   ({vuln_count} vulnerabilities)
-  Quality:  {qual_score}/25  ({console_count} console.logs, {todo_count} TODOs)
+  Quality:  {qual_score}/25  ({print_count} prints, {todo_count} TODOs)
 
 GIT ACTIVITY (last 7 days)
   Commits: {total_commits}
@@ -134,7 +126,7 @@ TESTS
   Tests:  {pass}/{total} passing ({duration})
   Coverage: {file_coverage}% file coverage
 
-TYPESCRIPT
+TYPE CHECK
   Errors: {error_count}
   Warnings: {warning_count}
   Status: {CLEAN / {error_count} errors}
@@ -176,11 +168,11 @@ Quick Actions:
 
 Calculate a 0-100 score:
 - **Tests (25 pts)**: 25 * (passing / total). 0 if no tests.
-- **Types (25 pts)**: 25 if 0 TS errors, -5 per error, -1 per 'as any'. Min 0.
+- **Types (25 pts)**: 25 if the type check of the project finds 0 errors, -5 per error, -1 for each place in `TYPES` (`as unknown` does not count). Min 0. A project without a type check: N/A.
 - **Security (25 pts)**: 25 - (critical*10 + high*5 + moderate*2). Min 0.
-- **Quality (25 pts)**: 25 - (console.logs + TODOs/5). Min 0.
+- **Quality (25 pts)**: 25 - (prints + TODOs/5). Min 0. Count the prints of TypeScript and JavaScript only: programs in Python, Rust and Go print on purpose.
 
 ## Error Handling
 
 If any data source fails, show "N/A" and continue with available data.
-Always calculate the health score from available dimensions.
+Always calculate the health score from available dimensions: the points earned, divided by the points of the dimensions that have a value, times 100.

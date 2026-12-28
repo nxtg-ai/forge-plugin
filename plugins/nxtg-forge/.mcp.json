@@ -5,7 +5,7 @@
       "command": "bash",
       "args": ["${CLAUDE_PLUGIN_ROOT}/servers/governance-mcp/start.sh"],
       "env": { "FORGE_PROJECT_ROOT": "${CLAUDE_PROJECT_DIR}" },
-      "timeout": 15000
+      "timeout": 330000
     },
     "semgrep-mcp": {
       "type": "stdio",

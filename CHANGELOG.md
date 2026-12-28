@@ -13,6 +13,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Changed
 
 - **The marketplace serves v3.15.0.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.15.0` at its release commit, so `claude plugin update` delivers it.
+- **Seven commands work for more than TypeScript.** `gap-analysis`, `optimize`, `docs-status`, `docs-audit`, `docs-update`, `report` and `status-enhanced` searched for `*.ts` files, most of them only in `src/`, so a project in another language got zeros. They read TypeScript, JavaScript, Python, Rust and Go now, wherever the files are, and they name the files that they cannot read. `docs-update --jsdoc` writes the comment in the form of the language.
+- **`forge_run_tests` runs `cargo test`, `go test` and Python's unittest, with counts.** When a Rust or Go test program does not compile or crashes, it says so and gives no numbers. These two may take up to 5 minutes, because they compile first.
+- The table of `/nxtg-forge:gap-analysis` counts more public names without a documentation comment than before: interfaces, types and constants of TypeScript, and the public names of Rust and Go. The code in the test module of a Rust file no longer counts as source.
+- The search for possible secrets in `/nxtg-forge:gap-analysis` gives the file and the line, and not the text of the line.
+
+### Fixed
+
+- **`forge_run_tests` can finish a test run of more than 15 seconds.** The plugin told Claude Code to end each call to its server after 15 seconds, so the call failed with "timed out after 15s". Affected are versions 3.8.0 to 3.15.0. `/nxtg-forge:test` runs the tests itself and never had this limit. The orchestrator had a limit of 10 seconds for each call; it is 150 seconds now. That matters to you when your project uses the OpenAI brain: `forge_check_drift` and `forge_get_health` wait for OpenAI's answer, for up to 120 seconds.
+
+### Added
+
+- `/nxtg-forge:test` and `/nxtg-forge:feature` know Maven (#271, thanks @maxlongartist). One test by name works in a project with several modules too.
 
 ## [3.15.0] — 2026-12-28
 

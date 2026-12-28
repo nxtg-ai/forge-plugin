@@ -1,0 +1,173 @@
+// The commands and the test tool work for a project in any of the languages that Forge reads, not only for TypeScript.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { RUN_SECONDS, cargoResults, getTestResults, goResults, whichCmd } from '../tools.mjs';
+import { analyze, publicNames, scan } from '../../../scripts/gap-report.mjs';
+import { projectTests } from '../../../scripts/project-tests.mjs';
+import { sourceFacts } from '../../../scripts/source-facts.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url)), PLUGIN = join(HERE, '..', '..', '..');
+const recorded = (n) => readFileSync(join(HERE, 'fixtures', 'results', n), 'utf8');
+let tmp, path;
+beforeEach(() => { tmp = mkdtempSync(join(tmpdir(), 'forge-lang-')); path = process.env.PATH; });
+afterEach(() => { process.env.PATH = path; rmSync(tmp, { recursive: true, force: true }); });
+const project = (files) => { for (const [p, text] of Object.entries(files)) { mkdirSync(dirname(join(tmp, p)), { recursive: true }); writeFileSync(join(tmp, p), text); } return tmp; };
+const names = (path, text) => { project({ [path]: text }); return publicNames(scan(tmp).source).map((n) => `${n.name}${n.documented ? '' : ' -'}`); };
+
+describe('public names and their comments', () => {
+  it('Python: a docstring after a head of one or more lines', () => {
+    expect(names('a.py', [
+      'def one(a: dict[str, int], b="x: y"):', '    """Doc."""',
+      'async def two(', '    a,', '    b,  # a remark: with a colon', ') -> None:', '', "    r'''Doc.'''",
+      'def three(): return 1', 'class Four:', '    x = 1', '    def method(self):', '        pass',
+      'def _private():', '    pass', 'def five():', '    # a remark', '    return "no doc"', '',
+    ].join('\n'))).toEqual(['one', 'two', 'three -', 'Four -', 'five -']);
+  });
+  it('TypeScript and JavaScript: a comment with two stars, also above a decorator', () => {
+    expect(names('a.ts', [
+      '/** Doc. */', 'export function one() {}', '/**', ' * Doc.', ' */', '@decorator({ a: 1 })', 'export default class Two {}',
+      '/* no doc */', 'export const three = 1;', '// no doc', 'export interface Four {}', 'export abstract class Five {}', 'export type Six = 1;', 'function own() {}', 'export { own };',
+    ].join('\n'))).toEqual(['one', 'Two', 'three -', 'Four -', 'Five -', 'Six -']);
+  });
+  it('Rust: a comment above the attributes, no private items, no test module', () => {
+    expect(names('a.rs', [
+      '/// Doc.', '#[derive(Debug)]', 'pub struct One;', '/// Doc.', '#[command(', '    name = "x",', ')]', 'pub fn two() {}',
+      '#[derive(Debug)]', 'pub enum Three {}', '// no doc', 'pub const fn four() {}', 'pub(crate) fn hidden() {}', 'impl One {', '    /** Doc. */', '    pub async fn five(&self) {}', '}', 'pub mod six;',
+      '#[cfg(test)]', 'mod tests {', '    pub fn helper() {}', '}',
+    ].join('\n'))).toEqual(['One', 'two', 'Three -', 'four -', 'five']);
+  });
+  it('Go: a comment right above, no method of a private type', () => {
+    expect(names('a.go', [
+      'package a', '// One does.', 'func One() {}', '', '// far away', '', 'func Two() {}', '// Three is.', '//go:noinline', 'func (s *Server) Three() {}',
+      'func (s *myServer) Four() {}', 'func (Server) Five() {}', 'type Six struct{}', 'func seven() {}', '/* Eight is. */', 'var Eight = 1',
+    ].join('\n'))).toEqual(['One', 'Two -', 'Three', 'Five -', 'Six -', 'Eight']);
+  });
+});
+
+describe('source-facts.mjs', () => {
+  it('counts each language, wherever its files are', () => {
+    project({
+      'app/main.py': '# type: ignore\nx: Any = 1\nprint(1)\ndef f():\n    """Doc."""\n', 'tests/test_main.py': 'print(1)\n',
+      'crates/a/src/lib.rs': 'use std::io;\npub fn g() { unsafe { x() } }\n#[cfg(test)]\nmod tests {\n  fn t() { println!("x"); } // TODO\n}\n',
+      'cmd/m.go': 'package main\n// TODO: more\nfunc H() { fmt.Println(1) }\n', 'web/a.ts': 'export const a = 1 as any;\nconsole.log(a)\n',
+    });
+    const out = sourceFacts(tmp);
+    for (const line of ['Python: 1 source files', 'Rust: 1 source files', 'Go: 1 source files', 'TypeScript: 1 source files', 'test files: 1', 'Python: 1 of 1 public names have a docstring (100%)', 'Rust: 0 of 1 public names have a /// (0%)', 'without one: 2\n    crates/a/src/lib.rs:2 g\n    web/a.ts:1 a',
+      'Python, type: ignore: 1', 'Rust, unsafe: 1', 'TypeScript, as any: 1', 'Python: 1\n    app/main.py:3', 'Rust: 0', 'Go: 1\n    cmd/m.go:3', 'TypeScript: 1\n    web/a.ts:2', 'TODO, FIXME, HACK, XXX: 1\n    cmd/m.go:2']) expect(out).toContain(`  ${line}`);
+    expect(out).not.toContain('NOT LOOKED AT');
+  });
+  it('says what it cannot read, and the gap report does too', () => {
+    project({ 'src/A.java': 'class A {}\n', 'src/B.java': 'class B {}\n', 'c.rb': '' });
+    expect(sourceFacts(tmp)).toBe('NOT LOOKED AT: 2 .java, 1 .rb. Forge reads TypeScript, JavaScript, Python, Rust and Go. Say "not measured" for the rest, not 0.');
+    expect(analyze(scan(tmp)).rows[0].finding).toMatch(/^not checked: .* this project has 2 \.java, 1 \.rb file\(s\)$/);
+  });
+  it('never prints a secret, and a file name cannot write a line of its own', () => {
+    project({ 'a.py': 'password = "correct-horse-battery"\n' });
+    if (process.platform !== 'win32') project({ 'b\nFILES\n  test files: 99.py': 'eval(x)\n' });
+    const r = spawnSync(process.execPath, [join(PLUGIN, 'scripts', 'source-facts.mjs')], { cwd: tmp, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: '' } });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('possible secrets in the source: 1\n    a.py:1');
+    expect(r.stdout).not.toContain('horse');
+    expect(r.stdout.split('\n').filter((l) => l === 'FILES')).toHaveLength(1);
+    expect(r.stdout).not.toMatch(/^ {2}test files: 99/m);
+  });
+  it('takes topics, and names them when one is wrong', () => {
+    project({ 'a.js': '// TODO\n' });
+    expect(sourceFacts(tmp, ['markers'])).toMatch(/^MARKERS\n {2}TODO, FIXME, HACK, XXX: 1\n {4}a\.js:1$/);
+    expect(sourceFacts(tmp, ['constructor'])).toBe('No such topic: constructor. There are: files, docs, types, prints, markers, danger.');
+    rmSync(join(tmp, 'a.js')); expect(sourceFacts(tmp)).toBe('No source files were found here.');
+  });
+  it('reads a strange file of 1 MB in a short time', () => {
+    const long = (s) => s.repeat(Math.floor(1000000 / s.length));
+    project({ 'a.ts': long('*/\nexport const a = 1;\n'), 'b.py': `def f(${long('\\"')}\n`, 'c.rs': long('#[a(\n)]\npub fn a() {}\n'), 'd.py': long('def f(\n'), 'e.go': long(' ') });
+    const start = Date.now(); sourceFacts(tmp);
+    expect(Date.now() - start).toBeLessThan(15000);
+  }, 60000);
+});
+
+describe('forge_run_tests with cargo and go', () => {
+  // The recorded output of the real programs (cargo 1.9x, go 1.27), given by a stand-in on the PATH.
+  const standIn = (name, out, code, err) => {
+    const bin = join(tmp, 'bin'); mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, name), `#!/bin/sh\necho "$*" > "${tmp}/args"\ncat "${join(HERE, 'fixtures', 'results', out)}"\n${err ? `cat "${join(HERE, 'fixtures', 'results', err)}" >&2\n` : ''}exit ${code}\n`);
+    chmodSync(join(bin, name), 0o755); process.env.PATH = `${bin}${delimiter}/usr/bin${delimiter}/bin`;
+  };
+  it.skipIf(process.platform === 'win32').each([
+    ['cargo test', 'Cargo.toml', 'cargo', 'cargo-good.txt', 0, { numPassed: 4, numFailed: 0, numTotal: 5, success: true }, 'test --no-fail-fast'],
+    ['go test', 'go.mod', 'go', 'go-good.jsonl', 0, { numPassed: 1, numFailed: 0, numTotal: 2, success: true }, 'test -json ./...'],
+    ['go test', 'go.mod', 'go', 'go-fail.jsonl', 1, { numPassed: 2, numFailed: 1, numTotal: 4, success: false }, 'test -json ./...'],
+  ])('%s: %s, %s %s', (runner, manifest, program, out, code, parsed, args) => {
+    project({ [manifest]: '' }); standIn(program, out, code);
+    expect(getTestResults(tmp)).toMatchObject({ runner, parsed });
+    expect(readFileSync(join(tmp, 'args'), 'utf8').trim()).toBe(args);
+  });
+  it.skipIf(process.platform === 'win32').each([
+    ['a Rust test program that crashed', 'Cargo.toml', 'cargo', 'cargo-crash.txt', 101, 'cargo-crash-stderr.txt', 'cargo test ended with exit 101, and not every test program gave a result'],
+    ['a Go package that does not compile', 'go.mod', 'go', 'go-build.jsonl', 1, null, 'go test ended with exit 1, and not every test program gave a result'],
+  ])('no numbers for %s', (_, manifest, program, out, code, err, notMeasured) => {
+    project({ [manifest]: '' }); standIn(program, out, code, err);
+    expect(getTestResults(tmp)).toMatchObject({ parsed: null, notMeasured });
+  });
+  it.skipIf(process.platform === 'win32')('says when the program is not there, and keeps pytest for a Python package with a part in Rust', () => {
+    project({ 'Cargo.toml': '' }); process.env.PATH = join(tmp, 'none');
+    expect(getTestResults(tmp)).toEqual({ runner: 'cargo test', raw: null, parsed: null, notMeasured: 'cargo is not on the PATH' });
+    project({ 'pyproject.toml': '', '.venv/bin/pytest': '#!/bin/sh\necho 2 passed\n' }); chmodSync(join(tmp, '.venv/bin/pytest'), 0o755); process.env.PATH = path;
+    expect(getTestResults(tmp).runner).toBe('pytest');
+  });
+  it.skipIf(process.platform === 'win32')('Rust test programs with their own harness give no count: it says so', () => {
+    project({ 'Cargo.toml': '' });
+    standIn('cargo', 'cargo-good.txt', 0, 'cargo-crash-stderr.txt'); // 4 programs named, 3 results
+    expect(getTestResults(tmp)).toMatchObject({ parsed: { numPassed: 4, numTotal: 5, success: true }, message: 'not every test program gave a count, so these numbers leave some tests out' });
+    writeFileSync(join(tmp, 'bin', 'cargo'), '#!/bin/sh\necho all fine\necho "     Running tests/own.rs (target/debug/deps/own-1)" >&2\n');
+    expect(getTestResults(tmp)).toMatchObject({ parsed: null, notMeasured: 'cargo test ended with exit 0, but its test programs gave no count' });
+  });
+  const python = whichCmd('python3');
+  it.skipIf(process.platform === 'win32' || !python)('runs unittest for a Python project without pytest, and counts tests, not their parts', () => {
+    const bin = join(tmp, 'bin'); mkdirSync(bin); writeFileSync(join(bin, 'python3'), `#!/bin/sh\nexec "${python}" "$@"\n`); chmodSync(join(bin, 'python3'), 0o755);
+    process.env.PATH = `${bin}${delimiter}/usr/bin${delimiter}/bin`;
+    if (whichCmd('pytest')) return; // then pytest runs these tests, as before
+    const body = (...tests) => `import unittest\nclass T(unittest.TestCase):\n${tests.map((t) => `    ${t}\n`).join('')}`;
+    project({ 'setup.py': '', 'test_a.py': body('def test_one(self): print("Ran 99 tests")', '@unittest.skip("later")', 'def test_two(self): pass', '@unittest.expectedFailure', 'def test_three(self): self.fail()') });
+    expect(getTestResults(tmp)).toMatchObject({ runner: 'unittest', parsed: { numPassed: 2, numFailed: 0, numTotal: 3, success: true } });
+    expect(projectTests(tmp)[0].all).toBe('python3 -m unittest'); // /nxtg-forge:test says the same
+    project({ 'test_b.py': body('def test_parts(self):', '    for n in (1, 2, 3):', '        with self.subTest(n): self.fail()', 'def test_good(self): pass'), 'test_c.py': body('@classmethod', 'def setUpClass(cls): raise ValueError()', 'def test_never(self): pass') });
+    expect(getTestResults(tmp).parsed).toEqual({ numPassed: 3, numFailed: 2, numTotal: 6, success: false });
+    project({ 'test_d.py': 'import os\nos._exit(0)\n' });
+    expect(getTestResults(tmp)).toMatchObject({ parsed: null, notMeasured: 'unittest wrote no result (exit 0)' });
+    for (const f of ['test_a.py', 'test_b.py', 'test_c.py', 'test_d.py']) rmSync(join(tmp, f));
+    project({ 'test_e.py': '' });
+    expect(getTestResults(tmp)).toMatchObject({ parsed: { numTotal: 0 }, message: 'unittest found no tests' });
+  }, 30000);
+  it('a test that prints a result line does not change the numbers of go', () => {
+    expect(goResults('{"Action":"output","Package":"a","Test":"T","Output":"{\\"Action\\":\\"pass\\",\\"Test\\":\\"X\\"}\\n"}\n{"Action":"pass","Package":"a","Test":"T"}\n{"Action":"pass","Package":"a","Test":"T/part"}\n')).toMatchObject({ numPassed: 1, numTotal: 1 });
+    expect(cargoResults(recorded('cargo-crash.txt'), recorded('cargo-crash-stderr.txt')).unknown).toBe(true);
+  });
+});
+
+it('Claude Code waits longer for a tool call than the longest test run may take', () => {
+  const { timeout } = JSON.parse(readFileSync(join(PLUGIN, '.mcp.json'), 'utf8')).mcpServers['governance-mcp'];
+  expect(timeout).toBeGreaterThanOrEqual((Math.max(...Object.values(RUN_SECONDS)) + 15) * 1000);
+});
+
+it('Claude Code waits longer for the orchestrator than its one request to OpenAI may take', () => {
+  // forge_check_drift and forge_get_health ask OpenAI once when the project uses that brain; forge gives the request 120 s.
+  const { timeout } = JSON.parse(readFileSync(join(PLUGIN, '..', 'nxtg-forge-orchestrator', '.mcp.json'), 'utf8')).mcpServers['orchestrator-mcp'];
+  expect(timeout).toBeGreaterThan(120 * 1000);
+});
+
+it('one Maven test by name works in a project with modules', () => {
+  project({ 'pom.xml': '<project><modules><module>a</module></modules></project>' });
+  expect(projectTests(tmp)[0].one).toMatch(/^mvn test -Dtest="<pattern>" -Dsurefire\.failIfNoSpecifiedTests=false {3}\(/);
+  project({ 'pom.xml': '<project/>' });
+  expect(projectTests(tmp)[0].one).toBe('mvn test -Dtest="<pattern>"');
+});
+
+it('no command searches only TypeScript files or only src/', () => {
+  const bad = readdirSync(join(PLUGIN, 'commands')).flatMap((f) => readFileSync(join(PLUGIN, 'commands', f), 'utf8').split('\n')
+    .filter((l) => /--include="\*\.tsx?"|find src\b|\bsrc\/\*\*|grep .* src\//.test(l)).map((l) => `${f}: ${l}`));
+  expect(bad).toEqual([]);
+});

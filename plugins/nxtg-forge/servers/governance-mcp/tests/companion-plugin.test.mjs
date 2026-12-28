@@ -28,7 +28,7 @@ const ORCH_ENTRY = {
   command: 'bash',
   args: ['${CLAUDE_PLUGIN_ROOT}/servers/orchestrator-mcp/start.sh'],
   env: { FORGE_PROJECT_ROOT: '${CLAUDE_PROJECT_DIR}' },
-  timeout: 10000,
+  timeout: 150000,
 };
 
 describe('nxtg-forge registers no orchestrator-mcp (C1 as registered)', () => {

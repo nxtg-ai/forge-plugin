@@ -24,10 +24,11 @@ ls README.md CHANGELOG.md CONTRIBUTING.md LICENSE 2>/dev/null
 
 ### 2. Check Source File Documentation
 
-Use Grep to find undocumented exports:
-- Search for `export (function|class|interface|const)` in `src/**/*.ts`
-- Check if preceding line has `/**` (JSDoc comment)
-- Count documented vs undocumented exports
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" docs
+```
+
+It counts, for each language of the project, the public names with the comment that the language uses for documentation: JSDoc, a Python docstring, `///` in Rust, a comment above the name in Go. Take its numbers. For files that it did not look at, write "not measured".
 
 ### 3. Check Documentation Freshness
 
@@ -35,7 +36,7 @@ Use Grep to find undocumented exports:
 # Compare doc modification times with source modification times
 # For each doc file, check if related source files are newer
 git log -1 --format="%ar" -- docs/ 2>/dev/null
-git log -1 --format="%ar" -- src/ 2>/dev/null
+git log -1 --format="%ar" -- . ':!docs' ':!*.md' 2>/dev/null   # everything that is not documentation
 ```
 
 ## Display Format
@@ -55,9 +56,9 @@ Documentation Directory:
   {list doc files}
 
 Source Documentation:
-  Exported symbols: {total}
-  With JSDoc: {documented}
-  Without JSDoc: {undocumented}
+  Public names: {total}
+  With a documentation comment: {documented}
+  Without one: {undocumented}
   Coverage: {percentage}%
 
 Freshness:

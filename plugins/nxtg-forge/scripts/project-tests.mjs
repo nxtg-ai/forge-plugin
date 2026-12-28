@@ -36,7 +36,7 @@ export function kinds(dir) {
   }
   if (has('Cargo.toml')) out.push({ language: 'Rust', all: 'cargo test', one: 'cargo test "<pattern>"', coverage: 'cargo llvm-cov   (when cargo-llvm-cov is installed)', types: 'cargo check --all-targets', place: 'unit tests in a #[cfg(test)] module of the source file, integration tests in tests/' });
   if (has('go.mod')) out.push({ language: 'Go', all: 'go test ./...', one: 'go test ./... -run "<pattern>"', coverage: 'go test ./... -cover', types: 'go vet ./...', place: 'beside the source as name_test.go' });
-  if (has('pom.xml')) out.push({ language: 'Java', all: 'mvn test', one: 'mvn test -Dtest="<pattern>"', types: 'mvn test-compile', place: 'src/test/java, in the package of the class, as NameTest.java' });
+  if (has('pom.xml')) out.push({ language: 'Java', all: 'mvn test', one: `mvn test -Dtest="<pattern>"${/<modules>/.test(text(join(dir, 'pom.xml'))) ? ' -Dsurefire.failIfNoSpecifiedTests=false   (this project has modules: without the flag, each module that has no such test fails. With it a wrong name passes too, so look for "Tests run:")' : ''}`, types: 'mvn test-compile', place: 'src/test/java, in the package of the class, as NameTest.java' });
   const py = PYTHON.some((f) => has(f));
   if (py) {
     const run = has('.venv', 'bin', 'python') ? '.venv/bin/python' : 'python3', conf = text(join(dir, 'pyproject.toml')) + text(join(dir, 'setup.cfg'));

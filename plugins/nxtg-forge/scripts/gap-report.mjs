@@ -22,12 +22,14 @@ export const BEGIN = '<!-- forge-required: gap-analysis v1 -->';
 export const END = '<!-- /forge-required -->';
 export const DIMENSION_NAMES = ['Testing', 'Documentation', 'Security', 'Architecture', 'Performance'];
 const SOURCE_EXT = new Set(['.py', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '.rs', '.go']);
+// Source files of languages that these checks cannot read. They are named, so that a zero is not taken for "clean".
+const OTHER_EXT = new Set(['.java', '.kt', '.kts', '.scala', '.rb', '.php', '.cs', '.fs', '.swift', '.m', '.c', '.h', '.cc', '.cpp', '.hpp', '.ex', '.exs', '.erl', '.hs', '.ml', '.clj', '.dart', '.lua', '.r', '.jl', '.zig', '.vue', '.svelte']);
 const EXCLUDED = new Set(['node_modules', 'dist', 'build', 'out', 'target', 'coverage', 'vendor', '.venv', 'venv', '__pycache__', '.git', '.forge', '.claude', '.next', '.turbo', '.tox', 'site-packages']);
-const LARGE_LINES = 300;
+export const LARGE_LINES = 300;
 const LARGE_BYTES = 1024 * 1024;
 const MAX_FILES = 20000;
 
-const isTestPath = (p) => /(^|\/)(__tests__|tests?)\//.test(p) || /(^|\/)test_[^/]*\.py$|_test\.(py|go)$|\.(test|spec)\.[cm]?[jt]sx?$/.test(p);
+export const isTestPath = (p) => /(^|\/)(__tests__|tests?)\//.test(p) || /(^|\/)test_[^/]*\.py$|_test\.(py|go)$|\.(test|spec)\.[cm]?[jt]sx?$/.test(p);
 const isConfig = (p) => /\.config\.[cm]?[jt]s$|(^|\/)(setup|conftest|noxfile)\.py$/.test(p);
 const stem = (p) => basename(p).replace(/\.[^.]+$/, '').replace(/\.(test|spec)$/, '').replace(/^test_/, '').replace(/_test$/, '');
 
@@ -52,6 +54,13 @@ export function listFiles(root) {
   return files;
 }
 
+// The line where the test module of a Rust file starts. It stands at the end of the file by convention.
+function rustTests(text) {
+  const lines = text.split('\n');
+  const at = lines.findIndex((l, i) => /^#\[cfg\(test\)\]/.test(l) && /^(#\[.*\]\s*)?(pub(\([a-z]+\))?\s+)?mod\s+\w+\s*\{/.test(lines.slice(i + 1, i + 4).find((n) => !/^#\[[^\]]*\]\s*$/.test(n)) ?? ''));
+  return at < 0 ? Infinity : at;
+}
+
 // Reads the facts every dimension's check needs. Pure checks below take this, so tests can feed it.
 export function scan(root) {
   const files = listFiles(root);
@@ -60,7 +69,7 @@ export function scan(root) {
   const code = files.filter((p) => SOURCE_EXT.has(extname(p)));
   const source = code.filter((p) => !isTestPath(p) && !isConfig(p)).map((p) => {
     const t = text(p) ?? '';
-    return { path: p, lines: t ? t.split('\n').length : 0, text: t };
+    return { path: p, lines: t ? t.split('\n').length : 0, text: t, testFrom: extname(p) === '.rs' ? rustTests(t) : Infinity };
   });
   const read = (p) => text(p);
   let deps = null;
@@ -76,6 +85,7 @@ export function scan(root) {
     files,
     source,
     tests: code.filter((p) => isTestPath(p)),
+    others: Object.entries(files.map((p) => extname(p).toLowerCase()).filter((e) => OTHER_EXT.has(e)).reduce((n, e) => ({ ...n, [e]: (n[e] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]),
     hasReadme: files.some((p) => /^readme(\.md|\.rst|\.txt)?$/i.test(p)),
     hasChangelog: files.some((p) => /^(changelog|changes|history)(\.md|\.rst|\.txt)?$/i.test(p)),
     envFiles: files.filter((p) => /(^|\/)\.env(\.[^/]*)?$/.test(p) && !/\.(example|sample|template)$/.test(p)),
@@ -85,40 +95,84 @@ export function scan(root) {
 }
 
 const loc = (f, i) => `\`${f.path}:${i + 1}\``;
-const firstHits = (source, re, { skipTests = true } = {}) => {
+export const firstHits = (source, re, { skipTests = true } = {}) => {
   const hits = [];
   for (const f of source) {
     if (skipTests && isTestPath(f.path)) continue;
-    f.text.split('\n').forEach((l, i) => { if (re.test(l)) hits.push({ f, i, line: l }); });
+    f.text.split('\n').forEach((l, i) => { if (i < (f.testFrom ?? Infinity) && re.test(l)) hits.push({ f, i, line: l }); });
   }
   return hits;
 };
 
-// Public definitions without a docstring (Python) or doc comment (JS/TS).
-function undocumented(source) {
+/** The languages whose public names and comments these checks can read. */
+export const languageOf = (path) => ({ '.py': 'Python', '.rs': 'Rust', '.go': 'Go' })[extname(path)] ?? (/\.[cm]?tsx?$/.test(path) ? 'TypeScript' : /\.[cm]?jsx?$/.test(path) ? 'JavaScript' : null);
+
+// Is the comment that ends on line j a documentation comment (it starts with two stars)?
+function docBlock(lines, j) {
+  if (!/\*\/\s*$/.test(lines[j] ?? '')) return false;
+  for (const end = Math.max(0, j - 400); j > end && !lines[j].includes('/*');) j--;
+  return lines[j].includes('/**');
+}
+// Python: the first statement after the head of a def or class, which can go over several lines.
+function pythonDoc(lines, i) {
+  let depth = 0, j = i;
+  for (; j < lines.length && j < i + 60; j++) {
+    const l = lines[j].slice(0, 2000).replace(/(["'])(?:\\.|(?!\1)[^\\])*\1/g, '""').replace(/#.*$/, '');
+    for (let k = 0; k < l.length; k++) {
+      if ('([{'.includes(l[k])) depth++; else if (')]}'.includes(l[k])) depth--;
+      else if (l[k] === ':' && depth === 0) {
+        if (l.slice(k + 1).trim()) return /^\s*[rRuU]?""/.test(l.slice(k + 1)); // the body stands on the same line
+        for (j++; j < lines.length && /^\s*(#.*)?$/.test(lines[j]); j++);
+        return /^\s*[rRuU]?("""|'''|"|')/.test(lines[j] ?? '');
+      }
+    }
+  }
+  return false;
+}
+const back = (lines, i, skip) => { let j = i - 1; while (j >= 0 && skip.test(lines[j])) j--; return j; };
+// Rust: the line above the attributes of an item. One attribute can go over several lines.
+function aboveAttributes(lines, i) {
+  let j = i - 1;
+  while (j >= 0 && /\]\s*$/.test(lines[j]) && !/^\s*\/\//.test(lines[j])) {
+    let k = j;
+    while (k > 0 && j - k < 40 && !/^\s*#\[/.test(lines[k])) k--;
+    if (!/^\s*#\[/.test(lines[k]) || /^\s*#\[doc\b/.test(lines[k])) break;
+    j = k - 1;
+  }
+  return j;
+}
+const PUBLIC = {
+  Python: [/^(?:async\s+def|def|class)\s+([A-Za-z]\w*)/, (lines, i) => pythonDoc(lines, i)],
+  JavaScript: [/^export\s+(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:function\s*\*?|class|interface|type|const\s+enum|enum|const)\s+([A-Za-z_$][\w$]*)/, (lines, i) => docBlock(lines, back(lines, i, /^\s*(@\w.*)?$/))],
+  Rust: [/^\s*pub\s+(?:(?:async|unsafe|const|extern\s+"[^"]*")\s+)*(?:fn|struct|enum|union|trait|type|const|static)\s+([A-Za-z_]\w*)/, (lines, i) => { const j = aboveAttributes(lines, i); return /^\s*(\/\/\/|#\[doc\b)/.test(lines[j] ?? '') || docBlock(lines, j); }],
+  Go: [/^(?:func\s+(?:\((?:\w+\s+)?\*?[A-Z]\w*(?:\[[^\]]*\])?\)\s*)?|type\s+|var\s+|const\s+)([A-Z]\w*)/, (lines, i) => { const j = back(lines, i, /^\/\/(go:|nolint)/); return /^\/\//.test(lines[j] ?? '') || /\*\/\s*$/.test(lines[j] ?? ''); }],
+};
+PUBLIC.TypeScript = PUBLIC.JavaScript;
+
+/** Every public name of the source, and whether it has the comment that its language uses for documentation. */
+export function publicNames(source) {
   const out = [];
   for (const f of source) {
+    const [name, documented] = PUBLIC[languageOf(f.path)] ?? [];
+    if (!name) continue;
     const lines = f.text.split('\n');
-    const ext = extname(f.path);
-    lines.forEach((l, i) => {
-      if (ext === '.py') {
-        const m = l.match(/^(def|class)\s+([A-Za-z]\w*)/);
-        if (!m) return;
-        let j = i + 1;
-        while (j < lines.length && !/:\s*(#[^]*)?$/.test(lines[j - 1]) && j < i + 12) j++;
-        while (j < lines.length && lines[j].trim() === '') j++;
-        if (!/^\s*[rRbBuU]?("""|''')/.test(lines[j] ?? '')) out.push({ f, i, name: m[2] });
-      } else if (/^\.[cm]?[jt]sx?$/.test(ext)) {
-        const m = l.match(/^export\s+(default\s+)?(async\s+)?(function|class)\s+([A-Za-z_$][\w$]*)/);
-        if (!m) return;
-        let j = i - 1;
-        while (j >= 0 && lines[j].trim() === '') j--;
-        if (!/\*\/\s*$/.test(lines[j] ?? '')) out.push({ f, i, name: m[4] });
-      }
-    });
+    lines.forEach((l, i) => { const m = i < (f.testFrom ?? Infinity) && l.match(name); if (m) out.push({ f, i, name: m[1], documented: documented(lines, i) }); });
   }
   return out;
 }
+const undocumented = (source) => publicNames(source).filter((n) => !n.documented);
+
+/** Source files without a test file of the same name. Rust keeps unit tests in the source file itself. */
+export function untested(s) {
+  const testStems = new Set(s.tests.map(stem));
+  return s.source.filter((f) => !testStems.has(stem(f.path)) && !(extname(f.path) === '.rs' && f.text.includes('#[cfg(test)]')))
+    .sort((a, b) => b.lines - a.lines || a.path.localeCompare(b.path));
+}
+export const SECRET = /(password|passwd|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*["'][^"'\s]{8,}["']/i;
+const call = /\beval\s*\(|\bos\.system\s*\(|shell\s*=\s*True|\.innerHTML\s*=|\bexec\s*\(\s*["'a-zA-Z_]/;
+const afterChildProcess = (l) => l.includes('child_process') && /\bexec\s*\(/.test(l.slice(l.indexOf('child_process')));
+export const DANGEROUS = { test: (l) => call.test(l) || afterChildProcess(l) };
+export const MARKER = /\b(TODO|FIXME|HACK|XXX)\b/;
 
 // Pure: scanned facts in, five dimension rows and the recommendations out.
 export function analyze(s) {
@@ -127,14 +181,12 @@ export function analyze(s) {
   const add = (dim, finding, rec) => { rows.push({ dim, finding }); if (rec) recs.push(rec); };
 
   // Testing
-  if (!s.source.length) add('Testing', 'nothing found: no source files to check');
+  if (!s.source.length) add('Testing', s.others?.length ? `not checked: these checks read Python, TypeScript, JavaScript, Rust and Go, and this project has ${s.others.slice(0, 3).map(([e, n]) => `${n} ${e}`).join(', ')} file(s)` : 'nothing found: no source files to check');
   else {
-    const testStems = new Set(s.tests.map(stem));
-    const untested = s.source.filter((f) => !testStems.has(stem(f.path)) && !(extname(f.path) === '.rs' && f.text.includes('#[cfg(test)]')))
-      .sort((a, b) => b.lines - a.lines || a.path.localeCompare(b.path));
-    if (!untested.length) add('Testing', `nothing found: all ${s.source.length} source files have a matching test file`);
-    else add('Testing', `${untested.length} of ${s.source.length} source files have no matching test file; largest: \`${untested[0].path}\` (${untested[0].lines} lines)`,
-      `Add tests for \`${untested[0].path}\` (${untested[0].lines} lines, no matching test file).`);
+    const without = untested(s);
+    if (!without.length) add('Testing', `nothing found: all ${s.source.length} source files have a matching test file`);
+    else add('Testing', `${without.length} of ${s.source.length} source files have no matching test file; largest: \`${without[0].path}\` (${without[0].lines} lines)`,
+      `Add tests for \`${without[0].path}\` (${without[0].lines} lines, no matching test file).`);
   }
 
   // Documentation
@@ -150,10 +202,8 @@ export function analyze(s) {
         : 'Add a CHANGELOG that records each release.');
 
   // Security
-  const secrets = firstHits(s.source, /(password|passwd|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*["'][^"'\s]{8,}["']/i);
-  const call = /\beval\s*\(|\bos\.system\s*\(|shell\s*=\s*True|\.innerHTML\s*=|\bexec\s*\(\s*["'a-zA-Z_]/;
-  const afterChildProcess = (l) => l.includes('child_process') && /\bexec\s*\(/.test(l.slice(l.indexOf('child_process')));
-  const dangerous = firstHits(s.source, { test: (l) => call.test(l) || afterChildProcess(l) });
+  const secrets = firstHits(s.source, SECRET);
+  const dangerous = firstHits(s.source, DANGEROUS);
   const sec = [];
   if (s.envFiles.length) sec.push(`${s.envFiles.length} .env file(s) tracked: \`${s.envFiles[0]}\``);
   if (secrets.length) sec.push(`${secrets.length} possible hardcoded secret(s), first ${loc(secrets[0].f, secrets[0].i)}`);
@@ -166,7 +216,7 @@ export function analyze(s) {
 
   // Architecture
   const large = s.source.filter((f) => f.lines > LARGE_LINES).sort((a, b) => b.lines - a.lines || a.path.localeCompare(b.path));
-  const todos = firstHits(s.source, /\b(TODO|FIXME|HACK|XXX)\b/);
+  const todos = firstHits(s.source, MARKER);
   const arch = [];
   if (large.length) arch.push(`${large.length} source file(s) over ${LARGE_LINES} lines, largest \`${large[0].path}\` (${large[0].lines})`);
   if (todos.length) arch.push(`${todos.length} TODO/FIXME/HACK marker(s), first ${loc(todos[0].f, todos[0].i)}`);

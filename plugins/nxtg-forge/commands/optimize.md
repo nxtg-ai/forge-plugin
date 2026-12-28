@@ -46,23 +46,23 @@ When the Task tool is available, spawn 3 parallel agents for the analysis phase:
 ```
 Task(
   subagent_type: "detective",
-  prompt: "Analyze code quality: find files >300 lines, count 'as any' casts,
-           find 'as unknown' assertions, find console.log in production code
-           (exclude test files), count TODO/FIXME/HACK comments. Read-only."
+  prompt: "Analyze code quality: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" files types prints markers`
+           for files over 300 lines, places where the type check is switched off, prints and TODO/FIXME/HACK
+           comments, in each language of the project. Read the places that matter. Read-only."
 )
 
 Task(
   subagent_type: "performance",
-  prompt: "Analyze dependency health: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" outdated`, check for unused deps
+  prompt: "Analyze dependency health. For an npm project: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/npm-report.mjs" outdated`, check for unused deps
            (`node_modules/.bin/depcheck`, if it is installed), report bundle size from dist/ if it exists.
-           Read-only."
+           For another language read its manifest, use its own tool when it is installed, and say what
+           was not measured. Read-only."
 )
 
 Task(
   subagent_type: "detective",
-  prompt: "Analyze dead code: find exported symbols in src/ that are not imported
-           anywhere else in the codebase. List each unused export with its file
-           and line number. Read-only."
+  prompt: "Analyze dead code: find public names that are not used anywhere else in the
+           codebase, in each language of the project. List each with its file and line number. Read-only."
 )
 ```
 
@@ -71,35 +71,27 @@ run the 7 dimensions sequentially as documented below.
 
 ## Analysis Dimensions
 
-### 1. Large Files (Refactoring Candidates)
+One script gives the numbers for dimensions 1, 2, 6 and 7. It reads TypeScript, JavaScript, Python, Rust and Go, wherever the files are, and names what it did not look at. Write "not measured" for that, never 0.
 
 ```bash
-# Find files over 300 lines
-find src -name "*.ts" -not -name "*.test.ts" -not -path "*/__tests__/*" -not -path "*/node_modules/*" -exec wc -l {} + | sort -rn | head -20
+node "${CLAUDE_PLUGIN_ROOT}/scripts/source-facts.mjs" files types prints markers
 ```
 
-Report files > 300 lines as refactoring candidates with suggested splits.
+### 1. Large Files (Refactoring Candidates)
+
+`FILES`: report the files over 300 lines as refactoring candidates with suggested splits.
 
 ### 2. Type Safety
 
-```bash
-# Count 'as any' casts
-grep -rn "as any" src/ --include="*.ts" --include="*.tsx" | grep -v test | grep -v __tests__
-
-# Count type assertions
-grep -rn "as unknown" src/ --include="*.ts" --include="*.tsx" | grep -v test | grep -v __tests__
-```
+`TYPES`: the places where the type check is switched off. For TypeScript `as any`, `as unknown` and `@ts-ignore`, for Python `type: ignore`, for Rust `unsafe`, for Go `unsafe.Pointer`.
 
 ### 3. Dead Code
 
-```bash
-# Find exports that aren't imported anywhere
-# For each exported symbol, check if it's imported elsewhere
-```
-
-Use Grep to find `export` declarations, then check if they're imported in other files.
+Take the public names of the project (`export` in TypeScript and JavaScript, `pub` in Rust, a capital first letter in Go, a top-level name without `_` in Python) and check with Grep if another file uses them. For Rust the compiler already warns about unused private names.
 
 ### 4. Dependency Health
+
+These three commands are for npm projects. For another language read the manifest (`pyproject.toml`, `Cargo.toml`, `go.mod`), use its own tool when it is installed (`cargo outdated`, `pip list --outdated`, `go list -m -u all`), and write "not measured" for the rest.
 
 ```bash
 # Check for outdated dependencies
@@ -119,17 +111,13 @@ Use Grep to find repeated patterns:
 - Repeated error handling patterns
 - Duplicate type definitions
 
-### 6. Console Statements in Production
+### 6. Debug Prints in Production
 
-```bash
-grep -rn "console\.\(log\|warn\|error\|debug\)" src/ --include="*.ts" --include="*.tsx" | grep -v test | grep -v __tests__
-```
+`PRINTS`: every print outside the tests. A command-line program prints on purpose, so look at the place before you call one a leftover.
 
 ### 7. TODO/FIXME/HACK Debt
 
-```bash
-grep -rn "TODO\|FIXME\|HACK\|XXX" src/ --include="*.ts" --include="*.tsx"
-```
+`MARKERS`: the TODO, FIXME, HACK and XXX comments.
 
 ## Output Format
 
@@ -144,14 +132,13 @@ CODE SIZE
     {file}: {lines} lines - consider splitting
 
 TYPE SAFETY
-  'as any' casts: {count}
+  {what the script names for the language}: {count}
     {file}:{line} - {context}
-  Type assertions: {count}
 
 CODE QUALITY
-  Console statements: {count}
+  Debug prints left behind: {count}
   TODO/FIXME/HACK: {count}
-  Dead exports: {count}
+  Unused public names: {count}
 
 DEPENDENCIES
   Total: {count}
@@ -173,8 +160,8 @@ TOP RECOMMENDATIONS
 ## Auto-fix (`--fix`)
 
 If `--fix` is specified, apply safe optimizations:
-- Remove unused imports (if TypeScript supports it)
-- Replace `console.log` with structured logger calls
+- Remove unused imports
+- Replace a debug print that was left behind with the logger of the project, if it has one
 - Remove dead code that's clearly unused
 
 Always show what was changed and confirm before applying.

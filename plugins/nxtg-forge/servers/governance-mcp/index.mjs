@@ -82,7 +82,7 @@ export const TOOLS = [
   {
     name: "forge_run_tests",
     description:
-      "Detect the test runner (vitest/jest/pytest) and run the test suite. Returns the runner's output, and pass/fail counts for vitest and jest. May take up to 60 seconds.",
+      "Detect the test runner (vitest/jest/pytest/unittest/cargo test/go test) and run the test suite. Returns the runner's output, and pass/fail counts for all of them but pytest. May take up to 60 seconds, for cargo test and go test up to 5 minutes, because they compile first.",
     inputSchema: { type: "object", properties: {}, required: [] },
   },
   {

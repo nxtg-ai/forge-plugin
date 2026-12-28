@@ -71,7 +71,7 @@ The plugin installs an MCP governance server that provides 8 tools:
 | `forge_get_governance_health` | Composite health score (0-100, A-F grade) |
 | `forge_get_git_status` | Branch, commits, clean status |
 | `forge_get_code_metrics` | Lines, files, dependencies, test ratio |
-| `forge_run_tests` | Auto-detects runner (vitest/jest/pytest) |
+| `forge_run_tests` | Auto-detects runner (vitest/jest/pytest/unittest/cargo test/go test) |
 | `forge_security_scan` | Pattern-based secret and vulnerability detection |
 | `forge_list_checkpoints` | Saved governance snapshots |
 | `forge_get_governance_state` | Full governance state object |
