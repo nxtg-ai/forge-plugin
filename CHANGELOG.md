@@ -14,7 +14,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
-- **Drop a whole feature run in one step: `/nxtg-forge:restore last-run`.** `/nxtg-forge:feature` keeps a picture of your files before it writes anything. The undo removes what the run made and puts back what it changed or deleted. What you had before, saved in git or not, is not touched.
+- **Drop a whole feature run in one step: `/nxtg-forge:restore last-run`.** `/nxtg-forge:feature` keeps a picture of your files before it writes anything. The undo removes what the run made and puts back what it changed or deleted. What you had before the run, saved in git or not, is as it was. Two limits: what you change *while* the run works goes with it, and files that git ignores, usually `.env` too, are not covered.
 - **`/nxtg-forge:init` offers Claude Code's own rules for secret files.** They stop more than a guard can, for example `cat .env`. Init shows the six lines and what stops working, and your own yes to that one question is what writes them: Claude has no command for it. They hold in all your projects. A copy of the file is kept, and the page on the guards says how to take the lines back.
 - The secret guard also looks at the Grep tool, when it names a secret file, a folder such as `.ssh`, or a pattern such as `.env*`. It refuses a search with more than 60 patterns.
 
@@ -27,7 +27,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Fixed
 
-- **What `/nxtg-forge:feature` builds arrives in your project.** Its builder and testing agents worked in separate copies of the project. Such a copy starts from the code on GitHub, so it had neither your latest commits nor the plan, and nothing told Claude to bring the files back. The quality check then looked at your project without the feature. Affected are versions 3.3.0 to 3.14.22. Files of earlier runs may still be in `.claude/worktrees/`; `git worktree list` names the copies.
+- **What `/nxtg-forge:feature` builds arrives in your project.** Its builder and testing agents worked in separate copies of the project. Such a copy starts from the code on GitHub, so it had neither your latest commits nor the plan, and nothing told Claude to bring the files back. The quality check then looked at your project without the feature. Affected are versions 3.3.0 to 3.14.22. Files of earlier runs may still be in `.claude/worktrees/`, and an agent may have made commits there. The page on [restore](docs/commands/restore.md#files-of-runs-before-v3150) says how to look, and how to delete a copy and its branch.
 - Agents that work at the same time do not write over each other's files. Forge refuses to write a whole file that another agent of the session wrote. The page on the feature command says what stays open.
 - On a system without `jq` and with an older BusyBox, the four guards refused every call. They read the call now.
 - The Oracle agent and the skill `verify-governance` find the goal that `/nxtg-forge:init` wrote. They looked for it under another name.

@@ -40,7 +40,7 @@ Without this command, restoring means remembering which checkpoint file to read,
 
 - removes the files that the run made, with the folders it made for them,
 - puts back the files that it changed or deleted, byte for byte, with their permissions, and what was staged in git,
-- touches nothing else. What you had before the run is as it was, saved in git or not.
+- touches nothing else. What you had before the run is as it was, saved in git or not, with the two limits below: your changes *while* the run works, and files that git ignores.
 
 It works on files, not on git: it makes no commit, and it changes no branch and no stash. A copy of what it dropped stays in `.git/forge-undo`; the command names the folder.
 
@@ -51,6 +51,25 @@ It works on files, not on git: it makes no commit, and it changes no branch and 
 - **A commit made during the run stays.** The agents are told not to commit.
 - **Not possible** in a project without git, with more than 50,000 files, or with more than 1 GB of them. The feature command says so before it starts. A repository inside yours is not in the picture.
 - **Only the last run**, and for 7 days at most. The picture is in the folder `.git/forge-undo`, readable for you alone, and never pushed. It takes about as much room as the files of the project; the feature command names the size.
+
+### Files of runs before v3.15.0
+
+From v3.3.0 to v3.14.22 the agents of `/nxtg-forge:feature` worked in copies of the project, and their files stayed there. `restore last-run` does not know these copies. To look, run this in your project:
+
+```bash
+git worktree list                                             # a line with .claude/worktrees/ is such a copy; its branch stands in [ ]
+git -C .claude/worktrees/<name> status --short                # files that the agent changed and did not commit
+git -C .claude/worktrees/<name> log --oneline <your branch>..HEAD   # commits that the agent made there
+```
+
+Look at both: after a commit, `status` prints nothing although there is work in the copy. Take over what you want to keep. Then, to delete a copy:
+
+```bash
+git worktree remove --force .claude/worktrees/<name>   # deletes the copy, with the files in it that are not committed
+git branch -D <branch of the copy>                     # the branch stays until you delete it, and its commits with it
+```
+
+If git says that the copy is locked, run `git worktree unlock .claude/worktrees/<name>` first, but only when no Claude Code session still works in it.
 
 ## When to Use It
 
