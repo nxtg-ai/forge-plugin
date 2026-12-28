@@ -30,6 +30,7 @@ describe('what the script says', () => {
     ['Python in its own environment', { 'requirements.txt': 'pytest\n', '.venv/bin/python': '' }, '.venv/bin/python -m pytest -q', 'none set up'],
     ['Python with unittest', { 'setup.py': '', 'tests/test_a.py': '' }, 'python3 -m unittest', 'none set up'],
     ['Go', { 'go.mod': 'module a\n' }, 'go test ./...', 'go vet ./...'],
+    ['Java with Maven', { 'pom.xml': '<project/>' }, 'mvn test', 'mvn test-compile'],
     ['TypeScript with Vitest', { 'package.json': pkg({}), 'tsconfig.json': '{}', 'node_modules/.bin/vitest': '', 'node_modules/.bin/tsc': '' }, 'node_modules/.bin/vitest run', 'node_modules/.bin/tsc --noEmit'],
     ['Jest', { 'package.json': pkg({}), 'node_modules/.bin/jest': '' }, 'node_modules/.bin/jest', 'none set up'],
     ['another npm script', { 'package.json': pkg({ scripts: { test: 'node --test' } }) }, 'npm test', 'none set up'],
@@ -62,6 +63,17 @@ describe('what the script says', () => {
   });
   it('the parts of a workspace run from its root', () => {
     expect(all(said({ 'Cargo.toml': '[workspace]\n', 'crates/a/Cargo.toml': '', 'crates/b/Cargo.toml': '', 'py/setup.py': '' }))).toEqual(['cargo test', 'python3 -m pytest -q']);
+  });
+  it('Maven modules run from the root pom.xml and a nested pom.xml stands on its own', () => {
+    const out = said({ 'pom.xml': '<project/>', 'services/a/pom.xml': '<project/>', 'services/b/pom.xml': '<project/>' });
+    expect(all(out)).toEqual(['mvn test']);
+    expect(out).toMatch(/one file or name: +mvn test -Dtest="<pattern>"/);
+    expect(out).toMatch(/type check: +mvn test-compile/);
+    expect(out).toMatch(/new tests go: +src\/test\/java, in the package of the class, as NameTest\.java/);
+    expect(out).not.toMatch(/with coverage:|watch:/);
+    const nested = said({ 'services/a/pom.xml': '<project/>' });
+    expect(all(nested)).toEqual(['mvn test']);
+    expect(nested).toContain('Java, in the folder "services/a"');
   });
 });
 
