@@ -127,7 +127,7 @@ When the user selects Continue:
    - Branch name
    - Orchestrator task board (pending/active/blocked)
    - Master plan progress
-   - Drift status (aligned or drifting)
+   - Drift status (aligned, drifting, or not measured when `vision_alignment` is null)
    - Smart recommendations
 
 7. Wait for user input on what to work on next

@@ -66,7 +66,7 @@ Full detail: [reference/concepts.md](reference/concepts.md).
 
 ## The real `forge` CLI surface
 
-Verbs in the shipped Rust binary, forge 1.8.9 (`forge --help` lists them):
+Verbs in the shipped Rust binary, forge 1.9.1 (`forge --help` lists them):
 
 ```
 init · plan · status · run · start · sync · mcp · dashboard · doctor · pod · verify · uat · ship · allow · config · uninstall

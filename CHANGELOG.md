@@ -16,6 +16,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **Seven commands work for more than TypeScript.** `gap-analysis`, `optimize`, `docs-status`, `docs-audit`, `docs-update`, `report` and `status-enhanced` searched for `*.ts` files, most of them only in `src/`, so a project in another language got zeros. They read TypeScript, JavaScript, Python, Rust and Go now, wherever the files are, and they name the files that they cannot read. `docs-update --jsdoc` writes the comment in the form of the language.
 - **`forge_run_tests` runs `cargo test`, `go test` and Python's unittest, with counts.** When a Rust or Go test program does not compile or crashes, it says so and gives no numbers. These two may take up to 5 minutes, because they compile first.
 - The table of `/nxtg-forge:gap-analysis` counts more public names without a documentation comment than before: interfaces, types and constants of TypeScript, and the public names of Rust and Go. The code in the test module of a Rust file no longer counts as source.
+- The pages follow forge 1.9.1, which is the version to use now: every way to start a task checks its files, `forge run` and `forge start` have exit codes, a `CLAUDE.md` that you wrote yourself stays, and the default brain measures drift. Where nothing was measured, the status commands say so.
 - The search for possible secrets in `/nxtg-forge:gap-analysis` gives the file and the line, and not the text of the line.
 
 ### Fixed

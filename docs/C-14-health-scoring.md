@@ -79,9 +79,9 @@ The governance checker examines 5 dimensions:
 - Every knowledge finding is Info, not a deduction.
 
 ### 5. Drift Detection
-- Compares completed tasks against SPEC.md (or `.forge/plan.md` when there is no SPEC.md)
-- Uses the configured AI brain (OpenAI or rule-based) to assess alignment
-- Drift score of 0.0 = perfect alignment, 1.0 = completely diverged
+- Compares completed tasks against SPEC.md
+- Uses the configured brain: the rule-based one compares words and names the tasks that do not match, the OpenAI one asks the model
+- Drift score of 0.0 = perfect alignment, 1.0 = completely diverged. Without a SPEC.md or a completed task it is not measured and takes no points off
 
 ## Improving Your Score
 

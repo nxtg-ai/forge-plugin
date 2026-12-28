@@ -6,11 +6,11 @@ Forge solves this by turning independent AI tools into a coordinated team. Forge
 
 ## How Forge Solves It
 
-**Task decomposition.** You write a SPEC.md describing what you want built. `forge plan --generate` reads it and decomposes it into a dependency-aware task graph. Tasks have IDs, acceptance criteria and dependency chains. With the OpenAI brain, a task also names the files it will change; the rule-based brain names none.
+**Task decomposition.** You write a SPEC.md describing what you want built. `forge plan --generate` reads it and decomposes it into a dependency-aware task graph. Tasks have IDs, acceptance criteria and dependency chains. A task can also name the files it will change: with the rule-based brain from a line `Files: src/a.rs, src/b.rs` under the heading in SPEC.md, with the OpenAI brain from the model's answer.
 
 **Assignment by task type.** The orchestrator assigns tasks to a tool based on task type. With the rule-based brain, architecture, design, planning and review go to Claude; implementation goes to Codex; testing and documentation go to the `gemini` agent, which runs Antigravity CLI (`agy`). When the preferred tool is not installed, tasks are spread round-robin across the tools you have. Verification tasks go to a different agent than the one that built the work. You can override assignments.
 
-**File locking.** When an agent claims a task through MCP, or you start one with `forge run --task <id> --agent <name>`, Forge locks the files that the task names. A claim of another task that names one of them is refused until the first task is complete. The lock is a rule between tasks, not a lock on the disk. `forge run` without a task, `forge start` and the dashboard do not check it yet before they start a task.
+**File locking.** When a task starts, Forge locks the files that it names. Every way to start a task checks this, in one project on one computer: a claim through MCP, `forge run`, `forge start` and the dashboard. A task that names a file of a running task waits, and a claim of it is refused. The files are free again when the agent has ended; a task claimed through MCP keeps them until it is finished or given back (`forge sync --give-back <TASK>`). Tasks that name no files run without the check. The lock is a rule for starting tasks: it does not stop a tool from writing a file.
 
 **Knowledge capture.** Decisions, patterns, and learnings are written to `.forge/knowledge/` and persist across sessions and tools. When Claude discovers that your API uses snake_case, that learning is available to Codex and `agy` on their next task. Context is shared, not siloed.
 
@@ -35,11 +35,11 @@ Three adapters ship today:
 | Codex   | `AGENTS.md` | none (`codex exec` starts executing at once) |
 | Antigravity (`agy`, agent id `gemini`) | `ANTIGRAVITY.md` | `"? for shortcuts"` |
 
-Each adapter's `render_config()` method writes a context file into your project root. That file contains the tool's assigned tasks, acceptance criteria, and the files it is allowed to modify. Claude Code and Codex read their file; `agy` does not auto-load project markdown, so the task prompt it is given carries the task.
+Each adapter's `render_config()` method writes a context file into your project root. A file of that name that you wrote yourself stays as it is; Forge then puts its text into `.forge/context/` and says how to include it. That file contains the tool's assigned tasks, acceptance criteria, and the files it is allowed to modify. Claude Code and Codex read their file; `agy` does not auto-load project markdown, so the task prompt it is given carries the task.
 
 The `build_command()` method constructs the right CLI invocation for headless mode. `build_command_interactive()` constructs the command for PTY mode, launching the tool's native TUI inside the dashboard.
 
-The context files are regenerated on every `forge sync` and before each dashboard session. They always reflect the current task state, so an agent picking up a new task sees up-to-date assignments and file boundaries.
+`forge sync` brings the context files up to date, and so does `forge start` when it ends. Run `forge sync` after you changed tasks, so that an agent that opens the project sees the current assignments.
 
 Adding a new AI tool means a new adapter plus a new agent type that the run, start and dashboard code dispatch on. The adapter pattern is how Forge treats Claude, Codex, and `agy` as interchangeable execution units.
 
@@ -62,7 +62,7 @@ forge start --loop
 
 **`forge dashboard --pty`** is Stargate mode. Each agent runs in a real PTY session with full terminal emulation. You see Claude's actual TUI, Codex's actual REPL, and Antigravity CLI (`agy`)'s TUI. Press `Tab` to switch panes, `i` to attach and type directly into an agent, `Esc` to detach.
 
-**`forge run`** runs tasks headlessly with no TUI. Agents execute as subprocesses. Output is captured. Good for CI/CD pipelines and unattended builds: without a terminal forge cannot ask, so run `forge --project <path> allow` there first.
+**`forge run`** runs tasks headlessly with no TUI. Agents execute as subprocesses. Output is captured. Good for CI/CD pipelines and unattended builds: without a terminal forge cannot ask, so run `forge --project <path> allow` there first, and use its [exit code](C-10-cli-commands.md#exit-codes).
 
 **`forge start --loop`** runs all pending tasks, then loops back and picks up any newly created tasks until the entire plan is complete.
 

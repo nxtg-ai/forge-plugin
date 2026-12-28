@@ -31,18 +31,19 @@ asserting behavior, because earlier docs invented CLI that never shipped (see Go
 
 ## The `forge` CLI (forge-orchestrator binary)
 
-These are the ONLY real subcommands of forge 1.8.9 (`forge --help` lists them):
+These are the ONLY real subcommands of forge 1.9.1 (`forge --help` lists them):
 
 ```bash
 forge init [--name N]  # Initialize .forge/, detect AI tools on PATH, write state.json
 forge plan             # Generate task plan from SPEC.md
 forge status [--events N]  # Task board / project state (zero-context-friendly recovery view)
 forge allow [--remove] # The user's yes to a project, before forge starts anything there (see below)
-forge run              # Execute planned tasks headlessly
+forge run              # Execute planned tasks headlessly. Exit code 0 all done, 1 failed, 3 left to somebody else
 forge start            # Run all tasks, claimed and completed automatically
 forge verify           # Run verification gate
 forge uat [finding]    # Record/inspect UAT findings
-forge sync             # Sync state with disk (task files ↔ state.json)
+forge sync             # Sync state with disk, update forge's task list in CLAUDE.md, AGENTS.md, ANTIGRAVITY.md
+forge sync --give-back <TASK>    # Free a task that an agent claimed through MCP and will not finish
 forge mcp              # Start the stdio MCP server (JSON-RPC 2.0). No subcommands.
 forge dashboard        # Launch the TUI (ratatui) dashboard; --watch only shows, it starts nothing
 forge doctor           # Health verdict: quality, release debt, drift, in one exit code
@@ -94,8 +95,8 @@ State lives in **`.forge/`** (NOT `.claude/`). Written/read by `StateManager`
               "path": "/usr/…", "available": true } ],  // AI CLIs found on PATH
   "brain": { "provider": "rule-based", "model": null },  // or "openai" + model
   "task_summary": { … },          // cached counts by status
-  "active_locks": { "<taskId>": { … } },  // files that a claimed task names; only a claim through MCP
-                                           // and `forge run --task` check them
+  "active_locks": { "<taskId>": { … } },  // files that a running task names; every way to start a
+                                           // task checks them. A task that names none runs without the check
   "agent_auth": {}, "agent_permissions": {},  // "subscription"|"api" / "safe"|"yolo"
   "git": {}, "scheduler": {},
   "dashboard_mode": "piped",      // or "pty" (Stargate)

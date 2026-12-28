@@ -73,7 +73,7 @@ ORCHESTRATOR TASK BOARD
   Pending:     {list of pending tasks from forge_get_tasks}
   In Progress: {list of in-progress tasks}
   Blocked:     {list of blocked tasks}
-  Drift:       {aligned/drifting — from forge_check_drift}
+  Drift:       {aligned / drifting / not measured (`vision_alignment` is null) — from forge_check_drift}
 
 Pending work:
   - {task from governance}

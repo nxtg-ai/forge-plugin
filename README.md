@@ -142,7 +142,7 @@ curl -fsSL https://forge.nxtg.ai/install.sh | sh
 forge init
 ```
 
-**Use forge 1.8.9 or later.** With an earlier version, a project that someone else made can start agents and scripts on your machine when you open it in the dashboard ([GHSA-hrcf-mhp6-3cc4](https://github.com/nxtg-ai/forge-orchestrator/security/advisories/GHSA-hrcf-mhp6-3cc4)). If `forge --version` prints an older one, run `brew update && brew upgrade forge` or get the newest from the [releases page](https://github.com/nxtg-ai/forge-orchestrator/releases/latest), then restart Claude Code.
+**Use forge 1.9.1 or later.** Up to 1.9.0, `forge sync` and `forge start` replaced a `CLAUDE.md`, `AGENTS.md` or `ANTIGRAVITY.md` that you had written yourself; since 1.9.1 your file stays. With a version before 1.8.9, a project that someone else made can start agents and scripts on your machine when you open it in the dashboard ([GHSA-hrcf-mhp6-3cc4](https://github.com/nxtg-ai/forge-orchestrator/security/advisories/GHSA-hrcf-mhp6-3cc4)). If `forge --version` prints an older one, run `brew update && brew upgrade forge` or get the newest from the [releases page](https://github.com/nxtg-ai/forge-orchestrator/releases/latest), then restart Claude Code.
 
 One Rust binary with no runtime dependencies. It keeps the task board, file locks and shared knowledge that separate AI tools work from.
 

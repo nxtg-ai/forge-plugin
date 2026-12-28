@@ -30,7 +30,7 @@ The default brain. No API key, no network calls, no cost.
 **Limitations:**
 - Task decomposition is structural (one task per `##` header), not semantic
 - Cannot infer implicit tasks or cross-cutting concerns
-- Drift detection returns a neutral score (semantic comparison requires an LLM)
+- Drift detection compares words, not meaning: a task that says the same in other words is named as a mismatch
 
 ## OpenAI Brain
 
@@ -88,13 +88,15 @@ You can switch between brains at any time. Switching does not affect existing ta
 forge config brain openai        # Switch to OpenAI
 forge config brain rule-based    # Switch back to free
 
-# Re-generate the plan with the new brain
+# Generate a plan with the new brain
 forge plan --generate
 ```
 
+Generate again only for a new plan: in a project that has tasks already, `forge plan --generate` adds every task a second time.
+
 ## Drift Detection
 
-The brain also powers the `forge_check_drift` MCP tool, which compares completed tasks with your `SPEC.md`. The OpenAI brain returns a drift score from 0.0 (perfect alignment) to 1.0 (total drift) with an explanation. The rule-based brain returns a neutral score since semantic comparison requires an LLM.
+The brain also powers the `forge_check_drift` MCP tool, which compares completed tasks with your `SPEC.md`. The OpenAI brain returns a drift score from 0.0 (perfect alignment) to 1.0 (total drift) with an explanation. The rule-based brain compares the words of the completed tasks with `SPEC.md` and names the tasks that do not match, with the words it missed. Neither brain reads the code. When there is too little to compare, for example no completed task, the score is `null`, which means "not measured".
 
 ## Extensibility
 
