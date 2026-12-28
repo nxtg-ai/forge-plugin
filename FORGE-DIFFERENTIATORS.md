@@ -31,7 +31,7 @@ These hooks report and never block. In all there are 29 hook registrations acros
 
 - **governance-mcp (Node.js 20+, no npm dependencies):** 8 tools.
   - A health score from 0 to 100 with a letter grade, built from 8 checks: Governance, Git Clean, Test Coverage, Type Safety, README, CLAUDE.md, File Size and Security.
-  - Git status, code metrics, a test run (Vitest, Jest, pytest, `cargo test` or `go test`, whichever the project has), checkpoints, a security scan, and a static HTML dashboard.
+  - Git status, code metrics, a test run (Vitest, Jest, pytest, unittest, `cargo test` or `go test`, whichever the project has), checkpoints, a security scan, and a static HTML dashboard.
 - **orchestrator-mcp (the `nxtg-forge-orchestrator` companion plugin, runs `forge mcp`):** 12 tools.
   - Task board: create, claim and complete.
   - Plan and state reads, knowledge capture and lookup, an event log and a health check.

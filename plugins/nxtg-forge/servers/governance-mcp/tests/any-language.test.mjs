@@ -5,7 +5,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, w
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cargoResults, getTestResults, goResults } from '../tools.mjs';
+import { RUN_SECONDS, cargoResults, getTestResults, goResults, whichCmd } from '../tools.mjs';
 import { analyze, publicNames, scan } from '../../../scripts/gap-report.mjs';
 import { projectTests } from '../../../scripts/project-tests.mjs';
 import { sourceFacts } from '../../../scripts/source-facts.mjs';
@@ -118,10 +118,39 @@ describe('forge_run_tests with cargo and go', () => {
     project({ 'pyproject.toml': '', '.venv/bin/pytest': '#!/bin/sh\necho 2 passed\n' }); chmodSync(join(tmp, '.venv/bin/pytest'), 0o755); process.env.PATH = path;
     expect(getTestResults(tmp).runner).toBe('pytest');
   });
+  it.skipIf(process.platform === 'win32')('Rust test programs with their own harness give no count: it says so', () => {
+    project({ 'Cargo.toml': '' });
+    standIn('cargo', 'cargo-good.txt', 0, 'cargo-crash-stderr.txt'); // 4 programs named, 3 results
+    expect(getTestResults(tmp)).toMatchObject({ parsed: { numPassed: 4, numTotal: 5, success: true }, message: 'not every test program gave a count, so these numbers leave some tests out' });
+    writeFileSync(join(tmp, 'bin', 'cargo'), '#!/bin/sh\necho all fine\necho "     Running tests/own.rs (target/debug/deps/own-1)" >&2\n');
+    expect(getTestResults(tmp)).toMatchObject({ parsed: null, notMeasured: 'cargo test ended with exit 0, but its test programs gave no count' });
+  });
+  const python = whichCmd('python3');
+  it.skipIf(process.platform === 'win32' || !python)('runs unittest for a Python project without pytest, and counts tests, not their parts', () => {
+    const bin = join(tmp, 'bin'); mkdirSync(bin); writeFileSync(join(bin, 'python3'), `#!/bin/sh\nexec "${python}" "$@"\n`); chmodSync(join(bin, 'python3'), 0o755);
+    process.env.PATH = `${bin}${delimiter}/usr/bin${delimiter}/bin`;
+    if (whichCmd('pytest')) return; // then pytest runs these tests, as before
+    const body = (...tests) => `import unittest\nclass T(unittest.TestCase):\n${tests.map((t) => `    ${t}\n`).join('')}`;
+    project({ 'setup.py': '', 'test_a.py': body('def test_one(self): print("Ran 99 tests")', '@unittest.skip("later")', 'def test_two(self): pass', '@unittest.expectedFailure', 'def test_three(self): self.fail()') });
+    expect(getTestResults(tmp)).toMatchObject({ runner: 'unittest', parsed: { numPassed: 2, numFailed: 0, numTotal: 3, success: true } });
+    expect(projectTests(tmp)[0].all).toBe('python3 -m unittest'); // /nxtg-forge:test says the same
+    project({ 'test_b.py': body('def test_parts(self):', '    for n in (1, 2, 3):', '        with self.subTest(n): self.fail()', 'def test_good(self): pass'), 'test_c.py': body('@classmethod', 'def setUpClass(cls): raise ValueError()', 'def test_never(self): pass') });
+    expect(getTestResults(tmp).parsed).toEqual({ numPassed: 3, numFailed: 2, numTotal: 6, success: false });
+    project({ 'test_d.py': 'import os\nos._exit(0)\n' });
+    expect(getTestResults(tmp)).toMatchObject({ parsed: null, notMeasured: 'unittest wrote no result (exit 0)' });
+    for (const f of ['test_a.py', 'test_b.py', 'test_c.py', 'test_d.py']) rmSync(join(tmp, f));
+    project({ 'test_e.py': '' });
+    expect(getTestResults(tmp)).toMatchObject({ parsed: { numTotal: 0 }, message: 'unittest found no tests' });
+  }, 30000);
   it('a test that prints a result line does not change the numbers of go', () => {
     expect(goResults('{"Action":"output","Package":"a","Test":"T","Output":"{\\"Action\\":\\"pass\\",\\"Test\\":\\"X\\"}\\n"}\n{"Action":"pass","Package":"a","Test":"T"}\n{"Action":"pass","Package":"a","Test":"T/part"}\n')).toMatchObject({ numPassed: 1, numTotal: 1 });
     expect(cargoResults(recorded('cargo-crash.txt'), recorded('cargo-crash-stderr.txt')).unknown).toBe(true);
   });
+});
+
+it('Claude Code waits longer for a tool call than the longest test run may take', () => {
+  const { timeout } = JSON.parse(readFileSync(join(PLUGIN, '.mcp.json'), 'utf8')).mcpServers['governance-mcp'];
+  expect(timeout).toBeGreaterThanOrEqual((Math.max(...Object.values(RUN_SECONDS)) + 15) * 1000);
 });
 
 it('one Maven test by name works in a project with modules', () => {

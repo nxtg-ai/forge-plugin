@@ -17,6 +17,7 @@ import { tmpdir } from "os";
 import { readProjectFile } from "./project-files.mjs";
 import { absolutePath, GIT, GIT_ARGS, statusBlocked, toolEnv } from "./project-git.mjs";
 import { hasLock, npmOnCopy } from "./project-npm.mjs";
+import { kinds } from "../../scripts/project-tests.mjs";
 // `open` is imported where it is used (generateDashboard), so the scoring functions load
 // without node_modules: /nxtg-forge:status imports getHealthScore from its `!` step.
 
@@ -730,6 +731,32 @@ export function getHealthScore(root = process.env.FORGE_PROJECT_ROOT || process.
   };
 }
 
+// `python3 -m unittest`, with its result in a file of ours. Its last line counts failed parts (subTest) and not tests, so
+// each test is counted here. An error outside of a test, as in setUpClass, counts as a failed one.
+const UNITTEST = `
+import json, sys, unittest
+out = sys.argv.pop()
+sys.argv = ["python3 -m unittest"]
+class Result(unittest.TextTestResult):
+    passed = failed = left_out = inside = 0
+    def bad(self): return len(self.failures) + len(self.errors) + len(self.unexpectedSuccesses)
+    def startTest(self, test):
+        super().startTest(test)
+        self.before = (self.bad(), len(self.skipped))
+    def stopTest(self, test):
+        super().stopTest(test)
+        bad = self.bad() - self.before[0]
+        self.inside += bad
+        if bad: self.failed += 1
+        elif len(self.skipped) == self.before[1]: self.passed += 1
+        else: self.left_out += 1
+r = unittest.main(module=None, exit=False, testRunner=unittest.TextTestRunner(resultclass=Result)).result
+failed = r.failed + r.bad() - r.inside
+with open(out, "w") as f: json.dump({"numPassed": r.passed, "numFailed": failed, "numTotal": r.passed + failed + r.left_out, "success": r.wasSuccessful()}, f)
+sys.exit(0 if r.wasSuccessful() else 1)
+`;
+// Claude Code ends a tool call after the `timeout` of this server in .mcp.json, so that number is above these.
+export const RUN_SECONDS = { compiled: 300, other: 60 };
 const PYTHON_FILES = ["pyproject.toml", "setup.py", "setup.cfg", "pytest.ini", "tox.ini", "requirements.txt"];
 
 /** The sum of the result lines of `cargo test`: one for each test program and one for the examples in the comments. */
@@ -759,7 +786,7 @@ export function goResults(stdout, stderr = "") {
 }
 
 /**
- * Auto-detect the test runner (vitest, jest, pytest, cargo test or go test) and execute the test suite.
+ * Auto-detect the test runner (vitest, jest, pytest, unittest, cargo test or go test) and execute the test suite.
  * vitest and jest write their result to a file of ours: what they print differs between versions (vitest 5 prints a
  * path, and leaves the result in the project), and a test can print too.
  * @param {string} [root] - Project root directory (defaults to FORGE_PROJECT_ROOT or cwd)
@@ -777,28 +804,33 @@ export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.
   const [runner, program, args] =
     [["vitest", ["run", "--reporter=json"]], ["jest", ["--json"]]]
       .map(([name, a]) => [name, installed("node_modules", ".bin", name), a]).find(([, p]) => p) ??
-    (compiled ? [compiled[1], whichCmd(compiled[2]), compiled[3]] : ["pytest", pytest, ["--tb=short", "-q"]]);
+    (compiled ? [compiled[1], whichCmd(compiled[2]), compiled[3]]
+      : !pytest && kinds(appRoot).some((k) => k.language === "Python" && k.all?.endsWith("-m unittest"))
+        ? ["unittest", installed(".venv", "bin", "python") ?? whichCmd("python3"), ["-c", UNITTEST]] : ["pytest", pytest, ["--tb=short", "-q"]]);
   const without = (notMeasured, raw = null) => ({ runner, raw, parsed: null, notMeasured });
   if (!program) return compiled ? without(`${compiled[2]} is not on the PATH`) : { runner: null, message: "No test runner detected" };
   const blocked = toolsMissing([]);
   if (blocked) return without(blocked);
 
-  const seconds = compiled && runner === compiled[1] ? 300 : 60; // these two compile the project first
-  const dir = ["vitest", "jest"].includes(runner) ? mkdtempSync(join(tmpdir(), "forge-tests-")) : null;
+  const seconds = compiled && runner === compiled[1] ? RUN_SECONDS.compiled : RUN_SECONDS.other; // these two compile the project first
+  const dir = ["vitest", "jest", "unittest"].includes(runner) ? mkdtempSync(join(tmpdir(), "forge-tests-")) : null;
   try {
     const file = dir && join(dir, "result.json");
-    const r = spawnTied(program, [...args, ...(file ? [`--outputFile=${file}`] : [])], { cwd: appRoot, env: testEnv, encoding: "utf8", timeout: seconds * 1000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    const r = spawnTied(program, [...args, ...(!file ? [] : runner === "unittest" ? [file] : [`--outputFile=${file}`])], { cwd: appRoot, env: testEnv, encoding: "utf8", timeout: seconds * 1000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
     const said = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
     if (r.error) return without(r.error.code === "ETIMEDOUT" ? `the tests took over ${seconds} s` : `${runner} could not run (${r.error.code})`, said.slice(-2000) || null);
     if (runner === "cargo test" || runner === "go test") {
       const { text, ...n } = runner === "go test" ? goResults(r.stdout ?? "", r.stderr ?? "") : { text: said, ...cargoResults(r.stdout ?? "", r.stderr ?? "") };
       // A program that did not compile, or that crashed, leaves no result: then the numbers are not the whole truth.
       if (r.status !== 0 && (n.unknown || !n.numFailed)) return without(`${runner} ended with exit ${r.signal ?? r.status}, and not every test program gave a result`, text.slice(-2000) || null);
+      // A program with a harness of its own (harness = false) passes and prints no count.
+      if (n.unknown && !n.numTotal) return without(`${runner} ended with exit 0, but its test programs gave no count`, text.slice(-2000) || null);
       const parsed = { numPassed: n.numPassed, numFailed: n.numFailed, numTotal: n.numTotal, success: r.status === 0 };
-      return { runner, raw: text.slice(-2000), parsed, ...(n.numTotal ? {} : { message: `${runner} found no tests` }) };
+      return { runner, raw: text.slice(-2000), parsed, ...(n.unknown ? { message: "not every test program gave a count, so these numbers leave some tests out" } : n.numTotal ? {} : { message: `${runner} found no tests` }) };
     }
     if (!file) return { runner, raw: said.split("\n").slice(-5).join("\n").slice(-2000), parsed: null };
     let result; try { result = JSON.parse(readFileSync(file, "utf8")); } catch { return without(`${runner} wrote no result (exit ${r.status})`, said.slice(-2000) || null); }
+    if (runner === "unittest") return { runner, raw: said.slice(-2000), parsed: result, ...(result.numTotal ? {} : { message: "unittest found no tests" }) };
     // Counted test by test: the sum that vitest 0 and 1 give has the skipped tests among the passed ones.
     const each = (result.testResults ?? []).flatMap((f) => f.assertionResults ?? []);
     const { numFailedTests: numFailed, numTotalTests: numTotal, success } = result;

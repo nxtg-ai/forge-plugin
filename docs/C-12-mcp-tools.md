@@ -81,13 +81,13 @@ Get code metrics: source file count, test file count, test coverage percentage, 
 
 ### forge_run_tests
 
-Detect the test runner (vitest, jest, pytest, `cargo test` or `go test`) and execute the test suite. May take up to 60 seconds; `cargo test` and `go test` compile first and may take up to 5 minutes.
+Detect the test runner (vitest, jest, pytest, unittest when pytest is not installed, `cargo test` or `go test`) and execute the test suite. May take up to 60 seconds; `cargo test` and `go test` compile first and may take up to 5 minutes.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | *(none)* | | | No input parameters |
 
-**Returns:** The runner, the end of its output, and for all but pytest the counts: passed, failed, total. For pytest the counts are in the output. When the tests cannot run, or a Rust or Go test program did not compile or crashed, `notMeasured` says why and there are no counts.
+**Returns:** The runner, the end of its output, and for all but pytest the counts: passed, failed, total. For pytest the counts are in the output. When the tests cannot run, or a Rust or Go test program did not compile or crashed, `notMeasured` says why and there are no counts. When a Rust test program with its own harness gives no count, `message` says that the numbers leave it out.
 
 ### forge_list_checkpoints
 
