@@ -46,7 +46,7 @@ Builder is NOT for exploration or planning. If you don't know what to build yet,
 
 Builder works in your project folder. It sees your latest commits and your unsaved changes, and its files are where you expect them.
 
-- **Drop a whole run in one step.** `/nxtg-forge:feature` keeps a picture of your files before it writes anything. `/nxtg-forge:restore last-run` puts back every file that the run changed or deleted and removes the ones it made. What you had before is not touched, saved in git or not. The details are on the page of [restore](../commands/restore.md).
+- **Drop a whole run in one step.** `/nxtg-forge:feature` keeps a picture of your files before it writes anything. `/nxtg-forge:restore last-run` puts back every file that the run changed or deleted and removes the ones it made. What you had before the run, saved in git or not, is as it was. Two limits: what you change *while* the run works goes with it, and files that git ignores, usually `.env` too, are not covered. The details are on the page of [restore](../commands/restore.md).
 - **Agents that work at the same time.** See [what Forge refuses, and what stays open](../commands/feature.md#tips--gotchas).
 - **A copy of its own.** If you want one, ask for it ("use the builder in a worktree"). Such a copy starts from the code on GitHub, not from your latest commit, and you bring the result back yourself.
 
