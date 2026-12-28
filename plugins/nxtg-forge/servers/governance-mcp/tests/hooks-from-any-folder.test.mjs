@@ -49,7 +49,7 @@ it('hooks.json has the lines that this test is about', () => {
   expect(guards.map((l) => `${script(l)} ${l.matcher}`).sort()).toEqual([
     'security-command-guard Bash|PowerShell',
     ...['Edit', 'NotebookEdit', 'Write'].map((t) => `security-injection-guard ${t}`),
-    ...['Edit', 'NotebookEdit', 'Read', 'Write'].map((t) => `security-secret-shield ${t}`),
+    ...['Edit', 'NotebookEdit', 'Read|Grep', 'Write'].map((t) => `security-secret-shield ${t}`),
     ...['Edit', 'NotebookEdit', 'Write'].map((t) => `security-sql-guard ${t}`),
   ]);
   for (const mode of ['guard', 'auto', 'gate']) expect(taskLine(mode), mode).toBeTruthy();

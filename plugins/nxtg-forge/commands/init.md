@@ -159,7 +159,19 @@ This project uses NXTG-Forge for AI-powered development governance.
 - **Governance:** Project state tracked in .claude/governance.json
 ```
 
-### Step 6: Success Message
+### Step 6: Offer Claude Code's own rules for secret files
+
+Forge's guards cannot see everything: a shell command such as `cat .env`, for example. Claude Code has rules of its own for that, in the user's settings. A plugin cannot set them. Offer them once:
+
+1. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/secret-rules.mjs" show` and show the user all of it down to `STATE:`: the exact lines, that they hold in every project, what stops working, what stays open, and how to take them back.
+2. If `STATE:` says that there is nothing to ask, tell the user why and go on to Step 7.
+3. Ask with AskUserQuestion, this one question alone: the text after `QUESTION:` and the two options after `OPTION:`, word for word and in that order. Recommend neither.
+4. You do not write the lines, and there is no command for you to do it. The user's yes does: a hook of Forge then adds the lines and tells you the result. Show that result to the user. After any other answer nothing is written; go on to Step 7.
+5. If the user said yes and no result of Forge came with the answer (hooks can be switched off), say that nothing was changed and show the lines again, for the user to paste. Never edit the settings yourself.
+
+If no one can be asked (a non-interactive run such as `claude -p`, or AskUserQuestion is unavailable), skip this step and say in one line that `/nxtg-forge:init` can offer the rules in a normal session.
+
+### Step 7: Success Message
 
 ```
 NXTG-Forge is ready!

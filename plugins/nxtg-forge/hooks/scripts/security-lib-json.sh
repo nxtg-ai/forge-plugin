@@ -34,7 +34,8 @@ security_json_field() {
                 if (i < from || i + len > from + 400) { from = i; window = substr(buf, i, 400) }
                 return substr(window, i - from + 1, len)
             }
-            { buf = buf (NR > 1 ? "\n" : "") $0 }
+            NR > 1 { buf = buf "\n" } # not buf (...): an older busybox takes that for a function
+            { buf = buf $0 }
             END {
                 pat = "\"" key "\"[ \t\r\n]*:[ \t\r\n]*\""
                 if (!match(buf, pat)) exit 0

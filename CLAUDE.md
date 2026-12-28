@@ -25,7 +25,7 @@ plugins/nxtg-forge/
 ├── commands/                 # 24 slash commands (*.md)
 ├── agents/                   # 33 agent definitions (*.md)
 ├── skills/                   # 27 skill directories (*/SKILL.md)
-├── hooks/                    # 15 hook scripts + 2 shared libraries (bash)
+├── hooks/                    # 16 hook scripts + 2 shared libraries (bash)
 │   ├── hooks.json            # Hook trigger definitions
 │   └── scripts/              # Hook scripts + shared libs (lib.sh, security-lib-json.sh)
 └── servers/
@@ -106,12 +106,12 @@ plugins/nxtg-forge/
 
 **Format:** `SKILL.md` with YAML frontmatter (`name`, `description`, plus best-practice fields: `when_to_use`, `allowed-tools`, `disable-model-invocation`, `user-invocable`). Oversized skills split detail into `reference/*.md` (progressive disclosure). Body is contextual knowledge auto-loaded when relevant.
 
-### 15 Hook Scripts
+### 16 Hook Scripts
 
 | Trigger | Script | Purpose |
 |---------|--------|---------|
 | **PreToolUse (Bash/PowerShell)** | `security-command-guard.sh` | **BLOCKS** dangerous commands: `rm -rf /`, `chmod 777`, `curl\|sh`, fork bombs, force push to main |
-| **PreToolUse (Read/Write/Edit/NotebookEdit)** | `security-secret-shield.sh` | **BLOCKS** access to `.env`, `*.pem`, `*.key`, credentials, `~/.ssh/` |
+| **PreToolUse (Read/Grep/Write/Edit/NotebookEdit)** | `security-secret-shield.sh` | **BLOCKS** access to `.env`, `*.pem`, `*.key`, credentials, `~/.ssh/` |
 | **PreToolUse (Write/Edit/NotebookEdit)** | `security-injection-guard.sh` | **BLOCKS** `eval()`, `os.system()`, `subprocess(shell=True)`, `child_process.exec()` |
 | **PreToolUse (Write/Edit/NotebookEdit)** | `security-sql-guard.sh` | **BLOCKS** string concatenation with SQL keywords (CWE-89) |
 | PreToolUse (Write/Edit/NotebookEdit) | `agent-writes.sh` | Refuses a `Write` of a whole file that another agent of the session wrote; that agent uses `Edit` |
@@ -124,6 +124,7 @@ plugins/nxtg-forge/
 | Stop | `required-output.sh` | Gate `/nxtg-forge:status`, `/nxtg-forge:gap-analysis`, `/nxtg-forge:feature` until required output is present |
 | PostToolUse (Write) | `enforce-file-placement.sh` | Note to Claude: a new report or summary in the project root |
 | PostToolUse (Write/Edit/NotebookEdit) | `governance-check.sh` | Note to Claude: added `as any` casts and fixed localhost addresses |
+| PostToolUse (AskUserQuestion) | `secret-rules-answer.sh` | Writes the deny rules for secret files after the user's yes to the question of `/nxtg-forge:init` |
 | **PostToolUse (Write/Edit/NotebookEdit)** | `security-semgrep-scan.sh` | Note to Claude: Semgrep findings in the added lines, when Semgrep is installed |
 
 PreToolUse security hooks are **BLOCKING** (exit 2 = deny tool call). Enforcement/loop hooks (`task-enforce.sh`, `ceo-loop-stop.sh`, `required-output.sh`) block only when active; all other hooks are **advisory** (non-blocking).
@@ -230,7 +231,7 @@ Contextual knowledge, patterns, best practices...
 ## Key Dimensions
 
 - **Version:** See `plugins/nxtg-forge/.claude-plugin/plugin.json`
-- **Components:** 24 commands, 33 agents, 27 skills, 28 hook registrations across 15 hook scripts, 8 MCP tools
+- **Components:** 24 commands, 33 agents, 27 skills, 29 hook registrations across 16 hook scripts, 8 MCP tools
 - **MCP Servers:** 3 (governance-mcp Node.js, orchestrator-mcp Rust, semgrep-mcp Python)
 - **Security Hooks:** 4 PreToolUse guards (command, secret, injection, SQL) × {Write, Edit, NotebookEdit} + 1 PostToolUse Semgrep auto-scan × {Write, Edit, NotebookEdit}
 - **Build:** None (pure markdown, auto-loaded by Claude Code)

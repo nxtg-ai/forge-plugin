@@ -10,7 +10,7 @@
 |---|---|---|---|
 | **Product** | forge-plugin | + forge-orchestrator | + forge-ui |
 | **Install** | `claude plugin install nxtg-forge` | + `curl -fsSL https://forge.nxtg.ai/install.sh \| sh` | + `git clone --branch stable https://github.com/nxtg-ai/forge-ui && cd forge-ui && npm install && npm run dev` |
-| **What it adds** | 33 agents, 24 commands, 27 skills, 28 hook registrations, 8 MCP tools | + 12 MCP tools, task management, knowledge persistence, drift detection, TUI | + Web dashboard with a health score, Infinity Terminal, command center, opt-in multi-device access |
+| **What it adds** | 33 agents, 24 commands, 27 skills, 29 hook registrations, 8 MCP tools | + 12 MCP tools, task management, knowledge persistence, drift detection, TUI | + Web dashboard with a health score, Infinity Terminal, command center, opt-in multi-device access |
 
 ---
 
@@ -22,7 +22,7 @@
 - 33 specialized agents (security, testing, API design, database, UI, performance, etc.)
 - 24 slash commands (`/nxtg-forge:feature`, `/nxtg-forge:status`, `/nxtg-forge:test`, etc.)
 - 27 knowledge skills that auto-load based on context
-- 28 hook registrations (including 4 blocking security guards)
+- 29 hook registrations (including 4 blocking security guards)
 - 8 MCP governance tools (health, metrics, git status, tests, security scan)
 - 2 MCP servers: governance-mcp (needs Node.js 20+) and semgrep-mcp (if uv or semgrep-mcp is installed). At L2, the companion plugin `nxtg-forge-orchestrator` (same marketplace; install.sh adds it) registers a third, orchestrator-mcp. A server whose runtime is missing connects with no tools and says what to install.
 
