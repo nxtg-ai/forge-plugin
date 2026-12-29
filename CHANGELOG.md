@@ -10,6 +10,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [3.16.0] — 2026-12-29
+
 ### Changed
 
 - **The marketplace serves v3.15.0.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.15.0` at its release commit, so `claude plugin update` delivers it.
@@ -25,6 +27,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- **A Python project with strict mypy or strict pyright gets its 10 points for Type Safety.** The health score looks at `[tool.mypy]` and `[tool.pyright]` in `pyproject.toml`; one that is not strict gives 7 (#251, thanks @jay23606).
 - `/nxtg-forge:test` and `/nxtg-forge:feature` know Maven (#271, thanks @maxlongartist). One test by name works in a project with several modules too.
 
 ## [3.15.0] — 2026-12-28
