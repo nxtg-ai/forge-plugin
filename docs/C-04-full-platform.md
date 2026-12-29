@@ -43,7 +43,7 @@ Open **http://localhost:5050** in your browser. The dashboard asks for this inst
 | Terminal sessions | Tied to your terminal window | Infinity Terminal — survives a closed tab or a network drop |
 | Multi-device access | No | Opt-in (`FORGE_UI_HOST` + `ALLOWED_ORIGINS` + access token) |
 | Engagement modes | No | Yes — CEO, VP, Engineer, Builder, Founder views |
-| Architecture decisions | No | A page to write proposals, not saved yet |
+| Architecture decisions | No | Proposals, approvals and rejections, saved as files in `.claude/decisions` |
 | Command execution | CLI only | Browser command center + keyboard shortcuts |
 
 ## Key Features

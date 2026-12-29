@@ -1,8 +1,8 @@
 # NXTG-Forge Workflows (detail)
 
 Real `forge` CLI verbs (from `forge-orchestrator/src/cli/mod.rs`):
-`init · plan · status · run · start · sync · mcp · dashboard · verify · uat ·
-ship · config · uninstall`.
+`init · plan · status · run · start · sync · mcp · dashboard · doctor · pod ·
+verify · uat · ship · allow · config · uninstall`.
 
 > Historical docs referenced `forge spec generate`, `forge generate`,
 > `forge recovery`, `forge health`, `forge gap-analysis`, `forge checkpoint`.
@@ -39,24 +39,26 @@ appended to `.forge/events.jsonl`.
 ## Workflow 3: Verify & UAT
 
 ```bash
-forge verify               # governance / quality gate checks
-forge uat --finding "..."  # record a UAT finding against the run
+forge verify               # make V-xxx tasks that check the finished build tasks
+forge run                  # execute them
+forge uat "..."            # record a UAT finding
+forge doctor               # health verdict: quality gates, release debt, drift
 ```
 
 ## Workflow 4: Ship
 
 ```bash
 forge ship --dry-run       # preview: suggested SemVer bump + changelog entry
-forge ship                 # append to CHANGELOG.md, apply version bump
+forge ship                 # append to CHANGELOG.md, archive and clean up the tasks; you set the version yourself
 ```
 
 `forge ship` appends a changelog entry to the project's `CHANGELOG.md` if
 present and suggests a version bump from the event history
 (`src/cli/ship.rs`, `ship::suggest_version_bump`).
 
-## Workflow 5: Health & drift (via MCP, not a CLI verb)
+## Workflow 5: Health & drift (via MCP, or `forge doctor`)
 
-Health and gap signals come from MCP tools, not a `gap-analysis` subcommand:
+Health and gap signals come from MCP tools and `forge doctor`, not from a `gap-analysis` subcommand:
 
 - `forge_get_health` / `forge_check_drift` (orchestrator-mcp, Rust)
 - `forge_get_governance_health` / `forge_security_scan` (governance-mcp, Node)

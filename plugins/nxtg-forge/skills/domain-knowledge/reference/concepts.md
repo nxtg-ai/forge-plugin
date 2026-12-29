@@ -77,7 +77,7 @@ The orchestrator exposes `forge_check_drift` and `forge_get_health` (MCP tools)
 plus the plugin-side `forge_get_governance_health`. These surface testing,
 architecture, security, documentation, and code-quality gaps as a health score.
 There is **no** `forge gap-analysis` subcommand — analysis is delivered through
-MCP tools and `forge verify` / `forge status`.
+MCP tools and `forge doctor`.
 
 ## 6. MCP Server Integration
 

@@ -79,8 +79,10 @@ forge init --name my-app # scaffold + create .forge/state.json
 # author SPEC.md
 forge plan --generate    # spec → task plan
 forge run                # agents execute planned tasks
-forge verify             # governance / quality gate
-forge ship --dry-run     # preview SemVer bump + CHANGELOG entry
+forge verify             # make V-xxx tasks that check the finished build tasks
+forge run                # execute them
+forge doctor             # health verdict: quality gates, release debt, drift
+forge ship --dry-run     # preview: suggested SemVer bump + CHANGELOG entry
 ```
 
 `forge run`, `forge start` and `forge dashboard` ask once per project before they start anything there (`dashboard --watch`
@@ -101,7 +103,7 @@ Full workflows: [reference/workflows.md](reference/workflows.md).
   holds Claude Code assets (governance.json, skills, hooks) — a different store.
 - **Health/gap is an MCP surface, not a CLI verb.** There is no `forge
   gap-analysis`. Gap and drift signals arrive through MCP tools; the closest CLI
-  verbs are `forge verify` and `forge status`.
+  verb is `forge doctor`.
 - **`forge ship` needs a `CHANGELOG.md` to fully land.** If none exists it only
   prints the changelog instead of appending it (`src/cli/ship.rs`). Version-bump
   suggestion is derived from `.forge/events.jsonl`, so an empty event log yields
