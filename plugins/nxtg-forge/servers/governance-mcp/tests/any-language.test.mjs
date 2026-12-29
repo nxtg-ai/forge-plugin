@@ -213,6 +213,23 @@ describe('forge_run_tests with cargo and go', () => {
     expect(shell(all.replace('&&', ';')).stderr.match(/Ran 1 test/g)).toHaveLength(2); // the command that /nxtg-forge:test names finds them
     expect(shell(one.replaceAll('<pattern>', 'test_f')).stderr).toMatch(/Ran 0 tests[^]*Ran 1 test/);
   }, 30000);
+  it.skipIf(process.platform === 'win32' || !python).each([
+    ['folders without an __init__.py, all names different', 'tests/test_a.py', 'my checks/test_b.py'], // refused by Python 3.10 in one process
+    ['files of the same name', 'a/tests/test_main.py', 'b/tests/test_main.py'], // refused by every Python in one process
+  ])('unittest counts two folders: %s', (_, one, two) => {
+    const bin = join(tmp, 'bin'); mkdirSync(bin); writeFileSync(join(bin, 'python3'), `#!/bin/sh\nexec "${python}" "$@"\n`); chmodSync(join(bin, 'python3'), 0o755);
+    process.env.PATH = `${bin}${delimiter}/usr/bin${delimiter}/bin`;
+    if (whichCmd('pytest')) return;
+    const body = (name, what) => `import unittest\nclass T(unittest.TestCase):\n    def ${name}(self): ${what}\n`;
+    project({ [one]: body('test_one', 'pass'), [two]: body('test_two', 'pass') });
+    expect(getTestResults(tmp)).toMatchObject({ runner: 'unittest', parsed: { numPassed: 2, numFailed: 0, numTotal: 2, success: true } });
+    project({ [one]: body('test_one', 'self.fail()') });
+    expect(getTestResults(tmp).parsed).toEqual({ numPassed: 1, numFailed: 1, numTotal: 2, success: false });
+    project({ [one]: 'def test_one(): pass\n' }); // for pytest: the numbers leave it out, and the answer says so
+    expect(getTestResults(tmp)).toMatchObject({ parsed: { numPassed: 1, numTotal: 1 }, message: expect.stringContaining(`unittest found no tests in the folder "${dirname(one)}". `) });
+    project({ [two]: 'import os\nos._exit(0)\n' }); // no number of the first folder stands for the second
+    expect(getTestResults(tmp)).toMatchObject({ parsed: null, notMeasured: 'unittest wrote no result (exit 0)' });
+  });
   it('a test that prints a result line does not change the numbers of go', () => {
     expect(goResults('{"Action":"output","Package":"a","Test":"T","Output":"{\\"Action\\":\\"pass\\",\\"Test\\":\\"X\\"}\\n"}\n{"Action":"pass","Package":"a","Test":"T"}\n{"Action":"pass","Package":"a","Test":"T/part"}\n')).toMatchObject({ numPassed: 1, numTotal: 1 });
     expect(cargoResults(recorded('cargo-crash.txt'), recorded('cargo-crash-stderr.txt')).unknown).toBe(true);

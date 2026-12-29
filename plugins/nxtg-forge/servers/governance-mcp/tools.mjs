@@ -774,7 +774,7 @@ export function getHealthScore(root = process.env.FORGE_PROJECT_ROOT || process.
 const UNITTEST = `
 import json, sys, unittest
 out = sys.argv.pop()
-places = json.loads(sys.argv.pop())
+place = json.loads(sys.argv.pop())
 class Result(unittest.TextTestResult):
     passed = failed = left_out = inside = 0
     def bad(self): return len(self.failures) + len(self.errors) + len(self.unexpectedSuccesses)
@@ -788,13 +788,10 @@ class Result(unittest.TextTestResult):
         if bad: self.failed += 1
         elif len(self.skipped) == self.before[1]: self.passed += 1
         else: self.left_out += 1
-n = {"numPassed": 0, "numFailed": 0, "numTotal": 0, "success": True}
-for p in places:
-    r = unittest.main(module=None, argv=["python3 -m unittest", "discover", "-s", p["dir"], "-p", p["pattern"]], exit=False, testRunner=unittest.TextTestRunner(resultclass=Result)).result
-    failed = r.failed + r.bad() - r.inside
-    n = {"numPassed": n["numPassed"] + r.passed, "numFailed": n["numFailed"] + failed, "numTotal": n["numTotal"] + r.passed + failed + r.left_out, "success": n["success"] and r.wasSuccessful()}
-with open(out, "w") as f: json.dump(n, f)
-sys.exit(0 if n["success"] else 1)
+r = unittest.main(module=None, argv=["python3 -m unittest", "discover", "-s", place["dir"], "-p", place["pattern"]], exit=False, testRunner=unittest.TextTestRunner(resultclass=Result)).result
+failed = r.failed + r.bad() - r.inside
+with open(out, "w") as f: json.dump({"numPassed": r.passed, "numFailed": failed, "numTotal": r.passed + failed + r.left_out, "success": r.wasSuccessful()}, f)
+sys.exit(0 if r.wasSuccessful() else 1)
 `;
 // Claude Code ends a tool call after the `timeout` of this server in .mcp.json, so that number is above these.
 export const RUN_SECONDS = { compiled: 300, other: 60 };
@@ -850,7 +847,7 @@ export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.
   const pythons = found.filter((k) => k.language === "Python"), python = pythons.find((k) => k.folder === ".");
   const [runner, program, args] = node ??
     (compiled ? [compiled[1], whichCmd(compiled[2]), compiled[3]]
-      : python && !pytest && python.all.includes("-m unittest") ? ["unittest", installed(".venv", "bin", "python") ?? whichCmd("python3"), ["-c", UNITTEST, JSON.stringify(unittestPlaces(listFiles(appRoot)))]]
+      : python && !pytest && python.all.includes("-m unittest") ? ["unittest", installed(".venv", "bin", "python") ?? whichCmd("python3"), ["-c", UNITTEST]]
         : ["pytest", pythons.length > 0 && pytest, ["--tb=short", "-q"]]);
   const without = (notMeasured, raw = null) => ({ runner, raw, parsed: null, notMeasured });
   // The other tests, as npm test or a Python project below a Go one, are named and not run. Claude can run them.
@@ -874,9 +871,29 @@ export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.
     const dir = ["vitest", "jest", "unittest"].includes(runner) ? mkdtempSync(join(tmpdir(), "forge-tests-")) : null;
     try {
       const file = dir && join(dir, "result.json");
-      const r = spawnTied(program, [...args, ...(!file ? [] : runner === "unittest" ? [file] : [`--outputFile=${file}`])], { cwd: appRoot, env: testEnv, encoding: "utf8", timeout: seconds * 1000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
-      const said = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
-      if (r.error) return without(r.error.code === "ETIMEDOUT" ? `the tests took over ${seconds} s` : `${runner} could not run (${r.error.code})`, said.slice(-2000) || null);
+      const end = Date.now() + seconds * 1000;
+      const start = (...more) => spawnTied(program, [...args, ...more], { cwd: appRoot, env: testEnv, encoding: "utf8", timeout: Math.max(1, end - Date.now()), maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+      const text = (r) => `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
+      const noRun = (r, said) => without(r.error.code === "ETIMEDOUT" ? `the tests took over ${seconds} s` : `${runner} could not run (${r.error.code})`, said.slice(-2000) || null);
+      if (runner === "unittest") {
+        // One process for each folder: in one process, unittest refuses a second folder, or a second file of the same name.
+        const sum = { numPassed: 0, numFailed: 0, numTotal: 0, success: true }, empty = [];
+        let said = "";
+        for (const [i, place] of unittestPlaces(listFiles(appRoot)).entries()) {
+          const own = join(dir, `${i}.json`), r = start(JSON.stringify(place), own);
+          said = `${said}\n${text(r)}`.trim();
+          if (r.error) return noRun(r, said);
+          let n; try { n = JSON.parse(readFileSync(own, "utf8")); } catch { return without(`unittest wrote no result (exit ${r.status})`, said.slice(-2000) || null); }
+          for (const k of ["numPassed", "numFailed", "numTotal"]) sum[k] += n[k];
+          sum.success &&= n.success;
+          if (!n.numTotal) empty.push(folderName(place.dir));
+        }
+        const plain = "Tests that are plain functions need pytest, which is not installed here";
+        if (!sum.numTotal) return without(`unittest found no tests. ${plain}`, said.slice(-2000));
+        return { runner, raw: said.slice(-2000), parsed: sum, ...(empty.length && { message: `unittest found no tests in the folder ${empty.join(", ")}. ${plain}` }) };
+      }
+      const r = start(...(file ? [`--outputFile=${file}`] : [])), said = text(r);
+      if (r.error) return noRun(r, said);
       if (runner === "cargo test" || runner === "go test") {
         const { text, ...n } = runner === "go test" ? goResults(r.stdout ?? "", r.stderr ?? "") : { text: said, ...cargoResults(r.stdout ?? "", r.stderr ?? "") };
         // A program that did not compile, or that crashed, leaves no result: then the numbers are not the whole truth.
@@ -888,8 +905,6 @@ export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.
       }
       if (!file) return { runner, raw: said.split("\n").slice(-5).join("\n").slice(-2000), parsed: null };
       let result; try { result = JSON.parse(readFileSync(file, "utf8")); } catch { return without(`${runner} wrote no result (exit ${r.status})`, said.slice(-2000) || null); }
-      if (runner === "unittest" && !result.numTotal) return without("unittest found no tests. Tests that are plain functions need pytest, which is not installed here", said.slice(-2000));
-      if (runner === "unittest") return { runner, raw: said.slice(-2000), parsed: result };
       // Counted test by test: the sum that vitest 0 and 1 give has the skipped tests among the passed ones.
       const each = (result.testResults ?? []).flatMap((f) => f.assertionResults ?? []);
       const { numFailedTests: numFailed, numTotalTests: numTotal, success } = result;
