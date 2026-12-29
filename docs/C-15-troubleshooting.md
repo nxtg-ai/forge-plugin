@@ -262,12 +262,22 @@ pip uninstall forge
 
 **Symptom**: The generated plan has 15-20 generic tasks like "Implement core functionality" with no specific files, no dependencies, and no acceptance criteria.
 
-**Root cause**: The AI brain is set to `rule-based` (the free heuristic mode). This mode produces shallow plans by design.
+**Root cause**: The brain is set to `rule-based`, which is free and works without a model. It makes one task per `##` heading of your SPEC.md.
 
-**Fix**: Switch to the OpenAI brain for quality task decomposition:
+**Fix 1: keep the free brain and write more into SPEC.md.** Use one heading per piece of work, and name its files under the heading:
+```markdown
+## Build the login page
+Files: src/login.rs, src/session.rs
+```
+
+**Fix 2: switch to the OpenAI brain.** It does not ask for a key. Set `OPENAI_API_KEY` first ([where](C-07-brain-config.md#api-key-setup)):
 ```bash
 forge config brain openai
-# Enter your OpenAI API key when prompted
+```
+
+**Then generate the plan again, without the old tasks.** Up to forge 1.9.1, `forge plan --generate` keeps the tasks that are there and adds the new ones to them, so you would have each task twice. When no forge runs in the project and you do not need the old tasks:
+```bash
+mv .forge/tasks .forge/tasks.old
 forge plan --generate
 ```
 

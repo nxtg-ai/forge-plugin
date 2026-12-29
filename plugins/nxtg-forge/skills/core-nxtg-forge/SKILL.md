@@ -41,7 +41,7 @@ forge status [--events N]  # Task board / project state (zero-context-friendly r
 forge allow [--remove] # The user's yes to a project, before forge starts anything there (see below)
 forge run              # Execute planned tasks headlessly. Exit code 0 all done, 1 failed, 3 left to somebody else
 forge start            # Run all tasks, claimed and completed automatically
-forge verify           # Run verification gate
+forge verify           # Make V-xxx tasks that check the finished build tasks; it checks nothing itself
 forge uat [finding]    # Record/inspect UAT findings
 forge sync             # Sync state with disk, update forge's task list in CLAUDE.md, AGENTS.md, ANTIGRAVITY.md
 forge sync --give-back <TASK>    # Free a task that an agent claimed through MCP and will not finish
@@ -49,7 +49,7 @@ forge mcp              # Start the stdio MCP server (JSON-RPC 2.0). No subcomman
 forge dashboard        # Launch the TUI (ratatui) dashboard; --watch only shows, it starts nothing
 forge doctor           # Health verdict: quality, release debt, drift, in one exit code
 forge pod <verb>       # tmux pods of several agents (Unix)
-forge ship [--auto] [--dry-run]  # Ship gate
+forge ship [--auto] [--dry-run]  # Changelog entry, suggested version bump, archive and clean up the tasks
 forge config <key> [value]       # Read/write config
 forge uninstall [--force]
 ```
@@ -117,9 +117,9 @@ classic trap: the two servers each expose a health tool with a **different name*
 Node, always available). The Node server has no tool by that name.
 
 **orchestrator-mcp** (Rust, from `forge` binary — degrades gracefully if `forge` not installed):
-`forge_init`, `forge_set_project`, `forge_get_state`, `forge_get_plan`, `forge_get_tasks`,
-`forge_claim_task`, `forge_complete_task`, `forge_capture_knowledge`, `forge_get_knowledge`,
-`forge_check_drift`, `forge_get_health`, `forge_get_events`.
+`forge_get_tasks`, `forge_claim_task`, `forge_complete_task`, `forge_create_task`, `forge_get_state`,
+`forge_get_plan`, `forge_get_events`, `forge_capture_knowledge`, `forge_get_knowledge`,
+`forge_check_drift`, `forge_get_health`, `forge_set_project`.
 
 **governance-mcp** (Node, ships with the plugin — always available, `servers/governance-mcp/index.mjs`):
 `forge_get_governance_health`, `forge_get_governance_state`, `forge_get_git_status`,

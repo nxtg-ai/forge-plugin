@@ -9,7 +9,8 @@ Claude Code CLI  →  forge (Rust CLI/MCP)  →  { StateManager · Orchestrator 
 ```
 
 Data flow: spec (SPEC.md) → `forge plan` (task plan) → `forge run` (agents
-execute) → events appended → `forge verify`/health surfaces gaps → `forge ship`.
+execute) → events appended → `forge verify` makes tasks that check the work, `forge doctor`
+and the health tools surface gaps → `forge ship`.
 
 ## Workspace layout (real, per top-level CLAUDE.md)
 
