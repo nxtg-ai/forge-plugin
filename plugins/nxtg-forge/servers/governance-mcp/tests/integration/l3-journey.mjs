@@ -163,13 +163,17 @@ const redact = (text) => (uiToken && typeof text === "string" ? text.split(uiTok
 
 // Ready = an AUTHENTICATED 200 on /api/health. Since v3.4.1 an unauthenticated probe answers 401, so
 // "something answered" would report a server ready that this client cannot actually use.
-async function waitForReady(base, child, ms = 30000) {
-  for (let i = 0; i < ms / 200; i++) {
-    if (child.exitCode !== null) return false; // child died during startup
-    try { const r = await uiFetch(base, "/api/health"); if (r.status === 200) return true; } catch { /* not up yet */ }
+// It says which of the two it was when there is none: a server that ended, or one that was only slow. The first start
+// reads forge-ui from the disk, which took more than 30 s on a busy machine.
+async function waitForReady(base, child, ms = 120000) {
+  const start = Date.now(), seconds = () => `${((Date.now() - start) / 1000).toFixed(1)} s`;
+  let last = "no answer";
+  while (Date.now() - start < ms) {
+    if (child.exitCode !== null || child.signalCode !== null) return { up: false, why: `the server ended (${child.signalCode ?? `exit ${child.exitCode}`}) after ${seconds()}, so it is broken and not slow` };
+    try { const r = await uiFetch(base, "/api/health"); if (r.status === 200) return { up: true, why: seconds() }; last = `status ${r.status}`; } catch { /* not up yet */ }
     await new Promise((res) => setTimeout(res, 200));
   }
-  return false;
+  return { up: false, why: `the server still runs after ${seconds()} and gave no authenticated 200 (last: ${last})` };
 }
 
 // Every harness call to forge-ui's API goes through here, so the local-client credential
@@ -308,8 +312,9 @@ async function main() {
     uiToken = randomBytes(32).toString("hex");
     const ui = bootForgeUi(fixture, port, uiHome, uiToken);
     uiChild = ui.child;
-    const up = await waitForReady(ui.base, uiChild);
-    check(`forge-ui API up on ephemeral :${port} (authenticated /api/health → 200)`, up, up ? "" : "no authenticated 200 within 30s");
+    const { up, why } = await waitForReady(ui.base, uiChild);
+    check(`forge-ui API up on ephemeral :${port} (authenticated /api/health → 200)`, up, up ? "" : why);
+    if (up) console.log(`    (it took ${why})`);
     if (!up) throw new Error("forge-ui failed to boot");
 
     console.log("\n[Leg A0] auth contract, client side: no secret → refused, nothing leaked (dx-journeys L3 Step 1b)");
