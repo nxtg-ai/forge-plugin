@@ -15,6 +15,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **The marketplace serves v3.16.0.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.16.0` at its release commit, so `claude plugin update` delivers it.
 - Corrections in the pages and in two skills, checked against forge 1.9.1: the 12 tools of the orchestrator, what `forge verify`, `forge uat` and `forge ship` do, and how to generate a plan again without having each task twice.
 
+### Fixed
+
+- **`forge_run_tests` starts pytest only in a project with Python in it.** On a machine with pytest it started that in any project whose tests it did not know, for example a Node project with `node --test`, and gave an answer without numbers. Now it names the test command of such a project, as `npm test`, also when it runs pytest for a Python part beside it.
+- When unittest finds no tests, `forge_run_tests` says why and gives no numbers. Before, the answer was a success with 0 of 0.
+- A small Python project that has only its files and tests, without a `pyproject.toml` or `requirements.txt`, is found by `forge_run_tests` and `/nxtg-forge:test`.
+
 ## [3.16.0] — 2026-12-29
 
 ### Changed

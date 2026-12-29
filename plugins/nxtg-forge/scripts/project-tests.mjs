@@ -12,6 +12,16 @@ import { listFiles } from './gap-report.mjs';
 const PYTHON = ['pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', 'pytest.ini', 'conftest.py', 'tox.ini'];
 const MARKS = new Set(['package.json', 'Cargo.toml', 'go.mod', 'pom.xml', ...PYTHON.filter((f) => f !== 'conftest.py')]);
 const SHOWN = 6;
+const detect = (dir) => { try { return detectTestCommand(dir); } catch { return null; } };
+const PYTEST = [['.venv', 'bin', 'pytest'], ['.venv', 'Scripts', 'pytest.exe']];
+// A small Python project can have no file of the list above, only its tests. Tests in a folder with a project file of its
+// own belong to that project, and the ones among examples and test data are nobody's.
+function hasPythonTests(dir) {
+  const files = listFiles(dir), own = files.filter((f) => f.includes('/') && MARKS.has(basename(f))).map((f) => `${dirname(f)}/`);
+  return files.some((f) => /(^|\/)(test_[^/]*|[^/]*_test)\.py$/.test(f) && !/(^|\/)(__tests__|fixtures?|testdata|examples?|vendor)\//.test(f) && !own.some((o) => f.startsWith(o)));
+}
+/** A requirements.txt can also be there for the documentation only: is there a Python test in this folder, or a setting for pytest? */
+export const isPythonTested = (dir) => hasPythonTests(dir) || detect(dir) === 'python3 -m pytest -q';
 const text = (p) => { try { return readProjectFile(p); } catch { return ''; } };
 
 /** What one folder has: a list, because a folder can hold a Python service and its web page. */
@@ -29,7 +39,7 @@ export function kinds(dir) {
     if (runner === 'vitest') Object.assign(k, { all: `${bin('vitest')} run`, one: `${bin('vitest')} run "<pattern>"`, coverage: `${bin('vitest')} run --coverage`, watch: bin('vitest') });
     else if (runner === 'jest') Object.assign(k, { all: bin('jest'), one: `${bin('jest')} "<pattern>"`, coverage: `${bin('jest')} --coverage`, watch: `${bin('jest')} --watch` });
     else if (wanted) k.missing = `${wanted} is in package.json but not installed. Install the project's packages first. Do not fetch it with npx.`;
-    else if (detectTestCommand(dir) === 'npm test') Object.assign(k, { all: 'npm test', one: 'npm test -- "<pattern>"   (if its runner takes a pattern)' });
+    else if (detect(dir) === 'npm test') Object.assign(k, { all: 'npm test', one: 'npm test -- "<pattern>"   (if its runner takes a pattern)' });
     else k.missing = 'package.json has no test script, and neither Vitest nor Jest is installed.';
     if (ts) k.types = has('node_modules', '.bin', 'tsc') ? `${bin('tsc')} --noEmit` : 'not checked: tsc is not installed. Do not fetch it with npx.';
     out.push(k);
@@ -37,7 +47,7 @@ export function kinds(dir) {
   if (has('Cargo.toml')) out.push({ language: 'Rust', all: 'cargo test', one: 'cargo test "<pattern>"', coverage: 'cargo llvm-cov   (when cargo-llvm-cov is installed)', types: 'cargo check --all-targets', place: 'unit tests in a #[cfg(test)] module of the source file, integration tests in tests/' });
   if (has('go.mod')) out.push({ language: 'Go', all: 'go test ./...', one: 'go test ./... -run "<pattern>"', coverage: 'go test ./... -cover', types: 'go vet ./...', place: 'beside the source as name_test.go' });
   if (has('pom.xml')) out.push({ language: 'Java', all: 'mvn test', one: `mvn test -Dtest="<pattern>"${/<modules>/.test(text(join(dir, 'pom.xml'))) ? ' -Dsurefire.failIfNoSpecifiedTests=false   (this project has modules: without the flag, each module that has no such test fails. With it a wrong name passes too, so look for "Tests run:")' : ''}`, types: 'mvn test-compile', place: 'src/test/java, in the package of the class, as NameTest.java' });
-  const py = PYTHON.some((f) => has(f));
+  const py = PYTHON.some((f) => has(f)) || PYTEST.some((p) => has(...p)) || (!out.some((k) => k.all || k.missing.includes('not installed.')) && hasPythonTests(dir));
   if (py) {
     const run = has('.venv', 'bin', 'python') ? '.venv/bin/python' : 'python3', conf = text(join(dir, 'pyproject.toml')) + text(join(dir, 'setup.cfg'));
     const k = { language: 'Python', place: 'tests/test_name.py, or where the project has its tests' };
@@ -47,12 +57,12 @@ export function kinds(dir) {
     else if (/^\s*\[tool\.(based)?pyright/m.test(conf) || has('pyrightconfig.json')) k.types = 'pyright';
     out.push(k);
   }
-  if (!out.length && detectTestCommand(dir) === 'make test') out.push({ language: 'by the Makefile', all: 'make test' });
+  if (!out.length && detect(dir) === 'make test') out.push({ language: 'by the Makefile', all: 'make test' });
   return out;
 }
 // The task engine takes unittest when there are test files and no word of pytest. Say the same thing here.
 function detectTestCommandOfPython(dir) {
-  const c = detectTestCommand(dir);
+  const c = detect(dir);
   return c === 'python3 -m unittest' && !/pytest/.test(text(join(dir, 'pyproject.toml')) + text(join(dir, 'requirements.txt')) + text(join(dir, 'tox.ini'))) ? 'unittest' : 'pytest';
 }
 
@@ -67,12 +77,14 @@ export function projectTests(root) {
   return found.some((k) => k.all) ? found.filter((k) => k.all || k.folder === '.' || k.missing?.includes('not installed.')) : found;
 }
 
+// A folder can have any name, a line break included. None of them may write a line of its own.
+const odd = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/g;
+export const folderName = (f) => JSON.stringify(f).replace(odd, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 export function render(found) {
   if (!found.length) return 'No tests that Forge knows how to run were found here.\nForge knows Vitest, Jest and other npm test scripts, pytest and unittest, cargo test, go test, Maven, and a test target in a Makefile.\nTell the user this in one line and ask for the test command. Do not guess one.';
-  // A folder can have any name, a line break included. None of them may write a line of its own here.
-  const code = (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`, odd = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/g;
   const bytes = (c) => [...Buffer.from(c)].map((b) => `\\${b.toString(8).padStart(3, '0')}`).join(''); // \012, which bash 3.2 knows too
-  const name = (f) => JSON.stringify(f).replace(odd, code);
+  const name = folderName;
   const quote = (f) => (/^[\w./-]+$/.test(f) ? f : f.search(odd) >= 0 ? `$'${f.replace(/[\\']/g, '\\$&').replace(odd, bytes)}'` : `'${f.replaceAll("'", "'\\''")}'`);
   return found.slice(0, SHOWN).map((k) => [
     `${k.language}${k.folder === '.' ? '' : `, in the folder ${name(k.folder)}: run its commands there (cd ${quote(k.folder)})`}`,
