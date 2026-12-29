@@ -8,18 +8,14 @@ import { fileURLToPath } from 'node:url';
 import { readProjectFile } from '../servers/governance-mcp/project-files.mjs';
 import { detectTestCommand } from './forge-task.mjs';
 import { listFiles } from './gap-report.mjs';
+import { PROJECT_FILES, pythonTests, unittestCommand } from './python-tests.mjs';
 
 const PYTHON = ['pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', 'pytest.ini', 'conftest.py', 'tox.ini'];
-const MARKS = new Set(['package.json', 'Cargo.toml', 'go.mod', 'pom.xml', ...PYTHON.filter((f) => f !== 'conftest.py')]);
 const SHOWN = 6;
 const detect = (dir) => { try { return detectTestCommand(dir); } catch { return null; } };
 const PYTEST = [['.venv', 'bin', 'pytest'], ['.venv', 'Scripts', 'pytest.exe']];
-// A small Python project can have no file of the list above, only its tests. Tests in a folder with a project file of its
-// own belong to that project, and the ones among examples and test data are nobody's.
-function hasPythonTests(dir) {
-  const files = listFiles(dir), own = files.filter((f) => f.includes('/') && MARKS.has(basename(f))).map((f) => `${dirname(f)}/`);
-  return files.some((f) => /(^|\/)(test_[^/]*|[^/]*_test)\.py$/.test(f) && !/(^|\/)(__tests__|fixtures?|testdata|examples?|vendor)\//.test(f) && !own.some((o) => f.startsWith(o)));
-}
+// A small Python project can have no file of the list above, only its tests.
+const hasPythonTests = (dir) => pythonTests(listFiles(dir)).some((t) => t.ours);
 /** A requirements.txt can also be there for the documentation only: is there a Python test in this folder, or a setting for pytest? */
 export const isPythonTested = (dir) => hasPythonTests(dir) || detect(dir) === 'python3 -m pytest -q';
 const text = (p) => { try { return readProjectFile(p); } catch { return ''; } };
@@ -51,7 +47,7 @@ export function kinds(dir) {
   if (py) {
     const run = has('.venv', 'bin', 'python') ? '.venv/bin/python' : 'python3', conf = text(join(dir, 'pyproject.toml')) + text(join(dir, 'setup.cfg'));
     const k = { language: 'Python', place: 'tests/test_name.py, or where the project has its tests' };
-    if (detectTestCommandOfPython(dir) === 'unittest') Object.assign(k, { all: `${run} -m unittest`, one: `${run} -m unittest -k "<pattern>"` });
+    if (detectTestCommandOfPython(dir) === 'unittest') { const files = listFiles(dir); Object.assign(k, { all: unittestCommand(files, run) ?? `${run} -m unittest`, one: unittestCommand(files, run, ' -k "<pattern>"') ?? `${run} -m unittest -k "<pattern>"` }); }
     else Object.assign(k, { all: `${run} -m pytest -q`, one: `${run} -m pytest -q -k "<pattern>"`, coverage: `${run} -m pytest -q --cov   (when pytest-cov is installed)` });
     if (/^\s*\[(tool\.)?mypy/m.test(conf) || has('mypy.ini')) k.types = `${run} -m mypy .`;
     else if (/^\s*\[tool\.(based)?pyright/m.test(conf) || has('pyrightconfig.json')) k.types = 'pyright';
@@ -63,13 +59,13 @@ export function kinds(dir) {
 // The task engine takes unittest when there are test files and no word of pytest. Say the same thing here.
 function detectTestCommandOfPython(dir) {
   const c = detect(dir);
-  return c === 'python3 -m unittest' && !/pytest/.test(text(join(dir, 'pyproject.toml')) + text(join(dir, 'requirements.txt')) + text(join(dir, 'tox.ini'))) ? 'unittest' : 'pytest';
+  return c?.startsWith('python3 -m unittest') && !/pytest/.test(text(join(dir, 'pyproject.toml')) + text(join(dir, 'requirements.txt')) + text(join(dir, 'tox.ini'))) ? 'unittest' : 'pytest';
 }
 
 /** The project folder, and the folders below it with a language that no folder above them has. */
 export function projectTests(root) {
   const found = kinds(root).map((k) => ({ folder: '.', ...k }));
-  const below = [...new Set(listFiles(root).filter((f) => f.includes('/') && MARKS.has(basename(f)) && !/(^|\/)(tests?|__tests__|fixtures?|testdata|examples?|vendor)\//.test(f)).map(dirname))].sort();
+  const below = [...new Set(listFiles(root).filter((f) => f.includes('/') && PROJECT_FILES.has(basename(f)) && !/(^|\/)(tests?|__tests__|fixtures?|testdata|examples?|vendor)\//.test(f)).map(dirname))].sort();
   const js = (l) => l.replace('TypeScript', 'JavaScript');
   const above = (at, f) => at === '.' || f.startsWith(`${at}/`);
   // The tests of a workspace run from its root, so a part of it counts only for a language that is not there yet.

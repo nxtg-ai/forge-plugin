@@ -1,0 +1,146 @@
+[
+ {
+  "name": "Vitest 5.1.2 --passWithNoTests, no test file",
+  "command": "npx vitest run --passWithNoTests",
+  "ran": 0,
+  "output": "\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90m/tmp/j\u001b[39m\n\nNo test files found, exiting with code 0\n\n\u001b[2minclude: \u001b[22m\u001b[33m**/*.{test,spec}.?(c|m)[jt]s?(x)\u001b[39m\n\u001b[2mexclude:  \u001b[22m\u001b[33m**/node_modules/**\u001b[2m, \u001b[22m**/.git/**\u001b[39m\n"
+ },
+ {
+  "name": "Jest 30.5.2 --passWithNoTests, no test file",
+  "command": "npx jest --passWithNoTests",
+  "ran": 0,
+  "output": "No tests found, exiting with code 0\n"
+ },
+ {
+  "name": "Vitest 5.1.2, all skipped",
+  "command": "npx vitest run --dir v",
+  "ran": 0,
+  "output": "\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90m/tmp/j\u001b[39m\n\n \u001b[2m\u001b[90m\u2193\u001b[39m\u001b[22m v/a.test.mjs \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[2m)\u001b[22m\n\n\u001b[2m Test Files \u001b[22m \u001b[33m1 skipped\u001b[39m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[33m1 skipped\u001b[39m\u001b[90m (1)\u001b[39m\n\u001b[2m   Start at \u001b[22m 15:04:34\n\u001b[2m   Duration \u001b[22m 113ms\u001b[2m (transform 57%, import 33%, worker 10%)\u001b[22m\n"
+ },
+ {
+  "name": "Vitest 5.1.2, only todo",
+  "command": "npx vitest run --dir v",
+  "ran": 0,
+  "output": "\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90m/tmp/j\u001b[39m\n\n \u001b[2m\u001b[90m\u2193\u001b[39m\u001b[22m v/a.test.mjs \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m | \u001b[22m\u001b[90m1 todo\u001b[39m\u001b[2m)\u001b[22m\n\n\u001b[2m Test Files \u001b[22m \u001b[33m1 skipped\u001b[39m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[90m1 todo\u001b[39m\u001b[90m (1)\u001b[39m\n\u001b[2m   Start at \u001b[22m 15:04:34\n\u001b[2m   Duration \u001b[22m 87ms\u001b[2m (transform 58%, import 31%, worker 11%)\u001b[22m\n"
+ },
+ {
+  "name": "Vitest 5.1.2, one passed, one skipped",
+  "command": "npx vitest run --dir v",
+  "ran": 1,
+  "output": "\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90m/tmp/j\u001b[39m\n\n \u001b[32m\u2713\u001b[39m v/a.test.mjs \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[2m)\u001b[22m\u001b[32m 2\u001b[2mms\u001b[22m\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (2)\u001b[39m\n\u001b[2m   Start at \u001b[22m 15:04:35\n\u001b[2m   Duration \u001b[22m 89ms\u001b[2m (transform 54%, import 29%, worker 9%, tests 7%)\u001b[22m\n"
+ },
+ {
+  "name": "Mocha 12.0.3, no test",
+  "command": "npx mocha m",
+  "ran": 0,
+  "output": "  0 passing (0ms)\n"
+ },
+ {
+  "name": "Mocha 12.0.3, all skipped",
+  "command": "npx mocha m",
+  "ran": 0,
+  "output": "  - a\n\n  0 passing (0ms)\n  1 pending\n"
+ },
+ {
+  "name": "Mocha 12.0.3, one passed",
+  "command": "npx mocha m",
+  "ran": 1,
+  "output": "  \u001b[32m\u2714\u001b[39m a\n\n  1 passing (1ms)\n"
+ },
+ {
+  "name": "node 22 --test, all skipped",
+  "command": "node --test n/a.test.js",
+  "ran": 0,
+  "output": "TAP version 13\n# Subtest: a\nok 1 - a # SKIP\n  ---\n  duration_ms: 0.406101\n  type: 'test'\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 0\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 33.846876\n"
+ },
+ {
+  "name": "node 22 --test with the spec reporter, all skipped",
+  "command": "node --test --test-reporter=spec n/a.test.js",
+  "ran": 0,
+  "output": "\ufe63 a (0.806497ms) # SKIP\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 1\n\u2139 todo 0\n\u2139 duration_ms 61.946475\n"
+ },
+ {
+  "name": "node 22 --test with the dot reporter: it does not say",
+  "command": "node --test --test-reporter=dot n/a.test.js",
+  "ran": null,
+  "output": ".\n"
+ },
+ {
+  "name": "pytest 9.2.0 -q, all skipped",
+  "command": "python -m pytest -q",
+  "ran": 0,
+  "output": "s                                                                        [100%]\n1 skipped in 0.00s\n"
+ },
+ {
+  "name": "pytest 9.2.0, all skipped",
+  "command": "python -m pytest",
+  "ran": 0,
+  "output": "============================= test session starts ==============================\nplatform linux -- Python 3.10.22, pytest-9.2.0, pluggy-1.7.0\nrootdir: /tmp/p\ncollected 1 item\n\ntest_a.py s                                                              [100%]\n\n============================== 1 skipped in 0.00s ==============================\n"
+ },
+ {
+  "name": "unittest of Python 3.10, plain functions only",
+  "command": "python -m unittest",
+  "ran": 0,
+  "output": "----------------------------------------------------------------------\nRan 0 tests in 0.000s\n\nOK\n"
+ },
+ {
+  "name": "unittest of Python 3.10, all skipped",
+  "command": "python -m unittest",
+  "ran": 0,
+  "output": "s\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nOK (skipped=1)\n"
+ },
+ {
+  "name": "pytest 9.2.0 -q, one passed, one skipped",
+  "command": "python -m pytest -q",
+  "ran": 1,
+  "output": ".s                                                                       [100%]\n1 passed, 1 skipped in 0.00s\n"
+ },
+ {
+  "name": "pytest 9.2.0, one passed, one skipped",
+  "command": "python -m pytest",
+  "ran": 1,
+  "output": "============================= test session starts ==============================\nplatform linux -- Python 3.10.22, pytest-9.2.0, pluggy-1.7.0\nrootdir: /tmp/p\ncollected 2 items\n\ntest_a.py .s                                                             [100%]\n\n========================= 1 passed, 1 skipped in 0.00s =========================\n"
+ },
+ {
+  "name": "pytest 9.2.0 -q, one xfailed",
+  "command": "python -m pytest -q",
+  "ran": 1,
+  "output": "x                                                                        [100%]\n1 xfailed in 0.01s\n"
+ },
+ {
+  "name": "cargo test, no test",
+  "command": "cargo test",
+  "ran": 0,
+  "output": "   Compiling a v0.1.0 (/w)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.43s\n     Running unittests src/lib.rs (target/debug/deps/a-de22c1bda0609b20)\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests a\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n"
+ },
+ {
+  "name": "go test, no test file",
+  "command": "go test ./...",
+  "ran": 0,
+  "output": "?   \ta\t[no test files]\n"
+ },
+ {
+  "name": "go test, a test file without a test",
+  "command": "go test ./...",
+  "ran": 0,
+  "output": "ok  \ta\t0.003s [no tests to run]\n"
+ },
+ {
+  "name": "go test -cover, no test file",
+  "command": "go test -cover ./...",
+  "ran": 0,
+  "output": "\ta\t\tcoverage: 0.0% of statements\n"
+ },
+ {
+  "name": "go test, one package with a test and one without",
+  "command": "go test ./...",
+  "ran": 1,
+  "output": "?   \ta\t[no test files]\nok  \ta/b\t(cached)\n"
+ },
+ {
+  "name": "npm test with node 22 --test, no test file",
+  "command": "npm test",
+  "ran": 0,
+  "output": "> test\n> node --test\n\nTAP version 13\n1..0\n# tests 0\n# suites 0\n# pass 0\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 6.110301\n"
+ }
+]

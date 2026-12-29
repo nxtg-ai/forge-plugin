@@ -415,7 +415,7 @@ describe('enforced task: mutants turn the checks red', () => {
   });
 
   it('gate mutant (test result ignored) fails the gate checks', () => {
-    const m = mutant('gate-tests', ENGINE, 'return { pass: r.status === 0,', 'return { pass: true,');
+    const m = mutant('gate-tests', ENGINE, 'return { pass: r.status === 0 && ran !== 0,', 'return { pass: true,');
     expect(() => gateChecks(m)).toThrow();
   });
 

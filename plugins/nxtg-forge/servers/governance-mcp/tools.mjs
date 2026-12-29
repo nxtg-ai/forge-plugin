@@ -18,6 +18,8 @@ import { readProjectFile } from "./project-files.mjs";
 import { absolutePath, GIT, GIT_ARGS, statusBlocked, toolEnv } from "./project-git.mjs";
 import { hasLock, npmOnCopy } from "./project-npm.mjs";
 import { folderName, isPythonTested, projectTests } from "../../scripts/project-tests.mjs";
+import { listFiles } from "../../scripts/gap-report.mjs";
+import { unittestPlaces } from "../../scripts/python-tests.mjs";
 // `open` is imported where it is used (generateDashboard), so the scoring functions load
 // without node_modules: /nxtg-forge:status imports getHealthScore from its `!` step.
 
@@ -772,7 +774,7 @@ export function getHealthScore(root = process.env.FORGE_PROJECT_ROOT || process.
 const UNITTEST = `
 import json, sys, unittest
 out = sys.argv.pop()
-sys.argv = ["python3 -m unittest"]
+place = json.loads(sys.argv.pop())
 class Result(unittest.TextTestResult):
     passed = failed = left_out = inside = 0
     def bad(self): return len(self.failures) + len(self.errors) + len(self.unexpectedSuccesses)
@@ -786,7 +788,7 @@ class Result(unittest.TextTestResult):
         if bad: self.failed += 1
         elif len(self.skipped) == self.before[1]: self.passed += 1
         else: self.left_out += 1
-r = unittest.main(module=None, exit=False, testRunner=unittest.TextTestRunner(resultclass=Result)).result
+r = unittest.main(module=None, argv=["python3 -m unittest", "discover", "-s", place["dir"], "-p", place["pattern"]], exit=False, testRunner=unittest.TextTestRunner(resultclass=Result)).result
 failed = r.failed + r.bad() - r.inside
 with open(out, "w") as f: json.dump({"numPassed": r.passed, "numFailed": failed, "numTotal": r.passed + failed + r.left_out, "success": r.wasSuccessful()}, f)
 sys.exit(0 if r.wasSuccessful() else 1)
@@ -841,52 +843,76 @@ export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.
     .map(([name, a]) => [name, installed("node_modules", ".bin", name), a]).find(([, p]) => p);
   // A pytest on this machine says nothing about the project: it runs only where there is Python.
   // pytest finds the tests of a Python project further down from here; unittest does not.
-  const found = node || compiled ? [] : projectTests(appRoot).filter((k) => k.folder === "." || k.language !== "Python" || isPythonTested(join(appRoot, k.folder)));
+  const found = projectTests(appRoot).filter((k) => k.folder === "." || k.language !== "Python" || isPythonTested(join(appRoot, k.folder)));
   const pythons = found.filter((k) => k.language === "Python"), python = pythons.find((k) => k.folder === ".");
   const [runner, program, args] = node ??
     (compiled ? [compiled[1], whichCmd(compiled[2]), compiled[3]]
-      : python && !pytest && python.all.endsWith("-m unittest") ? ["unittest", installed(".venv", "bin", "python") ?? whichCmd("python3"), ["-c", UNITTEST]]
+      : python && !pytest && python.all.includes("-m unittest") ? ["unittest", installed(".venv", "bin", "python") ?? whichCmd("python3"), ["-c", UNITTEST]]
         : ["pytest", pythons.length > 0 && pytest, ["--tb=short", "-q"]]);
   const without = (notMeasured, raw = null) => ({ runner, raw, parsed: null, notMeasured });
-  if (!program && compiled) return without(`${compiled[2]} is not on the PATH`);
-  // The other tests, as npm test, are named and not run: they give no counts, and Claude can run them.
-  const others = found.filter((k) => k.all && !(program && (runner === "pytest" ? pythons.includes(k) : k === python)));
+  // The other tests, as npm test or a Python project below a Go one, are named and not run. Claude can run them.
+  const language = node ? /^(Java|Type)Script$/ : compiled ? (compiled[0] === "go.mod" ? /^Go$/ : /^Rust$/) : /^Python$/;
+  const ours = (k) => (program || compiled) && language.test(k.language);
+  const others = found.filter((k) => k.all && !ours(k));
   const beside = [
-    others.length && `The ${program ? "other " : ""}tests of this project run with: ${others.slice(0, 6).map((k) => `${k.all}${k.folder === "." ? "" : ` in the folder ${folderName(k.folder)}`}`).join("; ")}${others.length > 6 ? `; and ${others.length - 6} more` : ""}.`,
-    others.some((k) => k.all.includes("-m pytest")) && "pytest is neither in the .venv of the project nor on the PATH.",
-    ...found.filter((k) => k.missing && (!others.length && !program || k.missing.includes("not installed."))).map((k) => k.missing),
+    others.length && `The ${program || compiled ? "other " : ""}tests of this project run with: ${others.slice(0, 6).map((k) => `${k.all}${k.folder === "." ? "" : ` in the folder ${folderName(k.folder)}`}`).join("; ")}${others.length > 6 ? `; and ${others.length - 6} more` : ""}.`,
+    !pytest && others.some((k) => k.all.includes("-m pytest")) && "pytest is neither in the .venv of the project nor on the PATH.",
+    ...found.filter((k) => k.missing && (!others.length && !program && !compiled || k.missing.includes("not installed."))).map((k) => k.missing),
   ].filter(Boolean).join(" ");
+  const told = (r) => (beside ? { ...r, message: r.message ? `${r.message}. ${beside}` : beside } : r);
+  if (!program && compiled) return told(without(`${compiled[2]} is not on the PATH`));
   if (!program) return { runner: null, message: `No test runner detected${others.length ? " that gives counts" : ""}${beside && `. ${beside}`}` };
   const blocked = toolsMissing([]);
   if (blocked) return without(blocked);
 
-  const seconds = compiled && runner === compiled[1] ? RUN_SECONDS.compiled : RUN_SECONDS.other; // these two compile the project first
-  const dir = ["vitest", "jest", "unittest"].includes(runner) ? mkdtempSync(join(tmpdir(), "forge-tests-")) : null;
-  try {
-    const file = dir && join(dir, "result.json");
-    const r = spawnTied(program, [...args, ...(!file ? [] : runner === "unittest" ? [file] : [`--outputFile=${file}`])], { cwd: appRoot, env: testEnv, encoding: "utf8", timeout: seconds * 1000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
-    const said = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
-    if (r.error) return without(r.error.code === "ETIMEDOUT" ? `the tests took over ${seconds} s` : `${runner} could not run (${r.error.code})`, said.slice(-2000) || null);
-    if (runner === "cargo test" || runner === "go test") {
-      const { text, ...n } = runner === "go test" ? goResults(r.stdout ?? "", r.stderr ?? "") : { text: said, ...cargoResults(r.stdout ?? "", r.stderr ?? "") };
-      // A program that did not compile, or that crashed, leaves no result: then the numbers are not the whole truth.
-      if (r.status !== 0 && (n.unknown || !n.numFailed)) return without(`${runner} ended with exit ${r.signal ?? r.status}, and not every test program gave a result`, text.slice(-2000) || null);
-      // A program with a harness of its own (harness = false) passes and prints no count.
-      if (n.unknown && !n.numTotal) return without(`${runner} ended with exit 0, but its test programs gave no count`, text.slice(-2000) || null);
-      const parsed = { numPassed: n.numPassed, numFailed: n.numFailed, numTotal: n.numTotal, success: r.status === 0 };
-      return { runner, raw: text.slice(-2000), parsed, ...(n.unknown ? { message: "not every test program gave a count, so these numbers leave some tests out" } : n.numTotal ? {} : { message: `${runner} found no tests` }) };
+  return told(runTheTests());
+  function runTheTests() {
+    const seconds = compiled && runner === compiled[1] ? RUN_SECONDS.compiled : RUN_SECONDS.other; // these two compile the project first
+    const dir = ["vitest", "jest", "unittest"].includes(runner) ? mkdtempSync(join(tmpdir(), "forge-tests-")) : null;
+    try {
+      const file = dir && join(dir, "result.json");
+      const end = Date.now() + seconds * 1000;
+      const start = (...more) => spawnTied(program, [...args, ...more], { cwd: appRoot, env: testEnv, encoding: "utf8", timeout: Math.max(1, end - Date.now()), maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+      const text = (r) => `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
+      const noRun = (r, said) => without(r.error.code === "ETIMEDOUT" ? `the tests took over ${seconds} s` : `${runner} could not run (${r.error.code})`, said.slice(-2000) || null);
+      if (runner === "unittest") {
+        // One process for each folder: in one process, unittest refuses a second folder, or a second file of the same name.
+        const sum = { numPassed: 0, numFailed: 0, numTotal: 0, success: true }, empty = [];
+        let said = "";
+        for (const [i, place] of unittestPlaces(listFiles(appRoot)).entries()) {
+          const own = join(dir, `${i}.json`), r = start(JSON.stringify(place), own);
+          said = `${said}\n${text(r)}`.trim();
+          if (r.error) return noRun(r, said);
+          let n; try { n = JSON.parse(readFileSync(own, "utf8")); } catch { return without(`unittest wrote no result (exit ${r.status})`, said.slice(-2000) || null); }
+          for (const k of ["numPassed", "numFailed", "numTotal"]) sum[k] += n[k];
+          sum.success &&= n.success;
+          if (!n.numTotal) empty.push(folderName(place.dir));
+        }
+        const plain = "Tests that are plain functions need pytest, which is not installed here";
+        if (!sum.numTotal) return without(`unittest found no tests. ${plain}`, said.slice(-2000));
+        return { runner, raw: said.slice(-2000), parsed: sum, ...(empty.length && { message: `unittest found no tests in the folder ${empty.join(", ")}. ${plain}` }) };
+      }
+      const r = start(...(file ? [`--outputFile=${file}`] : [])), said = text(r);
+      if (r.error) return noRun(r, said);
+      if (runner === "cargo test" || runner === "go test") {
+        const { text, ...n } = runner === "go test" ? goResults(r.stdout ?? "", r.stderr ?? "") : { text: said, ...cargoResults(r.stdout ?? "", r.stderr ?? "") };
+        // A program that did not compile, or that crashed, leaves no result: then the numbers are not the whole truth.
+        if (r.status !== 0 && (n.unknown || !n.numFailed)) return without(`${runner} ended with exit ${r.signal ?? r.status}, and not every test program gave a result`, text.slice(-2000) || null);
+        // A program with a harness of its own (harness = false) passes and prints no count.
+        if (n.unknown && !n.numTotal) return without(`${runner} ended with exit 0, but its test programs gave no count`, text.slice(-2000) || null);
+        const parsed = { numPassed: n.numPassed, numFailed: n.numFailed, numTotal: n.numTotal, success: r.status === 0 };
+        return { runner, raw: text.slice(-2000), parsed, ...(n.unknown ? { message: "not every test program gave a count, so these numbers leave some tests out" } : n.numTotal ? {} : { message: `${runner} found no tests` }) };
+      }
+      if (!file) return { runner, raw: said.split("\n").slice(-5).join("\n").slice(-2000), parsed: null };
+      let result; try { result = JSON.parse(readFileSync(file, "utf8")); } catch { return without(`${runner} wrote no result (exit ${r.status})`, said.slice(-2000) || null); }
+      // Counted test by test: the sum that vitest 0 and 1 give has the skipped tests among the passed ones.
+      const each = (result.testResults ?? []).flatMap((f) => f.assertionResults ?? []);
+      const { numFailedTests: numFailed, numTotalTests: numTotal, success } = result;
+      const numPassed = each.length === numTotal ? each.filter((t) => t.status === "passed").length : result.numPassedTests;
+      return { runner, raw: said.slice(-2000), parsed: { numPassed, numFailed, numTotal, success } };
+    } finally {
+      if (dir) rmSync(dir, { recursive: true, force: true });
     }
-    if (!file) return { runner, raw: said.split("\n").slice(-5).join("\n").slice(-2000), parsed: null, ...(beside && { message: beside }) };
-    let result; try { result = JSON.parse(readFileSync(file, "utf8")); } catch { return without(`${runner} wrote no result (exit ${r.status})`, said.slice(-2000) || null); }
-    if (runner === "unittest" && !result.numTotal) return { ...without("unittest found no tests. It does not look in a folder without an __init__.py, and tests written for pytest need pytest, which is not installed here", said.slice(-2000)), ...(beside && { message: beside }) };
-    if (runner === "unittest") return { runner, raw: said.slice(-2000), parsed: result, ...(beside && { message: beside }) };
-    // Counted test by test: the sum that vitest 0 and 1 give has the skipped tests among the passed ones.
-    const each = (result.testResults ?? []).flatMap((f) => f.assertionResults ?? []);
-    const { numFailedTests: numFailed, numTotalTests: numTotal, success } = result;
-    const numPassed = each.length === numTotal ? each.filter((t) => t.status === "passed").length : result.numPassedTests;
-    return { runner, raw: said.slice(-2000), parsed: { numPassed, numFailed, numTotal, success } };
-  } finally {
-    if (dir) rmSync(dir, { recursive: true, force: true });
   }
 }
 

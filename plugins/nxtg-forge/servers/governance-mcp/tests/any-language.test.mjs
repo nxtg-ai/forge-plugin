@@ -169,6 +169,22 @@ describe('forge_run_tests with cargo and go', () => {
       expect(projectTests(join(tmp, 'p'))).toMatchObject([{ folder: 'py', language: 'Python' }]);
     });
   });
+  it.skipIf(process.platform === 'win32').each([
+    ['cargo test', { 'Cargo.toml': '' }, 'cargo', 'cargo-good.txt'],
+    ['go test', { 'go.mod': '' }, 'go', 'go-good.jsonl'],
+  ])('%s: a Python project below is named beside the result', (runner, files, program, out) => {
+    project({ ...files, 'py/setup.py': '', 'py/tests/test_x.py': '' }); standIn(program, out, 0);
+    expect(getTestResults(tmp)).toMatchObject({ runner, parsed: { success: true }, message: expect.stringMatching(/^The other tests of this project run with: python3 -m unittest discover -s tests in the folder "py"\.$/) });
+    process.env.PATH = join(tmp, 'none');
+    expect(getTestResults(tmp)).toMatchObject({ runner, notMeasured: `${program} is not on the PATH`, message: expect.stringContaining('in the folder "py"') });
+  });
+  it.skipIf(process.platform === 'win32').each(['vitest', 'jest'])('%s: a Python project below is named beside the result, and a workspace is not', (runner) => {
+    project({ 'package.json': '{}', 'web/package.json': '{"scripts":{"test":"x"}}', [`node_modules/.bin/${runner}`]: `#!/bin/sh\nfor a; do case "$a" in --outputFile=*) echo '{"numPassedTests":1,"numFailedTests":0,"numTotalTests":1,"success":true}' > "\${a#*=}" ;; esac; done\n` });
+    chmodSync(join(tmp, 'node_modules/.bin', runner), 0o755);
+    expect(getTestResults(tmp)).not.toHaveProperty('message');
+    project({ 'py/pyproject.toml': '[tool.pytest.ini_options]\n' });
+    expect(getTestResults(tmp)).toMatchObject({ runner, parsed: { numPassed: 1 }, message: expect.stringMatching(/^The other tests of this project run with: python3 -m pytest -q in the folder "py"\./) });
+  });
   it.skipIf(process.platform === 'win32')('a Python project without pytest: the answer says what is missing', () => {
     project({ 'pytest.ini': '' }); process.env.PATH = join(tmp, 'none');
     expect(getTestResults(tmp)).toEqual({ runner: null, message: 'No test runner detected that gives counts. The tests of this project run with: python3 -m pytest -q. pytest is neither in the .venv of the project nor on the PATH.' });
@@ -189,12 +205,31 @@ describe('forge_run_tests with cargo and go', () => {
     for (const f of ['test_a.py', 'test_b.py', 'test_c.py', 'test_d.py']) rmSync(join(tmp, f));
     project({ 'test_e.py': '' });
     expect(getTestResults(tmp)).toMatchObject({ runner: 'unittest', parsed: null, notMeasured: expect.stringMatching(/^unittest found no tests\. /) });
-    // Test files in a folder without an __init__.py are there, and unittest does not see them: no numbers, and no success.
-    rmSync(join(tmp, 'test_e.py')); rmSync(join(tmp, 'setup.py')); project({ 'tests/test_f.py': body('def test_f(self): pass') });
-    const unseen = getTestResults(tmp);
-    expect(unseen).toMatchObject({ runner: 'unittest', parsed: null, notMeasured: expect.stringContaining('without an __init__.py') });
-    expect(unseen).not.toHaveProperty('success');
+    // unittest alone does not look in a folder without an __init__.py, nor at a name like x_test.py.
+    rmSync(join(tmp, 'test_e.py')); rmSync(join(tmp, 'setup.py')); project({ 'calc.py': 'N = 1\n', 'tests/test_f.py': `from calc import N\n${body('def test_f(self): self.assertEqual(N, 1)')}`, 'more tests/deep/g_test.py': body('def test_g(self): self.fail()') });
+    expect(getTestResults(tmp)).toMatchObject({ runner: 'unittest', parsed: { numPassed: 1, numFailed: 1, numTotal: 2, success: false } });
+    const { all, one } = projectTests(tmp)[0], shell = (c) => spawnSync('bash', ['-c', c], { cwd: tmp, encoding: 'utf8', env: process.env });
+    expect(all).toBe("python3 -m unittest discover -s 'more tests/deep' -p '*_test.py' && python3 -m unittest discover -s tests");
+    expect(shell(all.replace('&&', ';')).stderr.match(/Ran 1 test/g)).toHaveLength(2); // the command that /nxtg-forge:test names finds them
+    expect(shell(one.replaceAll('<pattern>', 'test_f')).stderr).toMatch(/Ran 0 tests[^]*Ran 1 test/);
   }, 30000);
+  it.skipIf(process.platform === 'win32' || !python).each([
+    ['folders without an __init__.py, all names different', 'tests/test_a.py', 'my checks/test_b.py'], // refused by Python 3.10 in one process
+    ['files of the same name', 'a/tests/test_main.py', 'b/tests/test_main.py'], // refused by every Python in one process
+  ])('unittest counts two folders: %s', (_, one, two) => {
+    const bin = join(tmp, 'bin'); mkdirSync(bin); writeFileSync(join(bin, 'python3'), `#!/bin/sh\nexec "${python}" "$@"\n`); chmodSync(join(bin, 'python3'), 0o755);
+    process.env.PATH = `${bin}${delimiter}/usr/bin${delimiter}/bin`;
+    if (whichCmd('pytest')) return;
+    const body = (name, what) => `import unittest\nclass T(unittest.TestCase):\n    def ${name}(self): ${what}\n`;
+    project({ [one]: body('test_one', 'pass'), [two]: body('test_two', 'pass') });
+    expect(getTestResults(tmp)).toMatchObject({ runner: 'unittest', parsed: { numPassed: 2, numFailed: 0, numTotal: 2, success: true } });
+    project({ [one]: body('test_one', 'self.fail()') });
+    expect(getTestResults(tmp).parsed).toEqual({ numPassed: 1, numFailed: 1, numTotal: 2, success: false });
+    project({ [one]: 'def test_one(): pass\n' }); // for pytest: the numbers leave it out, and the answer says so
+    expect(getTestResults(tmp)).toMatchObject({ parsed: { numPassed: 1, numTotal: 1 }, message: expect.stringContaining(`unittest found no tests in the folder "${dirname(one)}". `) });
+    project({ [two]: 'import os\nos._exit(0)\n' }); // no number of the first folder stands for the second
+    expect(getTestResults(tmp)).toMatchObject({ parsed: null, notMeasured: 'unittest wrote no result (exit 0)' });
+  });
   it('a test that prints a result line does not change the numbers of go', () => {
     expect(goResults('{"Action":"output","Package":"a","Test":"T","Output":"{\\"Action\\":\\"pass\\",\\"Test\\":\\"X\\"}\\n"}\n{"Action":"pass","Package":"a","Test":"T"}\n{"Action":"pass","Package":"a","Test":"T/part"}\n')).toMatchObject({ numPassed: 1, numTotal: 1 });
     expect(cargoResults(recorded('cargo-crash.txt'), recorded('cargo-crash-stderr.txt')).unknown).toBe(true);

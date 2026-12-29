@@ -225,7 +225,7 @@ describe('a task holds for its project wherever Claude is', () => {
     expect(h.gate()).toMatchObject({ blocked: true, text: expect.stringContaining(`Its project: ${outer}\n`) });
     expect(hooks(outer).cli('status').stdout).toContain('active');
     write(outer, 'ok', '');
-    expect(h.gate()).toMatchObject({ blocked: false, text: expect.stringContaining('Task ended: passed') });
+    expect(h.gate()).toMatchObject({ blocked: false, text: expect.stringContaining('Task ended: exit 0.') });
   });
 
   it('auto begins no second task in a subfolder without git', () => {

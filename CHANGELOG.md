@@ -17,6 +17,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Fixed
 
+- **The gate of `/nxtg-forge:task` no longer says "passed" when no test ran.** Since v3.12.0 only the exit code decided, and many test commands end with 0 when they find no test: Python's unittest up to Python 3.11, `cargo test`, `go test`, `node --test`, Mocha, and Vitest and Jest with `--passWithNoTests`. The most likely case is a Python project with its tests in a folder without an `__init__.py`, without pytest settings, on Python 3.11 or older. If you ended a task there, run its tests once by hand: `python3 -m unittest discover -s tests`. Now the gate reads the output. When no test ran, or all were skipped, it blocks and says what would find them. When the output gives no count, it says "ended with exit 0" and claims no more.
+- For Python's unittest, `/nxtg-forge:task` and `/nxtg-forge:test` name a command that also finds the tests in a folder without an `__init__.py` and in files named `*_test.py`, and `forge_run_tests` runs them.
+- `forge_run_tests` also names a Python project below a Rust, Go, Vitest or Jest project beside the result.
 - **`forge_run_tests` starts pytest only in a project with Python in it.** On a machine with pytest it started that in any project whose tests it did not know, for example a Node project with `node --test`, and gave an answer without numbers. Now it names the test command of such a project, as `npm test`, also when it runs pytest for a Python part beside it.
 - When unittest finds no tests, `forge_run_tests` says why and gives no numbers. Before, the answer was a success with 0 of 0.
 - A small Python project that has only its files and tests, without a `pyproject.toml` or `requirements.txt`, is found by `forge_run_tests` and `/nxtg-forge:test`.
