@@ -17,7 +17,7 @@ import { tmpdir } from "os";
 import { readProjectFile } from "./project-files.mjs";
 import { absolutePath, GIT, GIT_ARGS, statusBlocked, toolEnv } from "./project-git.mjs";
 import { hasLock, npmOnCopy } from "./project-npm.mjs";
-import { kinds } from "../../scripts/project-tests.mjs";
+import { kinds, projectTests } from "../../scripts/project-tests.mjs";
 // `open` is imported where it is used (generateDashboard), so the scoring functions load
 // without node_modules: /nxtg-forge:status imports getHealthScore from its `!` step.
 
@@ -837,14 +837,23 @@ export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.
   // A Python package with a part in Rust has both files. Its tests are the Python ones, as before.
   const compiled = pytest && PYTHON_FILES.some((f) => installed(f)) ? undefined
     : [["Cargo.toml", "cargo test", "cargo", ["test", "--no-fail-fast"]], ["go.mod", "go test", "go", ["test", "-json", "./..."]]].find(([f]) => installed(f));
-  const [runner, program, args] =
-    [["vitest", ["run", "--reporter=json"]], ["jest", ["--json"]]]
-      .map(([name, a]) => [name, installed("node_modules", ".bin", name), a]).find(([, p]) => p) ??
+  const node = [["vitest", ["run", "--reporter=json"]], ["jest", ["--json"]]]
+    .map(([name, a]) => [name, installed("node_modules", ".bin", name), a]).find(([, p]) => p);
+  // A pytest on this machine says nothing about the project: it runs only where there is Python.
+  const found = node || compiled ? [] : kinds(appRoot), isPython = (k) => k.language === "Python";
+  // With nothing to go by in this folder, a Python project further down counts: pytest finds its tests from here.
+  const below = !node && !compiled && !found.length && projectTests(appRoot).some(isPython), python = found.find(isPython);
+  const [runner, program, args] = node ??
     (compiled ? [compiled[1], whichCmd(compiled[2]), compiled[3]]
-      : !pytest && kinds(appRoot).some((k) => k.language === "Python" && k.all?.endsWith("-m unittest"))
-        ? ["unittest", installed(".venv", "bin", "python") ?? whichCmd("python3"), ["-c", UNITTEST]] : ["pytest", pytest, ["--tb=short", "-q"]]);
+      : python && !pytest && python.all.endsWith("-m unittest") ? ["unittest", installed(".venv", "bin", "python") ?? whichCmd("python3"), ["-c", UNITTEST]]
+        : ["pytest", (python || below) && pytest, ["--tb=short", "-q"]]);
   const without = (notMeasured, raw = null) => ({ runner, raw, parsed: null, notMeasured });
-  if (!program) return compiled ? without(`${compiled[2]} is not on the PATH`) : { runner: null, message: "No test runner detected" };
+  if (!program && compiled) return without(`${compiled[2]} is not on the PATH`);
+  if (!program) {
+    // Another command, as npm test, is named and not run: it gives no counts, and Claude can run it.
+    const other = found.find((k) => k.all && k !== python)?.all, missing = found.find((k) => k.missing)?.missing;
+    return { runner: null, message: `No test runner detected${other ? ` that gives counts. The tests of this project run with: ${other}` : missing ? `. ${missing}` : python || below ? ". This is a Python project, and pytest is neither in its .venv nor on the PATH." : ""}` };
+  }
   const blocked = toolsMissing([]);
   if (blocked) return without(blocked);
 

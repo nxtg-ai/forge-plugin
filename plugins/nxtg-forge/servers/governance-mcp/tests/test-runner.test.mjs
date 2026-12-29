@@ -10,24 +10,14 @@ beforeAll(setupFixture);
 afterAll(teardownFixture);
 
 describe('getTestResults', () => {
-  it('returns runner:null (or global pytest) when no project-local test runner exists', () => {
+  it('returns runner:null when the project has no test runner, also on a machine with pytest', () => {
     // A bare temp directory with no node_modules
     const emptyDir = mkdtempSync(join(tmpdir(), 'forge-runner-empty-'));
     execSync('git init', { cwd: emptyDir, stdio: 'pipe' });
 
     const result = getTestResults(emptyDir);
 
-    // On machines with global pytest installed, getTestResults falls back to `which pytest`
-    const pytestGlobal = (() => {
-      try { execSync('which pytest', { stdio: 'ignore' }); return true; } catch { return false; }
-    })();
-
-    if (pytestGlobal) {
-      expect(result.runner).toBe('pytest');
-    } else {
-      expect(result.runner).toBeNull();
-      expect(result.message).toMatch(/no test runner/i);
-    }
+    expect(result).toEqual({ runner: null, message: 'No test runner detected' });
 
     import('fs').then(({ rmSync }) => rmSync(emptyDir, { recursive: true, force: true }));
   });

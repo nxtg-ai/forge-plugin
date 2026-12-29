@@ -125,6 +125,39 @@ describe('forge_run_tests with cargo and go', () => {
     writeFileSync(join(tmp, 'bin', 'cargo'), '#!/bin/sh\necho all fine\necho "     Running tests/own.rs (target/debug/deps/own-1)" >&2\n');
     expect(getTestResults(tmp)).toMatchObject({ parsed: null, notMeasured: 'cargo test ended with exit 0, but its test programs gave no count' });
   });
+  describe.skipIf(process.platform === 'win32')('a machine that has pytest', () => {
+    const js = (o) => JSON.stringify(o), T = 'def test_a(): pass\n';
+    beforeEach(() => {
+      mkdirSync(join(tmp, 'bin')); mkdirSync(join(tmp, 'p')); process.env.PATH = `${join(tmp, 'bin')}${delimiter}/usr/bin${delimiter}/bin`;
+      writeFileSync(join(tmp, 'bin', 'pytest'), '#!/bin/sh\necho 1 passed\n'); chmodSync(join(tmp, 'bin', 'pytest'), 0o755);
+    });
+    const run = (files) => { project(Object.fromEntries(Object.entries({ README: '', ...files }).map(([f, t]) => [`p/${f}`, t]))); return getTestResults(join(tmp, 'p')); };
+    it.each([
+      ['only two files', { 'calc.py': '', 'test_calc.py': T }],
+      ['tests in a folder, beside a Makefile', { 'calc.py': '', 'tests/calc_test.py': T, Makefile: 'test:\n\ttrue\n' }],
+      ['a project file', { 'requirements.txt': '' }],
+      ['a web page beside the service', { 'requirements.txt': '', 'package.json': js({ scripts: { test: 'node --test' } }) }],
+      ['a Python project further down', { 'main.rb': '', 'py/setup.py': '', 'py/tests/test_x.py': T }],
+      ['a pyproject.toml that cannot be read', { 'pyproject.toml/x': '' }],
+    ])('runs it for Python: %s', (_, files) => expect(run(files)).toEqual({ runner: 'pytest', raw: '1 passed', parsed: null }));
+    it.each([
+      ['a Node test script', { 'package.json': js({ scripts: { test: 'node --test' } }) }, ' that gives counts. The tests of this project run with: npm test'],
+      ['a Node test script and one Python helper', { 'package.json': js({ scripts: { test: 'node --test' } }), 'tools/test_x.py': T }, ' that gives counts. The tests of this project run with: npm test'],
+      ['Vitest that is not installed', { 'package.json': js({ scripts: { test: 'vitest' }, devDependencies: { vitest: '4' } }), 'tools/test_x.py': T }, ". vitest is in package.json but not installed. Install the project's packages first. Do not fetch it with npx."],
+      ['Maven', { 'pom.xml': '<project/>', 'tools/test_x.py': T }, ' that gives counts. The tests of this project run with: mvn test'],
+      ['Ruby with Python among its test data', { 'main.rb': '', 'spec/fixtures/test_x.py': T }, ''],
+    ])('does not run it for %s', (_, files, message) => expect(run(files)).toEqual({ runner: null, message: `No test runner detected${message}` }));
+    it('/nxtg-forge:test finds the small project too, and keeps a Python project further down in its folder', () => {
+      run({ 'calc.py': '', 'test_calc.py': T });
+      expect(projectTests(join(tmp, 'p'))).toMatchObject([{ folder: '.', language: 'Python' }]);
+      rmSync(join(tmp, 'p'), { recursive: true }); run({ 'main.rb': '', 'py/setup.py': '', 'py/tests/test_x.py': T });
+      expect(projectTests(join(tmp, 'p'))).toMatchObject([{ folder: 'py', language: 'Python' }]);
+    });
+  });
+  it.skipIf(process.platform === 'win32')('a Python project without pytest: the answer says what is missing', () => {
+    project({ 'pytest.ini': '' }); process.env.PATH = join(tmp, 'none');
+    expect(getTestResults(tmp)).toEqual({ runner: null, message: 'No test runner detected. This is a Python project, and pytest is neither in its .venv nor on the PATH.' });
+  });
   const python = whichCmd('python3');
   it.skipIf(process.platform === 'win32' || !python)('runs unittest for a Python project without pytest, and counts tests, not their parts', () => {
     const bin = join(tmp, 'bin'); mkdirSync(bin); writeFileSync(join(bin, 'python3'), `#!/bin/sh\nexec "${python}" "$@"\n`); chmodSync(join(bin, 'python3'), 0o755);

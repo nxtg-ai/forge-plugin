@@ -667,19 +667,9 @@ describe("forge_run_tests", () => {
 
     const result = getTestResults();
 
-    // No vitest/jest in node_modules — but pytest may be globally installed.
-    // getTestResults() falls back to `which pytest`, so on machines with
-    // global pytest it returns runner:"pytest" instead of null.
-    const pytestGlobal = (() => {
-      try { execSync("which pytest", { stdio: "ignore" }); return true; } catch { return false; }
-    })();
-
-    if (pytestGlobal) {
-      assert.equal(result.runner, "pytest", "Should detect global pytest as fallback");
-    } else {
-      assert.equal(result.runner, null);
-      assert.ok(result.message.includes("No test runner"), `Expected 'No test runner' message, got: ${result.message}`);
-    }
+    // Also on a machine with pytest: this project has no Python.
+    assert.equal(result.runner, null);
+    assert.ok(result.message.includes("No test runner"), `Expected 'No test runner' message, got: ${result.message}`);
 
     cleanup(dir);
   });
