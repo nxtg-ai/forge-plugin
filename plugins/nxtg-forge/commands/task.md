@@ -18,9 +18,9 @@ Report that output to the user in one or two lines. Do not run `forge-task.mjs` 
 While a task is active in this project:
 
 - **Write guard (PreToolUse).** Edits to a test file that existed when the task began, and to test-runner config (`conftest.py`, `pytest.ini`, `jest.config.*`, and similar), are refused, with the file and the reason. New test files are allowed. In `tests` mode nothing is refused.
-- **Stop gate (Stop).** Stopping is blocked until the test command recorded at `begin` passes, with the baseline tests and the test command unchanged. Alternatively, it ends when `.claude/forge-conflict-report.json` shows that a test contradicts the spec, and every cited line checks out against the files. After the configured number of blocked stops (default 5), the task ends as **unearned**, which means not done. Claude Code itself ends a turn after eight blocked stops in a row without a tool call, so more than 8 holds Claude no longer within one turn.
+- **Stop gate (Stop).** Stopping is blocked until the test command recorded at `begin` passes, with the baseline tests and the test command unchanged. Exit 0 is no pass when the output of the command says that no test ran, or that all were skipped: Forge reads this for unittest, pytest, cargo test, go test, `node --test`, Vitest, Jest and Mocha. Alternatively, it ends when `.claude/forge-conflict-report.json` shows that a test contradicts the spec, and every cited line checks out against the files. After the configured number of blocked stops (default 5), the task ends as **unearned**, which means not done. Claude Code itself ends a turn after eight blocked stops in a row without a tool call, so more than 8 holds Claude no longer within one turn.
 - **Where it holds.** For the whole project, wherever Claude is: a subfolder, a repository inside it, a git worktree of it, or a folder that is gone.
-- **What it does not check:** that the tests cover the new behaviour. It checks only that the project's own tests pass without being weakened.
+- **What it does not check:** that the tests cover the new behaviour. It checks only that the project's own tests pass without being weakened. When the output of the command gives no count of tests, the exit code decides, and the verdict is `exit 0` and not `passed`. `go test` does not say when every test of a package was skipped, and `node --test` counts a test file without a test as one that passed.
 
 ## Subcommands
 
@@ -44,4 +44,4 @@ To begin a task automatically on the next prompt whenever none is active, set `F
 
 The file is part of the project, and a project can come from someone else, so the file alone starts nothing. Run `/nxtg-forge:task allow` once in the project: it shows the exact command and records your yes outside the project. When the file or the command changes, Forge asks again. This also holds when `FORGE_ENFORCE` is set and the project has such a file.
 
-Every field is optional. `testGlobs` replaces the default test-file globs. `testCommand` overrides detection, which checks in this order: npm, cargo, go, pytest, unittest, make.
+Every field is optional. `testGlobs` replaces the default test-file globs. `testCommand` overrides detection, which checks in this order: npm, cargo, go, pytest, unittest, make. For unittest it names the folders with tests that have no `__init__.py`, because unittest does not look there by itself.

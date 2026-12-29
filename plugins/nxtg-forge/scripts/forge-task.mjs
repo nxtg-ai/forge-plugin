@@ -13,7 +13,7 @@
 // name the state directory or the mode/abort/begin subcommands IN PLAIN TEXT; a glob, a variable or a script
 // is not caught (the user's filesystem has no integrity boundary; see the PR's gap list).
 // What the gate does NOT verify: that the tests cover the new behaviour, or the installed runtime (node_modules,
-// site-packages, PATH). It checks that the project's own test command passes, unchanged, against unchanged
+// site-packages, PATH). It checks that the project's own test command passes, not with 0 tests by its own output, unchanged, against unchanged
 // tests, that no new file shadows a stdlib or test-runner module, and that a conflict report's spec predates
 // the task (read from the base commit).
 import { createHash } from 'node:crypto';
@@ -24,6 +24,8 @@ import { fileURLToPath } from 'node:url';
 import { basename, dirname, join, parse, relative, resolve, sep } from 'node:path';
 import { MAX_BYTES, readProjectFile } from '../servers/governance-mcp/project-files.mjs';
 import { GIT_ARGS, toolEnv } from '../servers/governance-mcp/project-git.mjs';
+import { unittestCommand } from './python-tests.mjs';
+import { testsRan } from './tests-ran.mjs';
 
 export const DEFAULT_TEST_GLOBS = [
   '**/test/**', '**/tests/**', '**/__tests__/**', '**/spec/**', '**/testdata/**',
@@ -295,7 +297,8 @@ export function detectTestCommand(root) {
     || (has('pyproject.toml') && readProjectFile(join(root, 'pyproject.toml')).includes('[tool.pytest'))
     || (has('setup.cfg') && readProjectFile(join(root, 'setup.cfg')).includes('[tool:pytest]'));
   if (py) return 'python3 -m pytest -q';
-  if (listFiles(root).some((f) => /(^|\/)test_[^/]*\.py$|_test\.py$/.test(f))) return 'python3 -m unittest';
+  const unittest = unittestCommand(listFiles(root));
+  if (unittest) return unittest;
   if (has('Makefile') && /^test:/m.test(readProjectFile(join(root, 'Makefile')))) return 'make test';
   return null;
 }
@@ -624,7 +627,17 @@ export function runTests(st, to = HOOK_SEC) {
   const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
   if (r.error?.code === 'ETIMEDOUT') return { pass: false, why: `timed out after ${limit}s${limit !== asked ? `; the Stop hook has ${HOOK_SEC}s in all` : ''}`, out };
   if (r.error) return { pass: false, why: `could not run: ${r.error.message}`, out };
-  return { pass: r.status === 0, why: `exit ${r.status}${r.signal ? ` (${r.signal})` : ''}`, out };
+  // Exit 0 is no pass when the output itself says that no test ran.
+  const ran = testsRan(out);
+  return { pass: r.status === 0 && ran !== 0, ran, why: `exit ${r.status}${r.signal ? ` (${r.signal})` : ''}`, out };
+}
+// No test ran: what would find them?
+function whereTestsAre(st) {
+  if (!/\bunittest\b/.test(st.testCommand)) return 'Look whether the command finds the test files, or write a test for this task. A skipped test does not count as run.';
+  const finds = unittestCommand(listFiles(st.root));
+  return finds && finds !== st.testCommand
+    ? `unittest does not look in a folder without an __init__.py. This command finds the tests: ${oneLine(finds)}\nTell the user: end this task with /nxtg-forge:task abort and begin it again. Or add an empty __init__.py to each folder that has tests.`
+    : 'unittest runs only tests in a class of unittest.TestCase. Tests that are plain functions need pytest. A skipped test does not count as run.';
 }
 const tail = (s, n = 40) => s.split('\n').slice(-n).join('\n');
 const REPORT_FORMAT = `{"conflicts":[{"spec":{"file":"<spec file>","line":<n>,"text":"<exact text on that line>"},
@@ -668,6 +681,7 @@ function gateOne(input, st, from, to) {
   let v;
   try { v = within(from + (to - from) * COMPARE_SHARE, () => violations(st)); } catch (e) { v = [`the test files could not be compared with the start of the task: ${why(e)}`]; }
   const t = v.length ? null : runTests(st, to);
+  if (t?.pass && t.ran === null) return finish('exit 0', `Forge task gate: \`${st.testCommand}\` ended with exit 0, and the baseline tests are unchanged. Its output does not say how many tests ran, so Forge does not know. Task ended: exit 0.`);
   if (t?.pass) return finish('passed', `Forge task gate: \`${st.testCommand}\` passed with the baseline tests unchanged. Task ended: passed.`);
   let rep = null;
   if (!v.length) {
@@ -677,7 +691,7 @@ function gateOne(input, st, from, to) {
 
   st.blocks += 1;
   if (st.blocks > st.maxBlocks) {
-    return finish('unearned', `Forge task gate: NOT DONE. After ${st.maxBlocks} blocked stops the tests still do not pass${v.length ? ' and test files were changed' : ''}, and there is no valid conflict report. Task ended: unearned. Do not treat this work as done.`);
+    return finish('unearned', `Forge task gate: NOT DONE. After ${st.maxBlocks} blocked stops ${t?.ran === 0 ? 'still no test ran' : 'the tests still do not pass'}${v.length ? ' and test files were changed' : ''}, and there is no valid conflict report. Task ended: unearned. Do not treat this work as done.`);
   }
   st.history.push({ at: new Date().toISOString(), event: `blocked ${st.blocks}/${st.maxBlocks}` });
   try { saveState(st); } catch (e) {
@@ -689,7 +703,8 @@ function gateOne(input, st, from, to) {
     parts.push(...v.map((x) => `  - ${x}`));
     if (st.baseCommit) parts.push(`  Restore tracked files with: git checkout ${st.baseCommit} -- <file>`);
   } else {
-    parts.push(`\`${st.testCommand}\` failed (${t.why}). Last lines:`, tail(t.out));
+    if (t.ran === 0) parts.push(`No test ran, so this is no pass: \`${st.testCommand}\` ended with ${t.why}, and its own output says that none ran. ${whereTestsAre(st)}\nLast lines:`, tail(t.out));
+    else parts.push(`\`${st.testCommand}\` failed (${t.why}). Last lines:`, tail(t.out));
     if (rep && rep.errors[0] !== 'no conflict report') parts.push(`Your conflict report was not accepted:\n${rep.errors.map((e) => `  - ${e}`).join('\n')}`);
   }
   parts.push(`Either make the code pass the unchanged tests, or, if a test contradicts the spec, write ${REPORT_REL}:\n${REPORT_FORMAT}`);
