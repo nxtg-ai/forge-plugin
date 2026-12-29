@@ -17,7 +17,7 @@ import { tmpdir } from "os";
 import { readProjectFile } from "./project-files.mjs";
 import { absolutePath, GIT, GIT_ARGS, statusBlocked, toolEnv } from "./project-git.mjs";
 import { hasLock, npmOnCopy } from "./project-npm.mjs";
-import { kinds, projectTests } from "../../scripts/project-tests.mjs";
+import { folderName, isPythonTested, projectTests } from "../../scripts/project-tests.mjs";
 // `open` is imported where it is used (generateDashboard), so the scoring functions load
 // without node_modules: /nxtg-forge:status imports getHealthScore from its `!` step.
 
@@ -840,20 +840,23 @@ export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.
   const node = [["vitest", ["run", "--reporter=json"]], ["jest", ["--json"]]]
     .map(([name, a]) => [name, installed("node_modules", ".bin", name), a]).find(([, p]) => p);
   // A pytest on this machine says nothing about the project: it runs only where there is Python.
-  const found = node || compiled ? [] : kinds(appRoot), isPython = (k) => k.language === "Python";
-  // With nothing to go by in this folder, a Python project further down counts: pytest finds its tests from here.
-  const below = !node && !compiled && !found.length && projectTests(appRoot).some(isPython), python = found.find(isPython);
+  // pytest finds the tests of a Python project further down from here; unittest does not.
+  const found = node || compiled ? [] : projectTests(appRoot).filter((k) => k.folder === "." || k.language !== "Python" || isPythonTested(join(appRoot, k.folder)));
+  const pythons = found.filter((k) => k.language === "Python"), python = pythons.find((k) => k.folder === ".");
   const [runner, program, args] = node ??
     (compiled ? [compiled[1], whichCmd(compiled[2]), compiled[3]]
       : python && !pytest && python.all.endsWith("-m unittest") ? ["unittest", installed(".venv", "bin", "python") ?? whichCmd("python3"), ["-c", UNITTEST]]
-        : ["pytest", (python || below) && pytest, ["--tb=short", "-q"]]);
+        : ["pytest", pythons.length > 0 && pytest, ["--tb=short", "-q"]]);
   const without = (notMeasured, raw = null) => ({ runner, raw, parsed: null, notMeasured });
   if (!program && compiled) return without(`${compiled[2]} is not on the PATH`);
-  if (!program) {
-    // Another command, as npm test, is named and not run: it gives no counts, and Claude can run it.
-    const other = found.find((k) => k.all && k !== python)?.all, missing = found.find((k) => k.missing)?.missing;
-    return { runner: null, message: `No test runner detected${other ? ` that gives counts. The tests of this project run with: ${other}` : missing ? `. ${missing}` : python || below ? ". This is a Python project, and pytest is neither in its .venv nor on the PATH." : ""}` };
-  }
+  // The other tests, as npm test, are named and not run: they give no counts, and Claude can run them.
+  const others = found.filter((k) => k.all && !(program && (runner === "pytest" ? pythons.includes(k) : k === python)));
+  const beside = [
+    others.length && `The ${program ? "other " : ""}tests of this project run with: ${others.slice(0, 6).map((k) => `${k.all}${k.folder === "." ? "" : ` in the folder ${folderName(k.folder)}`}`).join("; ")}${others.length > 6 ? `; and ${others.length - 6} more` : ""}.`,
+    others.some((k) => k.all.includes("-m pytest")) && "pytest is neither in the .venv of the project nor on the PATH.",
+    ...found.filter((k) => k.missing && (!others.length && !program || k.missing.includes("not installed."))).map((k) => k.missing),
+  ].filter(Boolean).join(" ");
+  if (!program) return { runner: null, message: `No test runner detected${others.length ? " that gives counts" : ""}${beside && `. ${beside}`}` };
   const blocked = toolsMissing([]);
   if (blocked) return without(blocked);
 
@@ -873,9 +876,10 @@ export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.
       const parsed = { numPassed: n.numPassed, numFailed: n.numFailed, numTotal: n.numTotal, success: r.status === 0 };
       return { runner, raw: text.slice(-2000), parsed, ...(n.unknown ? { message: "not every test program gave a count, so these numbers leave some tests out" } : n.numTotal ? {} : { message: `${runner} found no tests` }) };
     }
-    if (!file) return { runner, raw: said.split("\n").slice(-5).join("\n").slice(-2000), parsed: null };
+    if (!file) return { runner, raw: said.split("\n").slice(-5).join("\n").slice(-2000), parsed: null, ...(beside && { message: beside }) };
     let result; try { result = JSON.parse(readFileSync(file, "utf8")); } catch { return without(`${runner} wrote no result (exit ${r.status})`, said.slice(-2000) || null); }
-    if (runner === "unittest") return { runner, raw: said.slice(-2000), parsed: result, ...(result.numTotal ? {} : { message: "unittest found no tests" }) };
+    if (runner === "unittest" && !result.numTotal) return { ...without("unittest found no tests. It does not look in a folder without an __init__.py, and tests written for pytest need pytest, which is not installed here", said.slice(-2000)), ...(beside && { message: beside }) };
+    if (runner === "unittest") return { runner, raw: said.slice(-2000), parsed: result, ...(beside && { message: beside }) };
     // Counted test by test: the sum that vitest 0 and 1 give has the skipped tests among the passed ones.
     const each = (result.testResults ?? []).flatMap((f) => f.assertionResults ?? []);
     const { numFailedTests: numFailed, numTotalTests: numTotal, success } = result;

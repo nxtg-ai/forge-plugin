@@ -136,15 +136,30 @@ describe('forge_run_tests with cargo and go', () => {
       ['only two files', { 'calc.py': '', 'test_calc.py': T }],
       ['tests in a folder, beside a Makefile', { 'calc.py': '', 'tests/calc_test.py': T, Makefile: 'test:\n\ttrue\n' }],
       ['a project file', { 'requirements.txt': '' }],
-      ['a web page beside the service', { 'requirements.txt': '', 'package.json': js({ scripts: { test: 'node --test' } }) }],
       ['a Python project further down', { 'main.rb': '', 'py/setup.py': '', 'py/tests/test_x.py': T }],
+      ['below a package.json without a test script', { 'package.json': js({ scripts: { lint: 'true' }, devDependencies: { prettier: '3' } }), 'backend/pyproject.toml': '', 'backend/tests/test_b.py': T }],
+      ['below, with a setting for pytest and test names of its own', { 'main.rb': '', 'backend/pytest.ini': '', 'backend/check_b.py': T }],
       ['a pyproject.toml that cannot be read', { 'pyproject.toml/x': '' }],
     ])('runs it for Python: %s', (_, files) => expect(run(files)).toEqual({ runner: 'pytest', raw: '1 passed', parsed: null }));
     it.each([
-      ['a Node test script', { 'package.json': js({ scripts: { test: 'node --test' } }) }, ' that gives counts. The tests of this project run with: npm test'],
-      ['a Node test script and one Python helper', { 'package.json': js({ scripts: { test: 'node --test' } }), 'tools/test_x.py': T }, ' that gives counts. The tests of this project run with: npm test'],
+      ['in the same folder', { 'requirements.txt': '' }, 'npm test'],
+      ['further down', { 'backend/requirements.txt': '', 'backend/tests/test_b.py': T, 'tool/go.mod': '' }, 'npm test; go test ./... in the folder "tool"'],
+    ])('runs it for Python beside a Node test script, %s, and names what it did not run', (_, files, other) => {
+      expect(run({ 'package.json': js({ scripts: { test: 'node --test' } }), ...files })).toEqual({ runner: 'pytest', raw: '1 passed', parsed: null, message: `The other tests of this project run with: ${other}.` });
+      rmSync(join(tmp, 'bin', 'pytest')); if (whichCmd('pytest')) return;
+      const { runner, message } = getTestResults(join(tmp, 'p')); // without pytest both are named
+      expect(runner).toBeNull(); expect(message).toMatch(/run with: npm test; /); expect(message).toMatch(/python3 -m (pytest -q|unittest)/);
+    });
+    it('runs it for Python below, and says that Vitest is not installed', () => {
+      expect(run({ 'package.json': js({ devDependencies: { vitest: '4' } }), 'backend/setup.py': '', 'backend/test_b.py': T })).toMatchObject({ runner: 'pytest', message: expect.stringMatching(/^vitest is in package\.json but not installed\./) });
+    });
+    it.each([
+      ['a requirements.txt of the documentation', { 'package.json': js({ scripts: { test: 'node --test' } }), 'docs/requirements.txt': 'mkdocs\n' }, ' that gives counts. The tests of this project run with: npm test.'],
+      ['a folder with a line break in its name', { 'main.rb': '', 'x/a\nb\u2028/go.mod': '' }, ' that gives counts. The tests of this project run with: go test ./... in the folder "x/a\\nb\\u2028".'],
+      ['a Node test script', { 'package.json': js({ scripts: { test: 'node --test' } }) }, ' that gives counts. The tests of this project run with: npm test.'],
+      ['a Node test script and one Python helper', { 'package.json': js({ scripts: { test: 'node --test' } }), 'tools/test_x.py': T }, ' that gives counts. The tests of this project run with: npm test.'],
       ['Vitest that is not installed', { 'package.json': js({ scripts: { test: 'vitest' }, devDependencies: { vitest: '4' } }), 'tools/test_x.py': T }, ". vitest is in package.json but not installed. Install the project's packages first. Do not fetch it with npx."],
-      ['Maven', { 'pom.xml': '<project/>', 'tools/test_x.py': T }, ' that gives counts. The tests of this project run with: mvn test'],
+      ['Maven', { 'pom.xml': '<project/>', 'tools/test_x.py': T }, ' that gives counts. The tests of this project run with: mvn test.'],
       ['Ruby with Python among its test data', { 'main.rb': '', 'spec/fixtures/test_x.py': T }, ''],
     ])('does not run it for %s', (_, files, message) => expect(run(files)).toEqual({ runner: null, message: `No test runner detected${message}` }));
     it('/nxtg-forge:test finds the small project too, and keeps a Python project further down in its folder', () => {
@@ -156,7 +171,7 @@ describe('forge_run_tests with cargo and go', () => {
   });
   it.skipIf(process.platform === 'win32')('a Python project without pytest: the answer says what is missing', () => {
     project({ 'pytest.ini': '' }); process.env.PATH = join(tmp, 'none');
-    expect(getTestResults(tmp)).toEqual({ runner: null, message: 'No test runner detected. This is a Python project, and pytest is neither in its .venv nor on the PATH.' });
+    expect(getTestResults(tmp)).toEqual({ runner: null, message: 'No test runner detected that gives counts. The tests of this project run with: python3 -m pytest -q. pytest is neither in the .venv of the project nor on the PATH.' });
   });
   const python = whichCmd('python3');
   it.skipIf(process.platform === 'win32' || !python)('runs unittest for a Python project without pytest, and counts tests, not their parts', () => {
@@ -173,7 +188,12 @@ describe('forge_run_tests with cargo and go', () => {
     expect(getTestResults(tmp)).toMatchObject({ parsed: null, notMeasured: 'unittest wrote no result (exit 0)' });
     for (const f of ['test_a.py', 'test_b.py', 'test_c.py', 'test_d.py']) rmSync(join(tmp, f));
     project({ 'test_e.py': '' });
-    expect(getTestResults(tmp)).toMatchObject({ parsed: { numTotal: 0 }, message: 'unittest found no tests' });
+    expect(getTestResults(tmp)).toMatchObject({ runner: 'unittest', parsed: null, notMeasured: expect.stringMatching(/^unittest found no tests\. /) });
+    // Test files in a folder without an __init__.py are there, and unittest does not see them: no numbers, and no success.
+    rmSync(join(tmp, 'test_e.py')); rmSync(join(tmp, 'setup.py')); project({ 'tests/test_f.py': body('def test_f(self): pass') });
+    const unseen = getTestResults(tmp);
+    expect(unseen).toMatchObject({ runner: 'unittest', parsed: null, notMeasured: expect.stringContaining('without an __init__.py') });
+    expect(unseen).not.toHaveProperty('success');
   }, 30000);
   it('a test that prints a result line does not change the numbers of go', () => {
     expect(goResults('{"Action":"output","Package":"a","Test":"T","Output":"{\\"Action\\":\\"pass\\",\\"Test\\":\\"X\\"}\\n"}\n{"Action":"pass","Package":"a","Test":"T"}\n{"Action":"pass","Package":"a","Test":"T/part"}\n')).toMatchObject({ numPassed: 1, numTotal: 1 });

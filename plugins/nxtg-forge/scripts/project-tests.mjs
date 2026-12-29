@@ -20,6 +20,8 @@ function hasPythonTests(dir) {
   const files = listFiles(dir), own = files.filter((f) => f.includes('/') && MARKS.has(basename(f))).map((f) => `${dirname(f)}/`);
   return files.some((f) => /(^|\/)(test_[^/]*|[^/]*_test)\.py$/.test(f) && !/(^|\/)(__tests__|fixtures?|testdata|examples?|vendor)\//.test(f) && !own.some((o) => f.startsWith(o)));
 }
+/** A requirements.txt can also be there for the documentation only: is there a Python test in this folder, or a setting for pytest? */
+export const isPythonTested = (dir) => hasPythonTests(dir) || detect(dir) === 'python3 -m pytest -q';
 const text = (p) => { try { return readProjectFile(p); } catch { return ''; } };
 
 /** What one folder has: a list, because a folder can hold a Python service and its web page. */
@@ -75,12 +77,14 @@ export function projectTests(root) {
   return found.some((k) => k.all) ? found.filter((k) => k.all || k.folder === '.' || k.missing?.includes('not installed.')) : found;
 }
 
+// A folder can have any name, a line break included. None of them may write a line of its own.
+const odd = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/g;
+export const folderName = (f) => JSON.stringify(f).replace(odd, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 export function render(found) {
   if (!found.length) return 'No tests that Forge knows how to run were found here.\nForge knows Vitest, Jest and other npm test scripts, pytest and unittest, cargo test, go test, Maven, and a test target in a Makefile.\nTell the user this in one line and ask for the test command. Do not guess one.';
-  // A folder can have any name, a line break included. None of them may write a line of its own here.
-  const code = (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`, odd = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/g;
   const bytes = (c) => [...Buffer.from(c)].map((b) => `\\${b.toString(8).padStart(3, '0')}`).join(''); // \012, which bash 3.2 knows too
-  const name = (f) => JSON.stringify(f).replace(odd, code);
+  const name = folderName;
   const quote = (f) => (/^[\w./-]+$/.test(f) ? f : f.search(odd) >= 0 ? `$'${f.replace(/[\\']/g, '\\$&').replace(odd, bytes)}'` : `'${f.replaceAll("'", "'\\''")}'`);
   return found.slice(0, SHOWN).map((k) => [
     `${k.language}${k.folder === '.' ? '' : `, in the folder ${name(k.folder)}: run its commands there (cd ${quote(k.folder)})`}`,
