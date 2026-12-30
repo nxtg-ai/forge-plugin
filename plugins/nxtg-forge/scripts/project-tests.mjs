@@ -48,7 +48,7 @@ export function kinds(dir) {
   if (GRADLE.some((f) => has(f))) {
     const run = has('gradlew') ? './gradlew' : 'gradle', one = 'test --tests "<pattern>"';
     // The comment that "gradle init" writes has the word include in it too.
-    const modules = GRADLE_SETTINGS.some((f) => /\binclude\b/.test(text(join(dir, f)).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')));
+    const modules = GRADLE_SETTINGS.some((f) => /\binclude\b/.test(text(join(dir, f)).replace(/\/\*[\s\S]*?(?:\*\/|$)|\/\/.*/g, '')));
     out.push({ language: 'Java or Kotlin', all: `${run} test`, one: modules ? `${run} :<module>:${one}   (this project has modules: name the one with the test)` : `${run} ${one}`, types: `${run} testClasses`, place: 'src/test/java or src/test/kotlin, in the package of the class, as NameTest' });
   }
   const py = PYTHON.some((f) => has(f)) || PYTEST.some((p) => has(...p)) || (!out.some((k) => k.all || k.missing.includes('not installed.')) && hasPythonTests(dir));

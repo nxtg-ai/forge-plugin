@@ -97,6 +97,11 @@ describe('what the script says', () => {
       expect(said({ 'build.gradle': '', 'settings.gradle': settings })).toMatch(/one file or name: +gradle test --tests/);
     }
   });
+  it('a Gradle settings file with many comments that never end is read in time', () => {
+    const t = performance.now();
+    expect(said({ 'build.gradle': '', 'settings.gradle': '/* '.repeat(330000) })).toMatch(/one file or name: +gradle test --tests/);
+    expect(performance.now() - t).toBeLessThan(5000);
+  });
   it('a Gradle project in a folder stands on its own', () => {
     const out = said({ 'services/a/build.gradle.kts': '', 'services/b/settings.gradle': "include 'x'\n", 'services/b/x/build.gradle': '' });
     expect(all(out)).toEqual(['gradle test', 'gradle test']);
