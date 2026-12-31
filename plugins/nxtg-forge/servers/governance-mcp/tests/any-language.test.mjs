@@ -130,7 +130,9 @@ describe('forge_run_tests with cargo and go', () => {
     beforeEach(() => {
       mkdirSync(join(tmp, 'bin')); mkdirSync(join(tmp, 'p')); process.env.PATH = `${join(tmp, 'bin')}${delimiter}/usr/bin${delimiter}/bin`;
       writeFileSync(join(tmp, 'bin', 'pytest'), '#!/bin/sh\necho 1 passed\n'); chmodSync(join(tmp, 'bin', 'pytest'), 0o755);
+      python3('*"import pytest"*) exit 1;;'); // the python3 of this machine can have a real pytest, and that one would run
     });
+    const python3 = (cases) => { writeFileSync(join(tmp, 'bin', 'python3'), `#!/bin/sh\ncase "$*" in ${cases} esac\nexec /usr/bin/python3 "$@"\n`); chmodSync(join(tmp, 'bin', 'python3'), 0o755); };
     const run = (files) => { project(Object.fromEntries(Object.entries({ README: '', ...files }).map(([f, t]) => [`p/${f}`, t]))); return getTestResults(join(tmp, 'p')); };
     it.each([
       ['only two files', { 'calc.py': '', 'test_calc.py': T }],
@@ -149,6 +151,10 @@ describe('forge_run_tests with cargo and go', () => {
       rmSync(join(tmp, 'bin', 'pytest')); if (whichCmd('pytest')) return;
       const { runner, message } = getTestResults(join(tmp, 'p')); // without pytest both are named
       expect(runner).toBeNull(); expect(message).toMatch(/run with: npm test; /); expect(message).toMatch(/python3 -m (pytest -q|unittest)/);
+    });
+    it('the pytest of python3 goes before a program called pytest', () => {
+      python3('*"import pytest"*) exit 0;; "-m pytest --tb=short -q") echo 2 passed; exit 0;;');
+      expect(run({ 'calc.py': '', 'test_calc.py': T })).toEqual({ runner: 'pytest', raw: '2 passed', parsed: null });
     });
     it('runs it for Python below, and says that Vitest is not installed', () => {
       expect(run({ 'package.json': js({ devDependencies: { vitest: '4' } }), 'backend/setup.py': '', 'backend/test_b.py': T })).toMatchObject({ runner: 'pytest', message: expect.stringMatching(/^vitest is in package\.json but not installed\./) });
