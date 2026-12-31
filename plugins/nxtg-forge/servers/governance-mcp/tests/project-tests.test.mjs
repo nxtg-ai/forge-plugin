@@ -32,6 +32,9 @@ describe('what the script says', () => {
     ['unittest in a folder without an __init__.py', { 'setup.py': '', 'tests/test_a.py': '' }, 'python3 -m unittest discover -s tests', 'none set up'],
     ['Go', { 'go.mod': 'module a\n' }, 'go test ./...', 'go vet ./...'],
     ['Java with Maven', { 'pom.xml': '<project/>' }, 'mvn test', 'mvn test-compile'],
+    ['Java with Gradle', { 'build.gradle': '' }, 'gradle test', 'gradle testClasses'],
+    ['Kotlin with Gradle', { 'build.gradle.kts': '' }, 'gradle test', 'gradle testClasses'],
+    ['Gradle with its wrapper', { 'build.gradle.kts': '', gradlew: '' }, './gradlew test', './gradlew testClasses'],
     ['TypeScript with Vitest', { 'package.json': pkg({}), 'tsconfig.json': '{}', 'node_modules/.bin/vitest': '', 'node_modules/.bin/tsc': '' }, 'node_modules/.bin/vitest run', 'node_modules/.bin/tsc --noEmit'],
     ['Jest', { 'package.json': pkg({}), 'node_modules/.bin/jest': '' }, 'node_modules/.bin/jest', 'none set up'],
     ['another npm script', { 'package.json': pkg({ scripts: { test: 'node --test' } }) }, 'npm test', 'none set up'],
@@ -75,6 +78,35 @@ describe('what the script says', () => {
     const nested = said({ 'services/a/pom.xml': '<project/>' });
     expect(all(nested)).toEqual(['mvn test']);
     expect(nested).toContain('Java, in the folder "services/a"');
+  });
+  it('a Gradle project gets the command for one test, and no line for coverage or watching', () => {
+    const out = said({ 'build.gradle.kts': '' });
+    expect(out).toMatch(/^Java or Kotlin\n/);
+    expect(out).toMatch(/one file or name: +gradle test --tests "<pattern>"\n/);
+    expect(out).toMatch(/new tests go: +src\/test\/java or src\/test\/kotlin, in the package of the class, as NameTest$/m);
+    expect(out).not.toMatch(/with coverage:|watch:/);
+    expect(said({ 'build.gradle': '', gradlew: '' })).toMatch(/one file or name: +\.\/gradlew test --tests "<pattern>"\n/);
+  });
+  it.each(['settings.gradle', 'settings.gradle.kts'])('Gradle modules run from the root, which can have only %s', (settings) => {
+    const out = said({ [settings]: 'include("a", "b")\n', 'a/build.gradle.kts': '', 'b/build.gradle': '' });
+    expect(all(out)).toEqual(['gradle test']);
+    expect(out).toMatch(/one file or name: +gradle :<module>:test --tests "<pattern>" {3}\(this project has modules: name the one with the test\)\n/);
+  });
+  it('a Gradle settings file without modules does not ask for one', () => {
+    for (const settings of ["rootProject.name = 'a'\n", "/*\n * The settings file says which projects to include in your build.\n */\n// include 'a'\n", "includeBuild 'tools'\n"]) {
+      expect(said({ 'build.gradle': '', 'settings.gradle': settings })).toMatch(/one file or name: +gradle test --tests/);
+    }
+  });
+  it('a Gradle settings file with many comments that never end is read in time', () => {
+    const t = performance.now();
+    expect(said({ 'build.gradle': '', 'settings.gradle': '/* '.repeat(330000) })).toMatch(/one file or name: +gradle test --tests/);
+    expect(performance.now() - t).toBeLessThan(5000);
+  });
+  it('a Gradle project in a folder stands on its own', () => {
+    const out = said({ 'services/a/build.gradle.kts': '', 'services/b/settings.gradle': "include 'x'\n", 'services/b/x/build.gradle': '' });
+    expect(all(out)).toEqual(['gradle test', 'gradle test']);
+    expect(out).toContain('Java or Kotlin, in the folder "services/a"');
+    expect(out).toContain('Java or Kotlin, in the folder "services/b"');
   });
 });
 

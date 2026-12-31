@@ -11,6 +11,8 @@ import { listFiles } from './gap-report.mjs';
 import { PROJECT_FILES, pythonTests, unittestCommand } from './python-tests.mjs';
 
 const PYTHON = ['pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', 'pytest.ini', 'conftest.py', 'tox.ini'];
+// The root of a project with modules can have a settings file and no build file.
+const GRADLE_SETTINGS = ['settings.gradle', 'settings.gradle.kts'], GRADLE = ['build.gradle', 'build.gradle.kts', ...GRADLE_SETTINGS];
 const SHOWN = 6;
 const detect = (dir) => { try { return detectTestCommand(dir); } catch { return null; } };
 const PYTEST = [['.venv', 'bin', 'pytest'], ['.venv', 'Scripts', 'pytest.exe']];
@@ -43,6 +45,12 @@ export function kinds(dir) {
   if (has('Cargo.toml')) out.push({ language: 'Rust', all: 'cargo test', one: 'cargo test "<pattern>"', coverage: 'cargo llvm-cov   (when cargo-llvm-cov is installed)', types: 'cargo check --all-targets', place: 'unit tests in a #[cfg(test)] module of the source file, integration tests in tests/' });
   if (has('go.mod')) out.push({ language: 'Go', all: 'go test ./...', one: 'go test ./... -run "<pattern>"', coverage: 'go test ./... -cover', types: 'go vet ./...', place: 'beside the source as name_test.go' });
   if (has('pom.xml')) out.push({ language: 'Java', all: 'mvn test', one: `mvn test -Dtest="<pattern>"${/<modules>/.test(text(join(dir, 'pom.xml'))) ? ' -Dsurefire.failIfNoSpecifiedTests=false   (this project has modules: without the flag, each module that has no such test fails. With it a wrong name passes too, so look for "Tests run:")' : ''}`, types: 'mvn test-compile', place: 'src/test/java, in the package of the class, as NameTest.java' });
+  if (GRADLE.some((f) => has(f))) {
+    const run = has('gradlew') ? './gradlew' : 'gradle', one = 'test --tests "<pattern>"';
+    // The comment that "gradle init" writes has the word include in it too.
+    const modules = GRADLE_SETTINGS.some((f) => /\binclude\b/.test(text(join(dir, f)).replace(/\/\*[\s\S]*?(?:\*\/|$)|\/\/.*/g, '')));
+    out.push({ language: 'Java or Kotlin', all: `${run} test`, one: modules ? `${run} :<module>:${one}   (this project has modules: name the one with the test)` : `${run} ${one}`, types: `${run} testClasses`, place: 'src/test/java or src/test/kotlin, in the package of the class, as NameTest' });
+  }
   const py = PYTHON.some((f) => has(f)) || PYTEST.some((p) => has(...p)) || (!out.some((k) => k.all || k.missing.includes('not installed.')) && hasPythonTests(dir));
   if (py) {
     const run = has('.venv', 'bin', 'python') ? '.venv/bin/python' : 'python3', conf = text(join(dir, 'pyproject.toml')) + text(join(dir, 'setup.cfg'));
@@ -78,7 +86,7 @@ const odd = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/g;
 export const folderName = (f) => JSON.stringify(f).replace(odd, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 export function render(found) {
-  if (!found.length) return 'No tests that Forge knows how to run were found here.\nForge knows Vitest, Jest and other npm test scripts, pytest and unittest, cargo test, go test, Maven, and a test target in a Makefile.\nTell the user this in one line and ask for the test command. Do not guess one.';
+  if (!found.length) return 'No tests that Forge knows how to run were found here.\nForge knows Vitest, Jest and other npm test scripts, pytest and unittest, cargo test, go test, Maven, Gradle, and a test target in a Makefile.\nTell the user this in one line and ask for the test command. Do not guess one.';
   const bytes = (c) => [...Buffer.from(c)].map((b) => `\\${b.toString(8).padStart(3, '0')}`).join(''); // \012, which bash 3.2 knows too
   const name = folderName;
   const quote = (f) => (/^[\w./-]+$/.test(f) ? f : f.search(odd) >= 0 ? `$'${f.replace(/[\\']/g, '\\$&').replace(odd, bytes)}'` : `'${f.replaceAll("'", "'\\''")}'`);

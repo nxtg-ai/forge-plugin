@@ -2,7 +2,7 @@
 // only into folders with an __init__.py, so `python3 -m unittest` finds nothing in a tests/ folder without one.
 import { basename, dirname } from 'node:path';
 
-export const PROJECT_FILES = new Set(['package.json', 'Cargo.toml', 'go.mod', 'pom.xml', 'pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', 'pytest.ini', 'tox.ini']);
+export const PROJECT_FILES = new Set(['package.json', 'Cargo.toml', 'go.mod', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts', 'pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', 'pytest.ini', 'tox.ini']);
 const isTest = (f) => /(^|\/)(test_[^/]*|[^/]*_test)\.py$/.test(f);
 
 /** The Python tests, and which of them are this project's own: not in a folder with a project file of its own, not test data. */
