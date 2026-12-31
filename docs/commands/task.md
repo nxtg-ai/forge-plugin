@@ -98,7 +98,7 @@ Set `FORGE_ENFORCE=implement` in the environment before starting Claude Code, or
 
 The file is part of the project, and a project can come from someone else, so the file alone starts nothing. Run `/nxtg-forge:task allow` once in the project: it shows the exact command and records your yes outside the project. When the file or the command changes, Forge asks again. `/nxtg-forge:task disallow` takes the yes back.
 
-After that, a task begins on the next prompt whenever none is active. Every field is optional. `testGlobs` **replaces** the default test-file globs; `testCommand` overrides detection, which checks in this order: npm, cargo, go, pytest, unittest, make.
+After that, a task begins on the next prompt whenever none is active. Every field is optional. `testGlobs` **replaces** the default test-file globs; `testCommand` overrides detection, which checks in this order: npm, cargo, go, pytest, unittest, make. For Python it takes pytest when the project has a setting for it, or when tests are plain functions and pytest is installed: in the `.venv` of the project, or for `python3` when there is no `.venv`. Else it takes unittest, and names the folders with tests that have no `__init__.py`, because unittest does not look there by itself. A unittest command that you give runs as it is; when it leaves folders with tests out, Forge names them and the command for all tests, at the start and at the end of the task. It says there too when tests that are plain functions do not run, for example because pytest is not installed.
 
 ## Combines With
 

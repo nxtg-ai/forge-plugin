@@ -19,7 +19,7 @@ import { absolutePath, GIT, GIT_ARGS, statusBlocked, toolEnv } from "./project-g
 import { hasLock, npmOnCopy } from "./project-npm.mjs";
 import { folderName, isPythonTested, projectTests } from "../../scripts/project-tests.mjs";
 import { listFiles } from "../../scripts/gap-report.mjs";
-import { unittestPlaces } from "../../scripts/python-tests.mjs";
+import { pytestArgs, pytestPython, unittestPlaces } from "../../scripts/python-tests.mjs";
 // `open` is imported where it is used (generateDashboard), so the scoring functions load
 // without node_modules: /nxtg-forge:status imports getHealthScore from its `!` step.
 
@@ -835,20 +835,24 @@ export function getTestResults(root = process.env.FORGE_PROJECT_ROOT || process.
   // The project's own tests get the whole environment, and its installed tools by name, as npx and npm test give them.
   const testEnv = { ...process.env, CARGO_TERM_COLOR: "never", PATH: [join(appRoot, "node_modules", ".bin"), absolutePath(process.env.PATH)].join(delimiter) };
   const installed = (...at) => { const p = join(appRoot, ...at); return existsSync(p) ? p : null; };
-  const pytest = installed(".venv", "bin", "pytest") ?? installed(".venv", "Scripts", "pytest.exe") ?? whichCmd("pytest");
-  // A Python package with a part in Rust has both files. Its tests are the Python ones, as before.
-  const compiled = pytest && PYTHON_FILES.some((f) => installed(f)) ? undefined
-    : [["Cargo.toml", "cargo test", "cargo", ["test", "--no-fail-fast"]], ["go.mod", "go test", "go", ["test", "-json", "./..."]]].find(([f]) => installed(f));
-  const node = [["vitest", ["run", "--reporter=json"]], ["jest", ["--json"]]]
-    .map(([name, a]) => [name, installed("node_modules", ".bin", name), a]).find(([, p]) => p);
   // A pytest on this machine says nothing about the project: it runs only where there is Python.
   // pytest finds the tests of a Python project further down from here; unittest does not.
   const found = projectTests(appRoot).filter((k) => k.folder === "." || k.language !== "Python" || isPythonTested(join(appRoot, k.folder)));
   const pythons = found.filter((k) => k.language === "Python"), python = pythons.find((k) => k.folder === ".");
+  // python3 -m pytest, as /nxtg-forge:test says it, before a program called pytest, which can belong to another Python.
+  const own = installed(".venv", "bin", "pytest") ?? installed(".venv", "Scripts", "pytest.exe"), named = own ?? whichCmd("pytest");
+  const module = !own && pythons.some((k) => k.all.includes("-m pytest")) && pytestPython(appRoot) && whichCmd("python3", absolutePath(process.env.PATH));
+  const pytest = own ?? (module || named);
+  const more = / -m pytest -q '?--/.test(python?.all) ? pytestArgs(listFiles(appRoot)) : [];
+  // A Python package with a part in Rust has both files. Its tests are the Python ones, as before.
+  const compiled = named && PYTHON_FILES.some((f) => installed(f)) ? undefined
+    : [["Cargo.toml", "cargo test", "cargo", ["test", "--no-fail-fast"]], ["go.mod", "go test", "go", ["test", "-json", "./..."]]].find(([f]) => installed(f));
+  const node = [["vitest", ["run", "--reporter=json"]], ["jest", ["--json"]]]
+    .map(([name, a]) => [name, installed("node_modules", ".bin", name), a]).find(([, p]) => p);
   const [runner, program, args] = node ??
     (compiled ? [compiled[1], whichCmd(compiled[2]), compiled[3]]
       : python && !pytest && python.all.includes("-m unittest") ? ["unittest", installed(".venv", "bin", "python") ?? whichCmd("python3"), ["-c", UNITTEST]]
-        : ["pytest", pythons.length > 0 && pytest, ["--tb=short", "-q"]]);
+        : ["pytest", pythons.length > 0 && pytest, [...(module ? ["-m", "pytest"] : []), "--tb=short", "-q", ...more]]);
   const without = (notMeasured, raw = null) => ({ runner, raw, parsed: null, notMeasured });
   // The other tests, as npm test or a Python project below a Go one, are named and not run. Claude can run them.
   const language = node ? /^(Java|Type)Script$/ : compiled ? (compiled[0] === "go.mod" ? /^Go$/ : /^Rust$/) : /^Python$/;

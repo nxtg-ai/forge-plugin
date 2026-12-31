@@ -25,6 +25,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Fixed
 
+- **Python tests that are plain functions run with pytest when it is installed,** in `/nxtg-forge:task`, `/nxtg-forge:test` and `forge_run_tests`. unittest runs only classes of `unittest.TestCase`, so without a pytest setting in the project such tests were left out. In a file written for unittest, `test_suite`, `test_main` and helpers with an argument do not count as tests. `forge_run_tests` now starts `python3 -m pytest`, as the commands do, before a program called `pytest` that can belong to another Python.
+- **`/nxtg-forge:task` says when plain tests do not run.** When a project has them and pytest is not installed, one sentence at the start and at the end of the task names the files. It says so too when pytest would fail on something that is no test.
+- **A unittest command that you give to `/nxtg-forge:task` can leave folders with tests out.** Forge still runs it as it is, and now names those folders and the command for all tests, at the start and at the end of the task.
 - `/nxtg-forge:feature` can add its task again with forge 1.10.0 and the OpenAI brain, in a project that has tasks already and without the `forge_create_task` tool.
 
 ## [3.16.1] — 2026-12-31

@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { basename, dirname, join, parse, relative, resolve, sep } from 'node:path';
 import { MAX_BYTES, readProjectFile } from '../servers/governance-mcp/project-files.mjs';
 import { GIT_ARGS, toolEnv } from '../servers/governance-mcp/project-git.mjs';
-import { unittestCommand } from './python-tests.mjs';
+import { leftOut, pytestCommand, unittestCommand } from './python-tests.mjs';
 import { testsRan } from './tests-ran.mjs';
 
 export const DEFAULT_TEST_GLOBS = [
@@ -297,8 +297,8 @@ export function detectTestCommand(root) {
     || (has('pyproject.toml') && readProjectFile(join(root, 'pyproject.toml')).includes('[tool.pytest'))
     || (has('setup.cfg') && readProjectFile(join(root, 'setup.cfg')).includes('[tool:pytest]'));
   if (py) return 'python3 -m pytest -q';
-  const unittest = unittestCommand(listFiles(root));
-  if (unittest) return unittest;
+  const files = listFiles(root), python = pytestCommand(root, files) ?? unittestCommand(files);
+  if (python) return python;
   if (has('Makefile') && /^test:/m.test(readProjectFile(join(root, 'Makefile')))) return 'make test';
   return null;
 }
@@ -386,7 +386,7 @@ export function begin(cwd, opts = {}) {
     st.history.push({ at: st.startedAt, event: `baseline carried from the unearned task of ${prev.startedAt}` });
   }
   saveState(st);
-  return { ok: true, code: 0, state: st, msg: `Forge task begun in ${root}: mode ${mode}, test command \`${testCommand}\`, ${Object.keys(st.manifest).length} test files recorded.` };
+  return { ok: true, code: 0, state: st, msg: `Forge task begun in ${root}: mode ${mode}, test command \`${testCommand}\`, ${Object.keys(st.manifest).length} test files recorded.${leftOutText(root, st.testCommand)}` };
 }
 
 function setMode(cwd, mode) {
@@ -634,10 +634,21 @@ export function runTests(st, to = HOOK_SEC) {
 // No test ran: what would find them?
 function whereTestsAre(st) {
   if (!/\bunittest\b/.test(st.testCommand)) return 'Look whether the command finds the test files, or write a test for this task. A skipped test does not count as run.';
-  const finds = unittestCommand(listFiles(st.root));
+  const files = listFiles(st.root), pytest = pytestCommand(st.root, files), finds = unittestCommand(files);
+  if (pytest) return `unittest runs only tests in a class of unittest.TestCase, and here are tests that are plain functions. This command finds the tests: ${oneLine(pytest)}\nTell the user: end this task with /nxtg-forge:task abort and begin it again.`;
   return finds && finds !== st.testCommand
     ? `unittest does not look in a folder without an __init__.py. This command finds the tests: ${oneLine(finds)}\nTell the user: end this task with /nxtg-forge:task abort and begin it again. Or add an empty __init__.py to each folder that has tests.`
     : 'unittest runs only tests in a class of unittest.TestCase. Tests that are plain functions need pytest. A skipped test does not count as run.';
+}
+// A test command runs as it is. When it is one of unittest that leaves tests out, say which.
+function leftOutText(root, command) {
+  const { folders, plain, why, finds, all } = leftOut(root, listFiles(root), command), SHOWN = 6;
+  const names = folders.slice(0, SHOWN).map(({ dir, pattern }) => `${dir === '.' ? 'the project folder' : `"${oneLine(dir)}"`}${pattern ? ` (${pattern})` : ''}`);
+  return [
+    folders.length && ` This command leaves out the tests in ${names.join(', ')}${folders.length > SHOWN ? ` and ${folders.length - SHOWN} more folders` : ''}.`,
+    plain.length && ` The tests in "${oneLine(plain[0])}"${plain.length > 1 ? ` and ${plain.length - 1} more file${plain.length > 2 ? 's' : ''}` : ''} that are plain functions do not run: ${why}.`,
+    finds && ` To run all ${all ? 'tests' : 'the others'}: ${oneLine(finds)}`,
+  ].filter(Boolean).join('');
 }
 const tail = (s, n = 40) => s.split('\n').slice(-n).join('\n');
 const REPORT_FORMAT = `{"conflicts":[{"spec":{"file":"<spec file>","line":<n>,"text":"<exact text on that line>"},
@@ -681,8 +692,8 @@ function gateOne(input, st, from, to) {
   let v;
   try { v = within(from + (to - from) * COMPARE_SHARE, () => violations(st)); } catch (e) { v = [`the test files could not be compared with the start of the task: ${why(e)}`]; }
   const t = v.length ? null : runTests(st, to);
-  if (t?.pass && t.ran === null) return finish('exit 0', `Forge task gate: \`${st.testCommand}\` ended with exit 0, and the baseline tests are unchanged. Its output does not say how many tests ran, so Forge does not know. Task ended: exit 0.`);
-  if (t?.pass) return finish('passed', `Forge task gate: \`${st.testCommand}\` passed with the baseline tests unchanged. Task ended: passed.`);
+  if (t?.pass && t.ran === null) return finish('exit 0', `Forge task gate: \`${st.testCommand}\` ended with exit 0, and the baseline tests are unchanged. Its output does not say how many tests ran, so Forge does not know. Task ended: exit 0.${leftOutText(root, st.testCommand)}`);
+  if (t?.pass) return finish('passed', `Forge task gate: \`${st.testCommand}\` passed with the baseline tests unchanged. Task ended: passed.${leftOutText(root, st.testCommand)}`);
   let rep = null;
   if (!v.length) {
     try { rep = within(to - 10, () => validateReport(st, input.transcript_path)); } catch (e) { rep = { valid: false, errors: [`it could not be checked: ${why(e)}`], count: 0 }; }
