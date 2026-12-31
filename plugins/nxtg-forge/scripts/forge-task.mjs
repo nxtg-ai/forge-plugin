@@ -640,12 +640,15 @@ function whereTestsAre(st) {
     ? `unittest does not look in a folder without an __init__.py. This command finds the tests: ${oneLine(finds)}\nTell the user: end this task with /nxtg-forge:task abort and begin it again. Or add an empty __init__.py to each folder that has tests.`
     : 'unittest runs only tests in a class of unittest.TestCase. Tests that are plain functions need pytest. A skipped test does not count as run.';
 }
-// A test command given by hand runs as it is. When it is one of unittest that leaves folders with tests out, say which.
+// A test command runs as it is. When it is one of unittest that leaves tests out, say which.
 function leftOutText(root, command) {
-  const { folders, finds } = leftOut(root, listFiles(root), command), SHOWN = 6;
-  if (!folders.length) return '';
+  const { folders, plain, why, finds, all } = leftOut(root, listFiles(root), command), SHOWN = 6;
   const names = folders.slice(0, SHOWN).map(({ dir, pattern }) => `${dir === '.' ? 'the project folder' : `"${oneLine(dir)}"`}${pattern ? ` (${pattern})` : ''}`);
-  return ` This command leaves out the tests in ${names.join(', ')}${folders.length > SHOWN ? ` and ${folders.length - SHOWN} more folders` : ''}.${finds ? ` To run all tests: ${oneLine(finds)}` : ''}`;
+  return [
+    folders.length && ` This command leaves out the tests in ${names.join(', ')}${folders.length > SHOWN ? ` and ${folders.length - SHOWN} more folders` : ''}.`,
+    plain.length && ` The tests in "${oneLine(plain[0])}"${plain.length > 1 ? ` and ${plain.length - 1} more file${plain.length > 2 ? 's' : ''}` : ''} that are plain functions do not run: ${why}.`,
+    finds && ` To run all ${all ? 'tests' : 'the others'}: ${oneLine(finds)}`,
+  ].filter(Boolean).join('');
 }
 const tail = (s, n = 40) => s.split('\n').slice(-n).join('\n');
 const REPORT_FORMAT = `{"conflicts":[{"spec":{"file":"<spec file>","line":<n>,"text":"<exact text on that line>"},

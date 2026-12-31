@@ -45,6 +45,33 @@ describe.skipIf(process.platform === 'win32')('pytest or unittest', () => {
     expect(detectTestCommand(dir)).toMatch(/^python3 -m unittest/);
     expect(projectTests(dir)[0].all).toMatch(/^python3 -m unittest/);
   });
+  // A file with classes of unittest can have functions called test... that are no tests. pytest would run them and fail.
+  const own = (text, more = {}) => { rmSync(dir, { recursive: true, force: true }); put({ 'tests/test_a.py': text, ...more }); return detectTestCommand(dir); };
+  const UNITTEST = 'python3 -m unittest discover -s tests', PYTEST = 'python3 -m pytest -q';
+  it.each([
+    ['test_main', 'def test_main():\n    unittest.main()\n'],
+    ['test_suite', 'def test_suite():\n    return unittest.defaultTestLoader.loadTestsFromTestCase(T)\n'],
+    ['a helper with an argument', 'def test_file(name):\n    return open(name)\n'],
+    ['an argument with a type, over two lines', 'def test_file(\n    a: "x, y" = 1,  # one, two\n    name: dict[str, int],\n):\n    pass\n'],
+    ['an argument behind a star', 'def test_file(*, name): pass\n'],
+  ])('a file for unittest with %s stays with unittest', (_, text) => {
+    python(true);
+    expect(own(`${CASE()}${text}`)).toBe(UNITTEST);
+    expect(own(`import unittest\n${text}if __name__ == "__main__":\n    unittest.main()\n`)).toBe(UNITTEST); // no class in it: it collects the others
+    expect(own(`${CASE()}import pytest\n${text}`)).toBe(PYTEST); // written for pytest
+    expect(own(`${CASE()}${text}`, { 'tests/conftest.py': '' })).toBe(PYTEST);
+    if (!text.includes('unittest.')) expect(own(text)).toBe(PYTEST); // test_x(tmp_path) is a normal test of pytest
+  });
+  it.each(['def test_p(): pass', 'def test_p(a="(x, y",  # one, two\n  b=1): pass', 'def test_p(a=1, *b, c={"x": (1, 2)}, **d): pass', 'async def test_p(\n): pass', 'class TestP:\n    def test_p(self): pass'])('a file for unittest with a real test for pytest beside: %s', (text) => {
+    python(true); expect(own(`${CASE()}${text}\n`)).toBe(PYTEST);
+  });
+  it('a class of another kind does not make it a file for unittest', () => {
+    python(true); expect(own('class Color(Enum):\n    RED = 1\ndef test_x(tmp_path): pass\n')).toBe(PYTEST);
+  });
+  it('a plain test in another file does not bring pytest to a file where it would fail', () => {
+    python(true); expect(own(`${CASE()}def test_main(): unittest.main()\n`, { 'tests/test_b.py': PLAIN })).toBe(UNITTEST);
+    expect(own(`${CASE()}def test_suite(): return None\n`, { 'tests/test_b.py': PLAIN })).toBe(PYTEST); // that one passes
+  });
   it('the .venv decides when there is one, by its files', () => {
     put({ 'tests/test_a.py': PLAIN, '.venv/bin/python': '' }); python(true);
     expect(detectTestCommand(dir)).toBe('python3 -m unittest discover -s tests');
@@ -103,7 +130,7 @@ describe.skipIf(process.platform === 'win32')('a unittest command given by hand'
   });
   it('plain functions: named when pytest is there to run them, and never with a command that does not find them', () => {
     put({ 'test_a.py': CASE(), 'tests/test_b.py': PLAIN }); python(true);
-    expect(leftOut(dir, listFiles(dir), 'python3 -m unittest')).toEqual({ folders: [{ dir: 'tests', pattern: null }], finds: 'python3 -m pytest -q' });
+    expect(leftOut(dir, listFiles(dir), 'python3 -m unittest')).toMatchObject({ folders: [{ dir: 'tests', pattern: null }], plain: [], finds: 'python3 -m pytest -q', all: true });
     expect(folders('python3 -m unittest discover -s tests')).toEqual(['.', 'tests']); // it looks there, and runs none of them
     python(false); process.env.PATH += `${delimiter}/`;
     expect(folders('python3 -m unittest')).toEqual([]);
@@ -120,6 +147,24 @@ describe.skipIf(process.platform === 'win32')('a unittest command given by hand'
     expect(gate()).toEqual({ blocked: false, text: 'Forge task gate: `python3 -m unittest discover -s tests` passed with the baseline tests unchanged. Task ended: passed. This command leaves out the tests in "later", "tests/pricing". To run all tests: python3 -m unittest discover -s later && ' + ALL });
     expect(begin()).toMatch(/recorded\.\n$/); expect(gate().text).toMatch(/Task ended: passed\.$/);
   });
+  it.skipIf(!real).each([
+    ['pytest is not installed', false, { 'test_b.py': PLAIN }, 'The tests in "test_b.py" that are plain functions do not run: they need pytest, and it is not installed.'],
+    ['in the same file', false, { 'test_a.py': CASE() + PLAIN }, 'The tests in "test_a.py" that are plain functions do not run: they need pytest, and it is not installed.'],
+    ['in three files', false, { 'test_b.py': PLAIN, 'test_c.py': PLAIN, 'test_d.py': PLAIN }, 'The tests in "test_b.py" and 2 more files that are plain functions do not run: they need pytest, and it is not installed.'],
+    ['pytest would fail', true, { 'test_a.py': `${CASE()}def test_main(): unittest.main()\n`, 'test_b.py': PLAIN }, 'The tests in "test_b.py" that are plain functions do not run: they need pytest, and it would also run test_main in "test_a.py", which is no test.'],
+    ['one name in two folders', true, { 'a/test_x.py': CASE(), 'b/test_x.py': CASE(), 'test_b.py': PLAIN }, 'The tests in "test_b.py" that are plain functions do not run: they need pytest, and it can stop at two test files of the same name.'],
+  ])('both kinds of tests, and only unittest can run: %s. The begin and the gate say it', (_, withPytest, files, line) => {
+    put({ 'test_a.py': CASE(), ...files }); python(withPytest);
+    expect(begin().endsWith(`recorded. ${line}\n`)).toBe(true);
+    expect(gate()).toEqual({ blocked: false, text: expect.stringMatching(/Task ended: passed\. The tests in /) });
+  });
+  it.skipIf(!real)('plain tests: with pytest there the line gives its command, without it no command claims to run all', () => {
+    put({ 'test_a.py': CASE(), 'test_b.py': PLAIN, 'more/test_c.py': CASE() }); python(true);
+    expect(begin('--test-cmd', 'python3 -m unittest')).toMatch(/ in "more"\. The tests in "test_b\.py" that are plain functions do not run: unittest does not run them\. To run all tests: python3 -m pytest -q\n$/);
+    expect(gate().blocked).toBe(false); python(false);
+    expect(begin('--test-cmd', 'python3 -m unittest')).toMatch(/it is not installed\. To run all the others: python3 -m unittest && python3 -m unittest discover -s more\n$/);
+    gate(); expect(begin('--test-cmd', 'python3 -m unittest test_a')).toMatch(/recorded\.\n$/); // the user named the tests
+  });
   it.skipIf(!real)('odd folder names stay in the line, and give no command', () => {
     put({ 'test_a.py': CASE(), 'a\ny"$(z)‮/test_b.py': CASE(), ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => [`t${n}/test_c.py`, CASE()])) }); python(false);
     begin('--test-cmd', 'python3 -m unittest');
@@ -133,6 +178,7 @@ describe.skipIf(process.platform === 'win32')('a unittest command given by hand'
   });
   it('reads a long test file and a long command in time in proportion to them', () => {
     put({ 'test_a.py': `class T${' '.repeat(2e6)}\n${'class Test('.repeat(2e5)}\nasync${' '.repeat(2e6)}` }); python(false);
+    put({ 'test_b.py': `${CASE()}${'def test_x(a=('.repeat(2e5)}`, 'test_c.py': `${CASE()}${'def test_x(\n'.repeat(2e5)}`, 'test_d.py': `${CASE()}${'class T'.repeat(3e5)}` });
     const t = Date.now(); detectTestCommand(dir); leftOut(dir, listFiles(dir), `python3 -m unittest ${"'a' ".repeat(20000)}`); leftOut(dir, listFiles(dir), `python3 -m unittest ${'a'.repeat(1e6)}`);
     expect(Date.now() - t).toBeLessThan(5000);
   });
