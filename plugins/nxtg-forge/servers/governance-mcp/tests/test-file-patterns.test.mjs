@@ -56,11 +56,12 @@ describe("test files by language", () => {
     expect(m.testCaseCount).toBe(5);
   });
 
-  it("Rust: tests marked by other crates count, any path before ::test and *_test; testing and cfg(test) do not", () => {
+  it("Rust: tests marked by other crates count, any path before ::test and wasm_bindgen_test; testing and cfg(test) do not", () => {
     const m = getCodeMetrics(project({
       "Cargo.toml": '[package]\nname = "r"\nversion = "0.1.0"\n',
       "src/lib.rs": [
         "#[test]",
+        "#[traced_test]",
         "fn plain() {}",
         '#[sqlx::test(migrations = "db")]',
         "async fn with_a_database() {}",
