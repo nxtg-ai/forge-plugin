@@ -33,7 +33,7 @@ const counts = () => {
   expect(r.status, r.stderr).toBe(0);
   return JSON.parse(r.stdout);
 };
-const check = () => spawnSync('python3', [join(copy, '.github/scripts/check-description-counts.py')], { encoding: 'utf8' });
+const check = (...more) => spawnSync('python3', [join(copy, '.github/scripts/check-description-counts.py'), ...more], { encoding: 'utf8' });
 
 describe('counts.json', () => {
   it('has the agreed shape, the plugin version, and a measured whole number for each of the seven counts', () => {
@@ -63,6 +63,13 @@ describe('the count check', () => {
     const r = check();
     expect(r.stdout + r.stderr).toMatch(/description-counts: 0 red over \d+ counts checked/);
     expect(r.status).toBe(0);
+  });
+
+  it('the description on GitHub: right is green, one wrong number is red, and a text without a count is not a pass', () => {
+    const c = counts().counts, said = (agents) => `Plugin: ${agents} agents, ${c.commands} commands, ${c.skills} skills, ${c.hook_registrations} hook registrations.`;
+    expect(check('--github', said(c.agents))).toMatchObject({ status: 0, stdout: expect.stringContaining('0 red over 4 counts') });
+    expect(check('--github', said(c.agents + 1))).toMatchObject({ status: 1, stdout: expect.stringContaining(`GitHub says ${c.agents + 1} for agents; the right number is ${c.agents}`) });
+    expect(check('--github', '')).toMatchObject({ status: 1, stdout: expect.stringContaining('nothing was compared') });
   });
 
   it('a wrong number in the README turns it red, and the line names the wrong and the right one', () => {

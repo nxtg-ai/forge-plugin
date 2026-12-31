@@ -66,10 +66,10 @@ Full detail: [reference/concepts.md](reference/concepts.md).
 
 ## The real `forge` CLI surface
 
-Verbs in the shipped Rust binary, forge 1.9.1 (`forge --help` lists them):
+Verbs in the shipped Rust binary, forge 1.10.0 (`forge --help` lists them):
 
 ```
-init · plan · status · run · start · sync · mcp · dashboard · doctor · pod · verify · uat · ship · allow · config · uninstall
+init · plan · task · status · run · start · sync · mcp · dashboard · doctor · pod · verify · uat · ship · allow · config · uninstall
 ```
 
 Worked lifecycle:
@@ -78,7 +78,7 @@ Worked lifecycle:
 forge init --name my-app # scaffold + create .forge/state.json
 # author SPEC.md
 forge plan --generate    # spec → task plan
-forge run                # agents execute planned tasks
+forge run                # agents execute planned tasks; read-only until the user lets them write
 forge verify             # make V-xxx tasks that check the finished build tasks
 forge run                # execute them
 forge doctor             # health verdict: quality gates, release debt, drift
@@ -88,6 +88,12 @@ forge ship --dry-run     # preview: suggested SemVer bump + CHANGELOG entry
 `forge run`, `forge start` and `forge dashboard` ask once per project before they start anything there (`dashboard --watch`
 starts nothing). When forge says that a project is not allowed, show that to the user. Never run `forge allow` yourself: that
 yes is the user's.
+
+**The agents start read-only.** Until the user changes it, forge starts Claude Code, Codex and `agy` with the permissions `safe`:
+they cannot write files or run commands, and a task can still end as completed, with no file (forge 1.10.0). Before a first
+`forge run` or `forge start`, tell the user this and the command, `forge config claude.permissions yolo` (also `codex.`, `gemini.`).
+**Do not run it yourself**: it lets that agent write and run commands without asking, so the yes is the user's. After a run, look
+whether the files are there.
 
 Full workflows: [reference/workflows.md](reference/workflows.md).
 

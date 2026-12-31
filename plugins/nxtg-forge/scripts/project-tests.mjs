@@ -73,11 +73,14 @@ function detectTestCommandOfPython(dir) {
 /** The project folder, and the folders below it with a language that no folder above them has. */
 export function projectTests(root) {
   const found = kinds(root).map((k) => ({ folder: '.', ...k }));
-  const below = [...new Set(listFiles(root).filter((f) => f.includes('/') && PROJECT_FILES.has(basename(f)) && !/(^|\/)(tests?|__tests__|fixtures?|testdata|examples?|vendor)\//.test(f)).map(dirname))].sort();
+  const files = listFiles(root);
+  const below = [...new Set(files.filter((f) => f.includes('/') && PROJECT_FILES.has(basename(f)) && !/(^|\/)(tests?|__tests__|fixtures?|testdata|examples?|vendor)\//.test(f)).map(dirname))].sort();
+  // React Native and Flutter make an android/ folder for each app. Without a test in it, its command would only mislead.
+  const madeByTool = (f) => /(^|\/)android(\/|$)/.test(f) && !files.some((t) => t.startsWith(`${f}/`) && /\/src\/(?!androidTest)(test|\w+Test)\//.test(t));
   const js = (l) => l.replace('TypeScript', 'JavaScript');
   const above = (at, f) => at === '.' || f.startsWith(`${at}/`);
   // The tests of a workspace run from its root, so a part of it counts only for a language that is not there yet.
-  for (const f of below) for (const k of kinds(join(root, f))) if (!found.some((h) => h.all && above(h.folder, f) && js(h.language) === js(k.language))) found.push({ folder: f, ...k });
+  for (const f of below) for (const k of kinds(join(root, f))) if (!(k.language === 'Java or Kotlin' && madeByTool(f)) && !found.some((h) => h.all && above(h.folder, f) && js(h.language) === js(k.language))) found.push({ folder: f, ...k });
   return found.some((k) => k.all) ? found.filter((k) => k.all || k.folder === '.' || k.missing?.includes('not installed.')) : found;
 }
 

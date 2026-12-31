@@ -146,7 +146,7 @@ Claim a task for an agent. Sets the task status to assigned, locks associated fi
 | `task_id` | string | Yes | Task ID (e.g., `T-001`) |
 | `agent` | string | Yes | Agent claiming the task: `claude`, `codex`, or `gemini` |
 
-**Returns:** Confirmation with task ID, agent name, and list of locked files. Returns an error if the task is not pending, has unmet dependencies, or has file conflicts with another task.
+**Returns:** Confirmation with task ID, agent name, list of locked files and, from forge 1.10.0 on, a claim mark for `forge_complete_task`. Returns an error if the task is not pending, has unmet dependencies, or has file conflicts with another task.
 
 ### forge_complete_task
 
@@ -156,6 +156,7 @@ Mark a task as completed. Unlocks files, logs the completion event, refreshes ta
 |-----------|------|----------|-------------|
 | `task_id` | string | Yes | Task ID (e.g., `T-001`) |
 | `result_summary` | string | No | Brief summary of what was accomplished (defaults to "Task completed") |
+| `claim` | string | No | The claim mark from `forge_claim_task` (forge 1.10.0 and later). It is needed only for a task that was given back with `forge sync --give-back` |
 
 **Returns:** Completion confirmation. If other tasks were waiting on this one, lists the newly available tasks.
 

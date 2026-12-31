@@ -11,7 +11,7 @@
 
 ## What It Provides
 
-> **Optional convenience, no accuracy claim.** On forge-done-fixture and forge-done-fixture-2, a plain review prompt found the same defects at roughly a third to a quarter of the cost (fixtures 1 and 2, 24 runs). A clean report is not evidence that nothing is wrong.
+> **Optional convenience, no accuracy claim.** On forge-done-fixture and forge-done-fixture-2, a plain review prompt found the same defects at roughly two fifths and a quarter of the cost (fixtures 1 and 2, 24 runs). A clean report is not evidence that nothing is wrong.
 
 The CRUCIBLE Audit skill is a protocol for reading a test suite critically, not only its numbers. It gives agents a checklist of eight fraud patterns to look for that inflate test metrics without proving software correctness.
 

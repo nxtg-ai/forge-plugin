@@ -81,7 +81,7 @@ Each agent runs in its own PTY session. You see their actual TUI, not piped text
 | **Knowledge capture** | No | Yes — decisions, patterns, learnings |
 | **Drift detection** | No | Yes — compares work vs. spec |
 | **TUI dashboard** | No | Yes — live agent panes |
-| **Headless mode** | No | Yes — `forge run`; in CI, run `forge allow` first |
+| **Headless mode** | No | Yes — `forge run`; the tools are read-only until you [let them write](C-15-troubleshooting.md#a-task-shows-completed-but-no-file-is-there). In CI, run `forge allow` first |
 | **MCP tools** | 8 | 8 + 12 orchestrator tools |
 
 ## How It Connects to L1
@@ -102,6 +102,7 @@ forge plan --generate          # Generate task plan from spec
 forge status                   # Task board + health summary
 forge dashboard                # TUI dashboard (text output)
 forge dashboard --pty          # TUI dashboard (interactive agent panes)
+forge config claude.permissions yolo  # Let Claude write files and run commands without asking; before forge run
 forge run                      # Headless autonomous execution
 forge mcp                      # Start MCP server (stdio)
 ```

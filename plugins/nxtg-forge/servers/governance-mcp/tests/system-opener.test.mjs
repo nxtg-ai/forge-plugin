@@ -2,12 +2,12 @@
 // (DIRECTIVE-NXTG-20261014-01: the server has no runtime dependencies, so nothing is installed on first launch).
 import { describe, it, expect } from 'vitest';
 import { EventEmitter } from 'node:events';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, writeFileSync, chmodSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { systemOpener, openWithSystem, browserCommands, openWithBrowserEnv, openDashboardFile, dashboardHint } from '../tools.mjs';
+import { systemOpener, openWithSystem, browserCommands, openWithBrowserEnv, openDashboardFile, dashboardHint, powershellArgs, whichCmd } from '../tools.mjs';
 
 const SERVER_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -24,6 +24,18 @@ function fakeSpawn(event, err) {
   };
   return { fn, calls };
 }
+
+describe('the address for PowerShell', () => {
+  const ODD = "file://///wsl.localhost/Ubuntu/tmp/a'b\u2019c\u2018 $(1+1) `x` \"; Write-Output bad; #.html";
+  it('is one literal, with each kind of single quote doubled', () => {
+    expect(powershellArgs('file:///a b.html').slice(-2)).toEqual(['-Command', "Start-Process 'file:///a b.html'"]);
+    expect(powershellArgs(ODD).at(-1)).toBe("Start-Process 'file://///wsl.localhost/Ubuntu/tmp/a''b\u2019\u2019c\u2018\u2018 $(1+1) `x` \"; Write-Output bad; #.html'");
+  });
+  it.skipIf(!whichCmd('pwsh'))('a real PowerShell gives it back unchanged', () => {
+    const r = spawnSync('pwsh', powershellArgs(ODD, 'Write-Output'), { encoding: 'utf8', timeout: 60000 });
+    expect(r.stdout.trimEnd()).toBe(ODD);
+  }, 60000);
+});
 
 describe('system opener for forge_open_dashboard', () => {
   it('picks xdg-open on Linux, open on macOS and start on Windows', () => {

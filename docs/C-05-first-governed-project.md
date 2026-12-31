@@ -149,6 +149,14 @@ Tasks marked "Blocked" are waiting for their dependencies to complete. Only "Rea
 
 ## Step 7: Run a Task
 
+Forge starts each tool read-only until you change it. Let the tool write first, in a project you trust. It can then write files and run commands without asking:
+
+```bash
+forge config claude.permissions yolo   # the same for codex; for agy: gemini.permissions
+```
+
+Without this, a task can show as completed with [no file written](C-15-troubleshooting.md#a-task-shows-completed-but-no-file-is-there).
+
 Run a single task with a specific agent:
 
 ```bash

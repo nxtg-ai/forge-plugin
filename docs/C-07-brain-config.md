@@ -92,7 +92,7 @@ forge config brain rule-based    # Switch back to free
 forge plan --generate
 ```
 
-Up to forge 1.9.1, `forge plan --generate` adds every task a second time in a project that has tasks already. So generate again only for a new plan.
+From forge 1.10.0 on, the free brain adds only what is new to a plan that is there. With the OpenAI brain forge asks first, because it cannot tell which tasks are new; `--add` answers yes. Up to forge 1.9.1, a second `forge plan --generate` adds every task a second time.
 
 ## Drift Detection
 

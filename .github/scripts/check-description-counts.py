@@ -6,6 +6,8 @@ This script does not count. counts.mjs does, and it also writes the counts.json 
   hook_scripts                 = distinct scripts they run   blocking_guards    = the PreToolUse security-* scripts
   mcp_tools                    = what the governance server answers to tools/list
 A number a file states is checked; a file does not have to state one. Each red line names the wrong and the right one.
+
+  --github "<text>"   checks only this text, the description of the repository on GitHub (repo-description.yml, at each release)
 """
 import json, pathlib, re, subprocess, sys
 
@@ -38,6 +40,20 @@ def compare(where, stated, key):
     elif int(stated) != counted[key]:
         red.append(f"{where} says {stated} for {key}; the right number is {counted[key]}")
 
+def finish():
+    for r in red:
+        print(f"  RED  {r}")
+    print(f"description-counts: {len(red)} red over {checked} counts checked {counted}")
+    sys.exit(1 if red else 0)
+
+if sys.argv[1:2] == ["--github"]:
+    for key, phrase in PHRASES.items():
+        for m in re.finditer(phrase, sys.argv[2]):
+            compare("the description on GitHub", next(g for g in m.groups() if g), key)
+    if not checked:
+        red.append("the description on GitHub states no count that this check can read, so nothing was compared")
+    finish()
+
 desc = json.loads((ROOT / "plugins/nxtg-forge/.claude-plugin/plugin.json").read_text(encoding="utf-8"))["description"]
 for key, phrase in {**PHRASES, "hook_registrations": r"(\d+) hooks\b"}.items():
     for m in re.finditer(phrase, desc):
@@ -54,7 +70,4 @@ for name in DOCS:
         if row and row[1] in README_ROWS:
             compare(f"{name}:{n}", row[2], README_ROWS[row[1]])
 
-for r in red:
-    print(f"  RED  {r}")
-print(f"description-counts: {len(red)} red over {checked} counts checked {counted}")
-sys.exit(1 if red else 0)
+finish()

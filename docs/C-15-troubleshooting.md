@@ -275,7 +275,7 @@ Files: src/login.rs, src/session.rs
 forge config brain openai
 ```
 
-**Then generate the plan again, without the old tasks.** Up to forge 1.9.1, `forge plan --generate` keeps the tasks that are there and adds the new ones to them, so you would have each task twice. When no forge runs in the project and you do not need the old tasks:
+**Then generate the plan again, without the old tasks.** `forge plan --generate` keeps the tasks that are there: forge 1.10.0 and later adds what is new, and an older forge adds every task a second time. When no forge runs in the project and you do not need the old tasks:
 ```bash
 mv .forge/tasks .forge/tasks.old
 forge plan --generate
@@ -286,6 +286,23 @@ The OpenAI brain produces tasks with:
 - Dependency chains (`depends_on`)
 - Measurable acceptance criteria
 - Agent assignments (claude/codex/gemini per role)
+
+---
+
+### A task shows completed, but no file is there
+
+**Symptom**: `forge run`, `forge start` or `forge dashboard` without `--pty` reports a task as completed, but the file it should write is missing. The tool's answer in `.forge/results/T-001.txt` says that writing was refused.
+
+**Cause**: Until you change it, forge starts Claude Code, Codex CLI and Antigravity CLI (`agy`) with the permissions `safe`, and `safe` is read-only. The tool ends without an error, so forge counts the task as completed. If your own settings of a tool already let it write, you may not see this.
+
+**Fix**: See in `forge status` which tool has the task. Let that tool write, then run the task again:
+```bash
+forge config claude.permissions yolo     # or codex.permissions; for agy: gemini.permissions
+forge run --task T-001 --agent claude    # or codex; for agy: gemini
+```
+With `yolo` the tool can write files and run commands without asking, so do this only in a project you trust. `forge config claude.permissions safe` takes it back.
+
+**Status**: Known in forge 1.10.0 and 1.11.0. A coming version will no longer call such a task completed, for all three tools, and will name the command that lets the tool write.
 
 ---
 

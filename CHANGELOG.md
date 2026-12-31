@@ -13,6 +13,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Changed
 
 - **The marketplace serves v3.16.1.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.16.1` at its release commit, so `claude plugin update` delivers it.
+- **The pages say that forge starts the agents read-only.** With forge 1.10.0 a first `forge run` can show a task as completed although no file was written. The pages and two skills name the command that lets an agent write, and what it means.
+- The pages follow forge 1.10.0: a second plan adds only what is new, `forge task files`, and the claim mark.
+- The cost of a plain review prompt beside `/nxtg-forge:gap-analysis` and the `crucible-audit` skill was given as "a third to a quarter". The published numbers say two fifths in one project and a quarter in the other.
+- `/nxtg-forge:dashboard` on WSL gives the page to PowerShell and to `wslview` as an argument, and not in a line for a shell.
+
+### Added
+
+- `/nxtg-forge:test` and `/nxtg-forge:feature` know Gradle (#286, thanks @200msEthan). The `android` folder of a React Native or Flutter app is named only when it has tests.
+
+### Fixed
+
+- `/nxtg-forge:feature` can add its task again with forge 1.10.0 and the OpenAI brain, in a project that has tasks already and without the `forge_create_task` tool.
 
 ## [3.16.1] — 2026-12-31
 
