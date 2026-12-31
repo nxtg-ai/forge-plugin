@@ -55,8 +55,9 @@ export function kinds(dir) {
   if (py) {
     const run = has('.venv', 'bin', 'python') ? '.venv/bin/python' : 'python3', conf = text(join(dir, 'pyproject.toml')) + text(join(dir, 'setup.cfg'));
     const k = { language: 'Python', place: 'tests/test_name.py, or where the project has its tests' };
-    if (detectTestCommandOfPython(dir) === 'unittest') { const files = listFiles(dir); Object.assign(k, { all: unittestCommand(files, run) ?? `${run} -m unittest`, one: unittestCommand(files, run, ' -k "<pattern>"') ?? `${run} -m unittest -k "<pattern>"` }); }
-    else Object.assign(k, { all: `${run} -m pytest -q`, one: `${run} -m pytest -q -k "<pattern>"`, coverage: `${run} -m pytest -q --cov   (when pytest-cov is installed)` });
+    const c = commandOfPython(dir);
+    if (c === 'unittest') { const files = listFiles(dir); Object.assign(k, { all: unittestCommand(files, run) ?? `${run} -m unittest`, one: unittestCommand(files, run, ' -k "<pattern>"') ?? `${run} -m unittest -k "<pattern>"` }); }
+    else { const all = `${run}${c}`; Object.assign(k, { all, one: `${all} -k "<pattern>"`, coverage: `${all} --cov   (when pytest-cov is installed)` }); }
     if (/^\s*\[(tool\.)?mypy/m.test(conf) || has('mypy.ini')) k.types = `${run} -m mypy .`;
     else if (/^\s*\[tool\.(based)?pyright/m.test(conf) || has('pyrightconfig.json')) k.types = 'pyright';
     out.push(k);
@@ -64,10 +65,11 @@ export function kinds(dir) {
   if (!out.length && detect(dir) === 'make test') out.push({ language: 'by the Makefile', all: 'make test' });
   return out;
 }
-// The task engine takes unittest when there are test files and no word of pytest. Say the same thing here.
-function detectTestCommandOfPython(dir) {
-  const c = detect(dir);
-  return c?.startsWith('python3 -m unittest') && !/pytest/.test(text(join(dir, 'pyproject.toml')) + text(join(dir, 'requirements.txt')) + text(join(dir, 'tox.ini'))) ? 'unittest' : 'pytest';
+// The task engine takes unittest when there are test files, no word of pytest, and no plain test functions that an
+// installed pytest can run. Say the same thing here: 'unittest', or the pytest command without its python.
+function commandOfPython(dir) {
+  const c = detect(dir), pytest = / -m pytest -q.*$/.exec(c ?? '')?.[0];
+  return pytest ?? (c?.startsWith('python3 -m unittest') && !/pytest/.test(text(join(dir, 'pyproject.toml')) + text(join(dir, 'requirements.txt')) + text(join(dir, 'tox.ini'))) ? 'unittest' : ' -m pytest -q');
 }
 
 /** The project folder, and the folders below it with a language that no folder above them has. */

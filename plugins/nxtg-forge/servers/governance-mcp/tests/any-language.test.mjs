@@ -191,7 +191,7 @@ describe('forge_run_tests with cargo and go', () => {
   });
   const python = whichCmd('python3');
   it.skipIf(process.platform === 'win32' || !python)('runs unittest for a Python project without pytest, and counts tests, not their parts', () => {
-    const bin = join(tmp, 'bin'); mkdirSync(bin); writeFileSync(join(bin, 'python3'), `#!/bin/sh\nexec "${python}" "$@"\n`); chmodSync(join(bin, 'python3'), 0o755);
+    const bin = join(tmp, 'bin'); mkdirSync(bin); writeFileSync(join(bin, 'python3'), `#!/bin/sh\ncase "$2" in *"import pytest"*) exit 1;; esac\nexec "${python}" "$@"\n`); chmodSync(join(bin, 'python3'), 0o755);
     process.env.PATH = `${bin}${delimiter}/usr/bin${delimiter}/bin`;
     if (whichCmd('pytest')) return; // then pytest runs these tests, as before
     const body = (...tests) => `import unittest\nclass T(unittest.TestCase):\n${tests.map((t) => `    ${t}\n`).join('')}`;
@@ -217,7 +217,7 @@ describe('forge_run_tests with cargo and go', () => {
     ['folders without an __init__.py, all names different', 'tests/test_a.py', 'my checks/test_b.py'], // refused by Python 3.10 in one process
     ['files of the same name', 'a/tests/test_main.py', 'b/tests/test_main.py'], // refused by every Python in one process
   ])('unittest counts two folders: %s', (_, one, two) => {
-    const bin = join(tmp, 'bin'); mkdirSync(bin); writeFileSync(join(bin, 'python3'), `#!/bin/sh\nexec "${python}" "$@"\n`); chmodSync(join(bin, 'python3'), 0o755);
+    const bin = join(tmp, 'bin'); mkdirSync(bin); writeFileSync(join(bin, 'python3'), `#!/bin/sh\ncase "$2" in *"import pytest"*) exit 1;; esac\nexec "${python}" "$@"\n`); chmodSync(join(bin, 'python3'), 0o755);
     process.env.PATH = `${bin}${delimiter}/usr/bin${delimiter}/bin`;
     if (whichCmd('pytest')) return;
     const body = (name, what) => `import unittest\nclass T(unittest.TestCase):\n    def ${name}(self): ${what}\n`;

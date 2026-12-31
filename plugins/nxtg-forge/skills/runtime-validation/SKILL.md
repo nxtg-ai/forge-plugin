@@ -162,7 +162,7 @@ use it as the shape of the bug class, not as a citation.)*
 - **Mocks can't validate contracts.** If the test mocks the response, it validates your mock,
   not the server. Contract validation only means something against a real (or realistic
   integration) response.
-- **`pytest` detection depends on `.venv/bin/pytest` or a `pytest` on the PATH** in `forge_run_tests`;
+- **`pytest` detection depends on `.venv/bin/pytest`, a pytest that `python3` can load, or a `pytest` on the PATH** in `forge_run_tests`;
   a global-but-unlinked pytest, or a differently-named venv, reports "No test runner detected"
   rather than erroring. Confirm the runner was actually found before trusting a "0 failures".
 - **Runtime validation flakes on shared/dirty state.** Logs and live responses carry state

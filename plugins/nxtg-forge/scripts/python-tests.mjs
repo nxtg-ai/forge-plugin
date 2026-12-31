@@ -1,6 +1,11 @@
-// Where are the Python tests of a project, and which unittest command finds them? unittest looks for test*.py and goes
-// only into folders with an __init__.py, so `python3 -m unittest` finds nothing in a tests/ folder without one.
-import { basename, dirname } from 'node:path';
+// Where are the Python tests of a project, and which command runs them? unittest looks for test*.py and goes only into
+// folders with an __init__.py, so `python3 -m unittest` finds nothing in a tests/ folder without one. And it runs only
+// classes of unittest.TestCase: a test that is a plain function needs pytest.
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { basename, dirname, join, posix } from 'node:path';
+import { readProjectFile } from '../servers/governance-mcp/project-files.mjs';
+import { absolutePath } from '../servers/governance-mcp/project-git.mjs';
 
 export const PROJECT_FILES = new Set(['package.json', 'Cargo.toml', 'go.mod', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts', 'pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', 'pytest.ini', 'tox.ini']);
 const isTest = (f) => /(^|\/)(test_[^/]*|[^/]*_test)\.py$/.test(f);
@@ -23,15 +28,125 @@ export function unittestPlaces(files) {
   return [...places.keys()].sort().map((k) => places.get(k));
 }
 
+const SAFE = /^[\p{L}\p{N}_.@][\p{L}\p{N}_.@+/ -]*$/u;
+const quoted = (dir) => (dir.includes(' ') ? `'${dir}'` : dir);
+
 /**
  * The command that finds them all, or null. It goes to a shell, and a project can come from someone else, so a folder
  * name with anything but letters, digits, spaces and a few signs gives no command.
  */
 export function unittestCommand(files, python = 'python3', more = '') {
   const places = unittestPlaces(files);
-  if (!places.length || places.some(({ dir }) => !/^[\p{L}\p{N}_.@][\p{L}\p{N}_.@+/ -]*$/u.test(dir))) return null;
+  if (!places.length || !places.every(({ dir }) => SAFE.test(dir))) return null;
   return places.map(({ dir, pattern }) => {
-    const from = dir === '.' ? '' : ` -s ${dir.includes(' ') ? `'${dir}'` : dir}`, named = pattern === 'test*.py' ? '' : ` -p '${pattern}'`;
+    const from = dir === '.' ? '' : ` -s ${quoted(dir)}`, named = pattern === 'test*.py' ? '' : ` -p '${pattern}'`;
     return `${python} -m unittest${from || named ? ` discover${from}${named}` : ''}${more}`;
   }).join(more ? '; ' : ' && ');
+}
+
+// What unittest leaves out: a function outside a class, and a class Test... without a parent. And what it runs: a class with one.
+const PLAIN = /^(?:async[ \t]{1,9})?def[ \t]{1,9}test|^class[ \t]{1,9}Test\w{0,200}[ \t]{0,9}(?:\([ \t]{0,9}(?:object)?[ \t]{0,9}\))?[ \t]{0,9}:/m;
+const CASES = /^class[ \t]{1,9}\w{1,200}[ \t]{0,9}\((?![ \t]{0,9}(?:object)?[ \t]{0,9}\))/m;
+const has = (root, file, what) => { try { return what.test(readProjectFile(join(root, file))); } catch { return false; } };
+const ownTests = (files) => pythonTests(files).filter((t) => t.ours || dirname(t.file) === '.').map((t) => t.file);
+/** The name that Python gives a test file: two files with one name cannot be in one run of pytest as it is set by default. */
+function moduleOf(all, file) {
+  let dir = dirname(file);
+  while (dir !== '.' && all.has(`${dir}/__init__.py`)) dir = dirname(dir);
+  return dir === '.' ? file : file.slice(dir.length + 1);
+}
+
+/**
+ * The python that can run pytest here, or null. The .venv of the project decides when there is one, by its files. Else
+ * python3 is asked, and not a program called pytest on the PATH, which can belong to another Python. Nothing of the
+ * project runs: its folder is not on the path of the question.
+ */
+const asked = new Map();
+export function pytestPython(root) {
+  if (existsSync(join(root, '.venv', 'bin', 'python'))) return existsSync(join(root, '.venv', 'bin', 'pytest')) ? '.venv/bin/python' : null;
+  const PATH = absolutePath(process.env.PATH);
+  if (!asked.has(PATH)) {
+    const { PYTHONPATH, ...env } = process.env;
+    asked.set(PATH, spawnSync('python3', ['-c', 'import sys; sys.path = [p for p in sys.path if p]; import pytest'], { cwd: root, env: { ...env, PATH }, stdio: 'ignore', timeout: 10000 }).status === 0);
+  }
+  return asked.get(PATH) ? 'python3' : null;
+}
+
+/** What pytest needs beside -q to run the project's own tests and no others, or null when a name could break the command. */
+export function pytestArgs(files) {
+  const all = new Set(files), own = ownTests(files), names = own.map((f) => moduleOf(all, f));
+  const others = [...new Set(pythonTests(files).map((t) => t.file).filter((f) => !own.includes(f)).map(dirname))].sort();
+  const top = others.filter((d) => !others.some((o) => d.startsWith(`${o}/`)));
+  if (!top.every((d) => SAFE.test(d))) return null;
+  return [...(new Set(names).size < names.length ? ['--import-mode=importlib'] : []), ...top.map((d) => `--ignore=${d}`)];
+}
+
+/** The pytest command for a project with tests that unittest leaves out, or null: there are none, or pytest is not there. */
+export function pytestCommand(root, files) {
+  const own = ownTests(files);
+  if (!own.some((f) => has(root, f, PLAIN))) return null;
+  const python = pytestPython(root), args = python && pytestArgs(files);
+  // Files with one name in two folders: unittest runs each folder by itself, as such a project may need.
+  if (!args || (args.includes('--import-mode=importlib') && own.some((f) => has(root, f, CASES)))) return null;
+  return [`${python} -m pytest -q`, ...args.map((a) => (a.includes(' ') ? `'${a}'` : a))].join(' ');
+}
+
+/** The words of a command, and && or ; as they stand. null: the shell does more with it than Forge can read. */
+function words(command) {
+  const out = [];
+  let rest = command.trim(), m;
+  while (rest) {
+    if (!(m = /^(?:&&|;)|^(?:'[^']*'|"[^"$`\\]*"|[^\s'"$`\\|&;<>()*?[\]{}~#!])+/.exec(rest))) return null;
+    out.push(/^(?:&&|;)$/.test(m[0]) ? { op: true } : { text: m[0].replace(/'([^']*)'|"([^"]*)"/g, '$1$2') });
+    rest = rest.slice(m[0].length).trimStart();
+  }
+  return out;
+}
+/** Where one unittest command looks: { dir, pattern }, or null when it names its tests or is another command. */
+function looksIn(w) {
+  let i = 0;
+  while (/^[A-Za-z_]\w*=/.test(w[i] ?? '')) i++;
+  if (!/^python[\d.]*$/.test(posix.basename(w[i++] ?? ''))) return null;
+  while (/^-[BbEIOPqsSu]+$/.test(w[i] ?? '')) i++;
+  if (w[i++] !== '-m' || w[i++] !== 'unittest') return null;
+  const discover = w[i] === 'discover', place = {}, names = ['dir', 'pattern', 'top'];
+  if (discover) i++;
+  for (; i < w.length; i++) {
+    const [, option, value] = /^(--[a-z-]+)=(.*)$/.exec(w[i]) ?? [null, w[i], undefined];
+    const name = { '-s': 'dir', '--start-directory': 'dir', '-p': 'pattern', '--pattern': 'pattern', '-t': 'top', '--top-level-directory': 'top' }[option];
+    if (/^(-[vqfcb]+|--(verbose|quiet|failfast|catch|buffer|locals))$/.test(w[i])) continue;
+    if (!discover || (!name && option.startsWith('-'))) return null;
+    if (name) { place[name] = value ?? w[++i]; if (place[name] === undefined) return null; }
+    else { const next = names.find((n) => !(n in place)); if (!next) return null; place[next] = w[i]; }
+  }
+  const dir = posix.normalize(place.dir || '.').replace(/(.)\/$/, '$1');
+  return /^(\/|\.\.(\/|$))/.test(dir) || /[[\]]|(\*.*){5}/.test(place.pattern ?? '') ? null : { dir, pattern: place.pattern };
+}
+
+/**
+ * The folders with tests that a unittest command leaves out, and the command that finds all tests. An empty list also
+ * when the command names its tests, or when Forge cannot read it, for example a script.
+ */
+export function leftOut(root, files, command) {
+  const none = { folders: [], finds: null };
+  if (!/\bunittest\b/.test(command)) return none;
+  const said = words(command), parts = [[]];
+  for (const w of said ?? []) { if (w.op) parts.push([]); else parts.at(-1).push(w.text); }
+  const looks = parts.filter((p) => p.length).map(looksIn), all = new Set(files);
+  if (!said || !looks.length || looks.includes(null) || looks.some(({ dir }) => dir !== '.' && !files.some((f) => f.startsWith(`${dir}/`)))) return none;
+  const runs = ({ dir, pattern = 'test*.py' }, file) => {
+    if (dir !== '.' && !file.startsWith(`${dir}/`)) return false;
+    for (let d = dirname(file); d !== dir && d !== '.'; d = dirname(d)) if (!all.has(`${d}/__init__.py`)) return false;
+    return new RegExp(`^${pattern.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.')}$`).test(basename(file));
+  };
+  const finds = pytestCommand(root, files);
+  const plain = (f) => has(root, f, PLAIN) && !has(root, f, CASES);
+  const tests = ownTests(files).map((f) => ({ dir: dirname(f), late: !basename(f).startsWith('test'), plain: plain(f), run: looks.some((l) => runs(l, f)) }))
+    .filter((t) => finds || !t.plain).map((t) => ({ ...t, run: t.run && !t.plain })); // without pytest there is no command for the plain ones
+  const chosen = looks.some((l) => l.pattern); // a pattern given by hand: then only a folder of which nothing runs
+  const folders = new Map();
+  for (const { dir, late } of tests.filter((t) => !t.run)) {
+    if (!tests.some((t) => t.run && t.dir === dir && (chosen || t.late === late))) folders.set(`${dir}\n${late}`, { dir, pattern: late ? '*_test.py' : null });
+  }
+  return folders.size ? { folders: [...folders.keys()].sort().map((k) => folders.get(k)), finds: finds ?? unittestCommand(files) } : none;
 }
