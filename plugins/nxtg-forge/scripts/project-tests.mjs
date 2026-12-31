@@ -13,6 +13,7 @@ import { PROJECT_FILES, pythonTests, unittestCommand } from './python-tests.mjs'
 const PYTHON = ['pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', 'pytest.ini', 'conftest.py', 'tox.ini'];
 // The root of a project with modules can have a settings file and no build file.
 const GRADLE_SETTINGS = ['settings.gradle', 'settings.gradle.kts'], GRADLE = ['build.gradle', 'build.gradle.kts', ...GRADLE_SETTINGS];
+const PHPUNIT = ['phpunit.xml', 'phpunit.xml.dist', 'phpunit.dist.xml'];
 const SHOWN = 6;
 const detect = (dir) => { try { return detectTestCommand(dir); } catch { return null; } };
 const PYTEST = [['.venv', 'bin', 'pytest'], ['.venv', 'Scripts', 'pytest.exe']];
@@ -50,6 +51,14 @@ export function kinds(dir) {
     // The comment that "gradle init" writes has the word include in it too.
     const modules = GRADLE_SETTINGS.some((f) => /\binclude\b/.test(text(join(dir, f)).replace(/\/\*[\s\S]*?(?:\*\/|$)|\/\/.*/g, '')));
     out.push({ language: 'Java or Kotlin', all: `${run} test`, one: modules ? `${run} :<module>:${one}   (this project has modules: name the one with the test)` : `${run} ${one}`, types: `${run} testClasses`, place: 'src/test/java or src/test/kotlin, in the package of the class, as NameTest' });
+  }
+  if (has('composer.json')) {
+    let pkg = {}; try { pkg = JSON.parse(text(join(dir, 'composer.json'))) ?? {}; } catch { /* then only what is installed counts */ }
+    // Without a settings file PHPUnit has no folder to look in, and only prints its help.
+    const phpunit = 'vendor/bin/phpunit', where = PHPUNIT.some((f) => has(f)) ? '' : ' tests';
+    const k = { language: 'PHP', place: 'tests/NameTest.php, or where the project has its tests' };
+    if (has('vendor', 'bin', 'phpunit')) out.push({ ...k, all: `${phpunit}${where}`, one: `${phpunit} --filter "<pattern>"${where}` });
+    else if ('phpunit/phpunit' in { ...pkg.require, ...pkg['require-dev'] }) out.push({ ...k, missing: "phpunit is in composer.json but not installed. Install the project's packages first." });
   }
   const py = PYTHON.some((f) => has(f)) || PYTEST.some((p) => has(...p)) || (!out.some((k) => k.all || k.missing.includes('not installed.')) && hasPythonTests(dir));
   if (py) {
@@ -91,7 +100,7 @@ const odd = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/g;
 export const folderName = (f) => JSON.stringify(f).replace(odd, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 export function render(found) {
-  if (!found.length) return 'No tests that Forge knows how to run were found here.\nForge knows Vitest, Jest and other npm test scripts, pytest and unittest, cargo test, go test, Maven, Gradle, and a test target in a Makefile.\nTell the user this in one line and ask for the test command. Do not guess one.';
+  if (!found.length) return 'No tests that Forge knows how to run were found here.\nForge knows Vitest, Jest and other npm test scripts, pytest and unittest, cargo test, go test, Maven, Gradle, PHPUnit, and a test target in a Makefile.\nTell the user this in one line and ask for the test command. Do not guess one.';
   const bytes = (c) => [...Buffer.from(c)].map((b) => `\\${b.toString(8).padStart(3, '0')}`).join(''); // \012, which bash 3.2 knows too
   const name = folderName;
   const quote = (f) => (/^[\w./-]+$/.test(f) ? f : f.search(odd) >= 0 ? `$'${f.replace(/[\\']/g, '\\$&').replace(odd, bytes)}'` : `'${f.replaceAll("'", "'\\''")}'`);
