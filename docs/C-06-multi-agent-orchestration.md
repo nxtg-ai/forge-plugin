@@ -60,9 +60,9 @@ forge start --loop
 
 **`forge dashboard`** (without `--pty`) shows piped text output from agents. Useful for logging, but you cannot interact with the agents.
 
-**`forge dashboard --pty`** is Stargate mode. Each agent runs in a real PTY session with full terminal emulation. You see Claude's actual TUI, Codex's actual REPL, and Antigravity CLI (`agy`)'s TUI. Press `Tab` to switch panes, `i` to attach and type directly into an agent, `Esc` to detach.
+**`forge dashboard --pty`** is Stargate mode. Each agent runs in a real PTY session with full terminal emulation. You see Claude's actual TUI, Codex's actual REPL, and Antigravity CLI (`agy`)'s TUI. Press `Tab` to switch panes, `i` to attach and type directly into an agent, `Esc` to detach. In this mode each tool can write files and run commands without asking, whatever its permissions in `forge config` say.
 
-**`forge run`** runs tasks headlessly with no TUI. Agents execute as subprocesses. Output is captured. Good for CI/CD pipelines and unattended builds: without a terminal forge cannot ask, so run `forge --project <path> allow` there first, and use its [exit code](C-10-cli-commands.md#exit-codes).
+**`forge run`** runs tasks headlessly with no TUI. Agents execute as subprocesses. Output is captured. Good for CI/CD pipelines and unattended builds: without a terminal forge cannot ask, so run `forge --project <path> allow` there first. The tools are read-only until you [let them write](C-15-troubleshooting.md#a-task-shows-completed-but-no-file-is-there). The [exit code](C-10-cli-commands.md#exit-codes) says whether a task failed.
 
 **`forge start --loop`** runs all pending tasks, then loops back and picks up any newly created tasks until the entire plan is complete.
 

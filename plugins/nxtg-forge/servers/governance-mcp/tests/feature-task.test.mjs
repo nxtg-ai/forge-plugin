@@ -26,6 +26,8 @@ beforeEach(() => {
     // It identifies as NXTG forge, the only forge find-forge launches; --version is not logged as a call.
     `#!/bin/bash\n[ "$1" = --version ] && { echo "forge 1.7.0"; exit 0; }\nprintf '%s\\n' "$*" >> "${log}"\n` +
     `if read -r -t 1 line; then echo "stdin-open:$line" >> "${log}"; fi\n` +
+    // forge 1.10.0 with the OpenAI brain, in a project that has a plan.
+    `[ -n "$STUB_ADD" ] && [[ "$*" != *--add* ]] && { echo "Error: This project has a plan with 4 tasks."; echo "Nothing was added. To add them all: forge plan --generate --add"; exit 1; }\n` +
     `[ -n "$STUB_FAIL" ] && { echo "half-written" > .forge/plan.md; echo "boom from forge"; exit 7; }\n` +
     // Like the real binary: plan --generate rewrites .forge/plan.md with only this run's tasks.
     `printf '# Plan\\n\\n- T-NEW generated\\n' > .forge/plan.md\necho "Generated 1 tasks"\n`,
@@ -54,6 +56,19 @@ describe('feature-task.sh', () => {
     expect(r.kv).toMatchObject({ status: 'created', title: 'Add a usage example', spec: '.forge/feature-requests/F-001.md' });
     expect(calls()).toEqual([`plan --generate --spec .forge/feature-requests/F-001.md --project ${root}`]);
     expect(readFileSync(join(root, r.kv.spec), 'utf8')).toBe('## Add a usage example\n\nShow naturalsize in the docstring.\n');
+  });
+
+  it('adds the task also where forge asks for --add, and only there', () => {
+    initForge();
+    const r = run(['Export', 'a'], { env: { STUB_ADD: '1' } });
+    expect(r.kv.status).toBe('created');
+    expect(calls()).toEqual([`plan --generate --spec .forge/feature-requests/F-001.md --project ${root}`, `plan --generate --add --spec .forge/feature-requests/F-001.md --project ${root}`]);
+    rmSync(log);
+    expect(run(['Other', 'b'], { env: { STUB_FAIL: '1' } }).status).toBe(1);
+    expect(calls()).toHaveLength(1);
+    rmSync(log);
+    expect(run(['Third', 'c'], { env: { STUB_ADD: '1', STUB_FAIL: '1' } }).status).toBe(1);
+    expect(calls()).toHaveLength(2);
   });
 
   it('the spec always holds exactly one heading', () => {

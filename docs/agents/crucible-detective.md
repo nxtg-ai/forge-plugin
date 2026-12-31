@@ -117,7 +117,7 @@ CRUCIBLE Detective:
 
 ## Tips & Gotchas
 
-- **Know**: this is an optional review with no accuracy claim. On forge-done-fixture and forge-done-fixture-2, a plain review prompt found the same defects at roughly a third to a quarter of the cost (fixtures 1 and 2, 24 runs). It does not replace running the tests.
+- **Know**: this is an optional review with no accuracy claim. On forge-done-fixture and forge-done-fixture-2, a plain review prompt found the same defects at roughly two fifths and a quarter of the cost (fixtures 1 and 2, 24 runs). It does not replace running the tests.
 - **Know**: the fraud margin number is one signal about your test suite. Treat it as a lead, not a verdict.
 - **Don't**: Shoot the messenger. The Detective reports findings without softening. If the numbers are bad, the tests need fixing, not the audit.
 - **Don't**: Confuse this agent with the QA Sentinel or Testing agent. The Detective audits. It does not design strategy or write tests.

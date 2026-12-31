@@ -31,16 +31,17 @@ asserting behavior, because earlier docs invented CLI that never shipped (see Go
 
 ## The `forge` CLI (forge-orchestrator binary)
 
-These are the ONLY real subcommands of forge 1.9.1 (`forge --help` lists them):
+These are the ONLY real subcommands of forge 1.10.0 (`forge --help` lists them):
 
 ```bash
 forge init [--name N]  # Initialize .forge/, detect AI tools on PATH, write state.json
 forge plan             # Show the plan
-forge plan --generate  # Generate the plan and its tasks from SPEC.md; up to 1.9.1 a second time doubles the tasks
+forge plan --generate  # Generate the plan and its tasks from SPEC.md; a second time adds what is new (up to 1.9.1: every task again)
 forge status [--events N]  # Task board / project state (zero-context-friendly recovery view)
 forge allow [--remove] # The user's yes to a project, before forge starts anything there (see below)
-forge run              # Execute planned tasks headlessly. Exit code 0 all done, 1 failed, 3 left to somebody else
+forge run              # Execute planned tasks headlessly (read-only agents, see below). Exit code 0 no error, 1 failed, 3 left to somebody else
 forge start            # Run all tasks, claimed and completed automatically
+forge task files <TASK> [FILE...]  # Name the files a task works on; without files: show them (1.10.0)
 forge verify           # Make V-xxx tasks that check the finished build tasks; it checks nothing itself
 forge uat [finding]    # Record/inspect UAT findings
 forge sync             # Sync state with disk, update forge's task list in CLAUDE.md, AGENTS.md, ANTIGRAVITY.md
@@ -59,6 +60,12 @@ forge uninstall [--force]
 forge cannot ask, and starts no task and no check. A project made with `forge init` in 1.8.9 or later is allowed from the start.
 **When forge says that a project is not allowed, show that to the user and stop. Never run `forge allow` yourself**, and do
 not answer the question for them: the yes is the user's, after they have looked at the project.
+
+**The agents start read-only.** Until the user changes it, forge starts Claude Code, Codex and `agy` with the permissions `safe`:
+they cannot write files or run commands, and a task can still end as completed, with no file (forge 1.10.0). Before a first
+`forge run` or `forge start`, tell the user this and the command, `forge config claude.permissions yolo` (also `codex.`, `gemini.`).
+**Do not run it yourself**: it lets that agent write and run commands without asking, so the yes is the user's. After a run, look
+whether the files are there.
 
 There is **no** `forge checkpoint`, `forge restore`, `forge recovery`, `forge feature`,
 `forge health`, `forge gap-analysis`, `forge quality`, `forge generate`, or `forge spec`

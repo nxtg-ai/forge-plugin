@@ -49,11 +49,11 @@ Sends your spec to the OpenAI API and receives a structured task plan back.
 # Set the model (default: gpt-4.1)
 forge config brain.model gpt-4.1
 
-# Other models named in `forge config` help (the key accepts any OpenAI model name)
+# Or
 forge config brain.model gpt-4o
-forge config brain.model gpt-5
-forge config brain.model gpt-5-mini
 ```
+
+With forge 1.10.0, use `gpt-4.1` or `gpt-4o`. If yours is set to `o3`, `o4-mini`, `gpt-5` or `gpt-5-mini`, change it: OpenAI has switched those off. `gpt-4.1` and `gpt-4o` follow on January 14, 2027. A forge version that works with newer models is planned before that day. The rule-based brain needs no OpenAI model.
 
 ### API Key Setup
 
@@ -92,7 +92,7 @@ forge config brain rule-based    # Switch back to free
 forge plan --generate
 ```
 
-Up to forge 1.9.1, `forge plan --generate` adds every task a second time in a project that has tasks already. So generate again only for a new plan.
+From forge 1.10.0 on, the free brain adds only what is new to a plan that is there. With the OpenAI brain forge asks first, because it cannot tell which tasks are new; `--add` answers yes. Up to forge 1.9.1, a second `forge plan --generate` adds every task a second time.
 
 ## Drift Detection
 

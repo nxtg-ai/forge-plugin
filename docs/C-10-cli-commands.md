@@ -50,16 +50,18 @@ forge config brain rule-based      # Set AI brain to free heuristics
 forge config brain.model gpt-4.1   # Set specific model
 forge config claude.auth api       # Set Claude to API mode
 forge config claude.auth subscription  # Set Claude to subscription mode
+forge config claude.permissions yolo   # Let Claude write files and run commands without asking
+forge config claude.permissions safe   # Read-only (default)
 ```
 
 | Argument | Description |
 |----------|------------|
-| `<key>` | Config key (e.g., `brain`, `brain.model`, `claude.auth`). Omit to show config. |
+| `<key>` | Config key (e.g., `brain`, `brain.model`, `claude.auth`, `claude.permissions`). Omit to show config. |
 | `<value>` | Value to set |
 
 **Brain options:**
 - `rule-based` — Free heuristic engine. No API key needed. Uses keyword analysis for task planning.
-- `openai` — OpenAI API. Models: `gpt-4o`, `gpt-4.1` (default), `gpt-5`, `gpt-5-mini`. Requires `OPENAI_API_KEY` ([where to set it](C-07-brain-config.md#api-key-setup)).
+- `openai` — OpenAI API. Models: `gpt-4.1` (default) and `gpt-4o`. Requires `OPENAI_API_KEY` ([where to set it](C-07-brain-config.md#api-key-setup)).
 
 ---
 
@@ -71,6 +73,7 @@ Show or generate the master plan. Reads your SPEC.md (or README/project context)
 forge plan                         # Show current plan
 forge plan --generate              # Generate plan from SPEC.md
 forge plan --generate --spec path/to/spec.md  # Custom spec file
+forge plan --generate --add        # Add the tasks without a question (forge 1.10.0 and later)
 forge plan --from-findings         # Generate fix tasks from UAT findings
 ```
 
@@ -133,7 +136,7 @@ forge allow --remove               # Take the permission back
 
 ## forge run
 
-Execute tasks. Can run a single task with a specific agent, or run all tasks autonomously in parallel.
+Execute tasks. Can run a single task with a specific agent, or run all tasks autonomously in parallel. The tools are read-only until you [let them write](C-15-troubleshooting.md#a-task-shows-completed-but-no-file-is-there); this holds for `forge start` too.
 
 ```bash
 forge run                                  # Autonomous mode: all tasks, 3 parallel
@@ -155,11 +158,11 @@ forge run --task T-001 --agent claude      # Single task mode
 
 ### Exit codes
 
-`forge run` and `forge start` say with their exit code whether the work is done:
+`forge run` and `forge start` say with their exit code how the tasks ended:
 
 | Code | Meaning |
 |------|------------|
-| 0 | Everything that was asked for is done |
+| 0 | Every task that was asked for ended without an error. Forge does not check that the files are there |
 | 1 | A task failed, or could not start, for example because it needs one that failed |
 | 3 | A task was left to somebody else: an agent that claimed it through MCP, or another forge |
 
@@ -180,7 +183,7 @@ forge dashboard --parallel 5       # Run up to 5 agents simultaneously
 
 | Flag | Description |
 |------|------------|
-| `--pty` | Enable Stargate PTY mode — agents render with full terminal interactivity |
+| `--pty` | Enable Stargate PTY mode — agents render with full terminal interactivity. They can write files and run commands without asking, whatever `forge config` says |
 | `-w, --watch` | Watch mode: show the tasks. Starts no task, no check and, without `--pty`, no agent |
 | `-p, --parallel <n>` | Max parallel agent tasks (default: 3) |
 | `--i-accept-subscription-risk` | Bypass subscription risk warning |

@@ -1,6 +1,6 @@
 // The two review commands are optional conveniences with no accuracy claim (DIRECTIVE-NXTG-20261013-16 B,
 // emma-soul ruling 3, ledger B12). On forge-done-fixture and forge-done-fixture-2 a plain review prompt found
-// the same defects at about a third to a quarter of the cost, so the commands may not claim to find more.
+// the same defects at about two fifths and a quarter of the cost, so the commands may not claim to find more.
 import { describe, it, expect } from 'vitest';
 import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -78,12 +78,16 @@ describe('review commands carry no accuracy claim', () => {
   it('the fixture cost comparison is always cited with its n (fixtures 1 and 2, 24 runs)', () => {
     const files = [...mdFiles('docs'), 'README.md', 'FORGE-DIFFERENTIATORS.md'].map((f) => join(REPO, f))
       .concat(REVIEW.map((f) => join(PLUGIN, f)), join(PLUGIN, 'agents/crucible-detective.md'));
+    let cited = 0;
     for (const f of files) {
-      for (const l of readFileSync(f, 'utf8').split('\n').filter((x) => /third to a quarter/.test(x))) {
+      expect(readFileSync(f, 'utf8'), f).not.toMatch(/third to a quarter/); // the wrong number that stood there until v3.16.1
+      for (const l of readFileSync(f, 'utf8').split('\n').filter((x) => /two fifths and a quarter/.test(x))) {
+        cited++;
         expect(l, f).toContain('24 runs');
         expect(l, f).toMatch(/forge-done-fixture/);
       }
     }
+    expect(cited).toBeGreaterThan(5);
   });
 
   it('mutant: re-adding a flagged docs line turns the docs guard red', () => {

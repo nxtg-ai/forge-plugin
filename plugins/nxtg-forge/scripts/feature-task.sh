@@ -99,7 +99,14 @@ fi
 
 tasks_before="$(ls .forge/tasks/ 2>/dev/null | grep -E '^T-[0-9]+\.json$' | sort || true)"
 
-if ! out="$("$FORGE" plan --generate --spec "$SPEC" --project "$PWD" </dev/null 2>&1)"; then
+ok=1
+out="$("$FORGE" plan --generate --spec "$SPEC" --project "$PWD" </dev/null 2>&1)" || ok=0
+# From forge 1.10.0 on, the OpenAI brain adds to a plan that is there only with --add. This spec has one heading, which is new.
+if [[ $ok = 0 && "$out" == *"--generate --add"* ]]; then
+  ok=1
+  out="$("$FORGE" plan --generate --add --spec "$SPEC" --project "$PWD" </dev/null 2>&1)" || ok=0
+fi
+if [[ $ok = 0 ]]; then
   [[ -n "$BACKUP" ]] && cp -p "$BACKUP" "$PLAN"
   printf '%s\n' "$out" >&2
   echo "forge plan --generate --spec $SPEC failed" >&2

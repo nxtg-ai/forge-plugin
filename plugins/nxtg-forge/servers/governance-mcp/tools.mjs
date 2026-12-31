@@ -1072,6 +1072,14 @@ export async function openDashboardFile(target, { env = process.env, isWSL = fal
   return openWithSystem(target, { platform, spawnFn });
 }
 
+/**
+ * PowerShell reads the text after -Command as code, so the address stands there as a literal: in single quotes, with each
+ * quote doubled. PowerShell takes the curly ones as single quotes too. Exported for tests.
+ */
+export function powershellArgs(url, verb = "Start-Process") {
+  return ["-NoProfile", "-NonInteractive", "-Command", `${verb} '${url.replace(/['\u2018-\u201b]/g, "$&$&")}'`];
+}
+
 /** Start a command detached with no stdio (stdout carries the MCP protocol); true once it has started. */
 function launchDetached(cmd, args, spawnFn) {
   return new Promise((resolve) => {
@@ -1593,7 +1601,7 @@ export async function generateDashboard(root = process.env.FORGE_PROJECT_ROOT ||
   if (!opened && isWSL) {
     // Fallback 1: powershell.exe Start (works in tmux, no DISPLAY needed)
     try {
-      execSync(`powershell.exe Start "${browserUrl}"`, { stdio: 'ignore' });
+      execFileSync('powershell.exe', powershellArgs(browserUrl), { stdio: 'ignore' });
       opened = true;
     } catch (err) {
       console.warn('[governance-mcp] generateDashboard() powershell.exe fallback failed:', err.message);
@@ -1603,7 +1611,7 @@ export async function generateDashboard(root = process.env.FORGE_PROJECT_ROOT ||
   if (!opened && isWSL) {
     // Fallback 2: wslview (installed by wslu package)
     try {
-      execSync(`wslview "${tmpPath}"`, { stdio: 'ignore' });
+      execFileSync('wslview', [tmpPath], { stdio: 'ignore' });
       opened = true;
     } catch (err) {
       console.warn('[governance-mcp] generateDashboard() wslview fallback failed:', err.message);

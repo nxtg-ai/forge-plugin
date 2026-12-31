@@ -40,7 +40,7 @@ These hooks report and never block. In all there are 29 hook registrations acros
 
 ## Review prompts with no accuracy claim
 
-`/nxtg-forge:gap-analysis` and the `crucible-audit` skill are structured review prompts. They make no accuracy claim. On [forge-done-fixture](https://github.com/nxtg-ai/forge-done-fixture) and [forge-done-fixture-2](https://github.com/nxtg-ai/forge-done-fixture-2), a plain review prompt found the same defects at roughly a third to a quarter of their cost (fixtures 1 and 2, 24 runs).
+`/nxtg-forge:gap-analysis` and the `crucible-audit` skill are structured review prompts. They make no accuracy claim. On [forge-done-fixture](https://github.com/nxtg-ai/forge-done-fixture) and [forge-done-fixture-2](https://github.com/nxtg-ai/forge-done-fixture-2), a plain review prompt found the same defects at roughly two fifths and a quarter of their cost (fixtures 1 and 2, 24 runs).
 
 ## Content
 

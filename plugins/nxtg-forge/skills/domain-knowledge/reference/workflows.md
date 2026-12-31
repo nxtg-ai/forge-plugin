@@ -22,7 +22,7 @@ forge status               # task board
 
 ```bash
 forge status               # what's claimed / in-progress / done
-forge run                  # execute planned tasks autonomously
+forge run                  # execute planned tasks; the agents are read-only until the user lets them write (SKILL.md)
 forge dashboard            # TUI: live task board + PTY agent sessions
 ```
 

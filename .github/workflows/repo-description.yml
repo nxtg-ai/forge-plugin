@@ -1,0 +1,27 @@
+name: Repository description
+# The description of this repository on GitHub states counts, and it stands outside of the files that a pull request can
+# change. So each release compares it with counts.mjs. Red: correct it in the settings of the repository.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compare the counts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DESCRIPTION="$(gh api "repos/$GITHUB_REPOSITORY" --jq '.description // ""')"
+          python3 .github/scripts/check-description-counts.py --github "$DESCRIPTION"

@@ -102,6 +102,12 @@ describe('what the script says', () => {
     expect(said({ 'build.gradle': '', 'settings.gradle': '/* '.repeat(330000) })).toMatch(/one file or name: +gradle test --tests/);
     expect(performance.now() - t).toBeLessThan(5000);
   });
+  it('the android folder of a React Native or Flutter app is named only when it has tests', () => {
+    const app = { 'android/build.gradle': '', 'android/gradlew': '', 'android/settings.gradle': "include ':app'\n", 'android/app/build.gradle': '', 'android/app/src/main/A.kt': '', 'android/app/src/androidTest/ATest.kt': '' };
+    expect(all(said({ 'package.json': pkg({ scripts: { test: 'jest' } }), ...app }))).toEqual(['npm test']);
+    expect(said({ 'pubspec.yaml': '', ...app })).toMatch(/^No tests that Forge knows/);
+    expect(all(said({ 'pubspec.yaml': '', ...app, 'android/app/src/test/java/ATest.kt': '' }))).toEqual(['./gradlew test']);
+  });
   it('a Gradle project in a folder stands on its own', () => {
     const out = said({ 'services/a/build.gradle.kts': '', 'services/b/settings.gradle': "include 'x'\n", 'services/b/x/build.gradle': '' });
     expect(all(out)).toEqual(['gradle test', 'gradle test']);
