@@ -60,6 +60,10 @@ export function kinds(dir) {
     if (has('vendor', 'bin', 'phpunit')) out.push({ ...k, all: `${phpunit}${where}`, one: `${phpunit} --filter "<pattern>"${where}` });
     else if ('phpunit/phpunit' in { ...pkg.require, ...pkg['require-dev'] }) out.push({ ...k, missing: "phpunit is in composer.json but not installed. Install the project's packages first." });
   }
+  // A Gemfile names RSpec with a line gem "rspec" or gem "rspec-...", not in a comment; the lock file has rspec-core.
+  if (/^[ \t]*gem[ \t]+(["'])rspec(?:-[\w.-]+)?\1/m.test(text(join(dir, 'Gemfile'))) || /^[ \t]*rspec-core\b/m.test(text(join(dir, 'Gemfile.lock')))) {
+    out.push({ language: 'Ruby', all: 'bundle exec rspec', one: 'bundle exec rspec -e "<pattern>"   (a name; for one file: bundle exec rspec spec/name_spec.rb)', place: 'spec/name_spec.rb, or where the project has its tests' });
+  }
   const py = PYTHON.some((f) => has(f)) || PYTEST.some((p) => has(...p)) || (!out.some((k) => k.all || k.missing.includes('not installed.')) && hasPythonTests(dir));
   if (py) {
     const run = has('.venv', 'bin', 'python') ? '.venv/bin/python' : 'python3', conf = text(join(dir, 'pyproject.toml')) + text(join(dir, 'setup.cfg'));
@@ -100,7 +104,7 @@ const odd = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/g;
 export const folderName = (f) => JSON.stringify(f).replace(odd, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 export function render(found) {
-  if (!found.length) return 'No tests that Forge knows how to run were found here.\nForge knows Vitest, Jest and other npm test scripts, pytest and unittest, cargo test, go test, Maven, Gradle, PHPUnit, and a test target in a Makefile.\nTell the user this in one line and ask for the test command. Do not guess one.';
+  if (!found.length) return 'No tests that Forge knows how to run were found here.\nForge knows Vitest, Jest and other npm test scripts, pytest and unittest, cargo test, go test, Maven, Gradle, PHPUnit, RSpec, and a test target in a Makefile.\nTell the user this in one line and ask for the test command. Do not guess one.';
   const bytes = (c) => [...Buffer.from(c)].map((b) => `\\${b.toString(8).padStart(3, '0')}`).join(''); // \012, which bash 3.2 knows too
   const name = folderName;
   const quote = (f) => (/^[\w./-]+$/.test(f) ? f : f.search(odd) >= 0 ? `$'${f.replace(/[\\']/g, '\\$&').replace(odd, bytes)}'` : `'${f.replaceAll("'", "'\\''")}'`);

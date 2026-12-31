@@ -40,6 +40,7 @@ describe('what the script says', () => {
     ['Jest', { 'package.json': pkg({}), 'node_modules/.bin/jest': '' }, 'node_modules/.bin/jest', 'none set up'],
     ['another npm script', { 'package.json': pkg({ scripts: { test: 'node --test' } }) }, 'npm test', 'none set up'],
     ['a Makefile', { Makefile: 'test:\n\ttrue\n' }, 'make test', 'none set up'],
+    ['Ruby with RSpec', { Gemfile: 'source "https://rubygems.org"\ngem "rspec"\n' }, 'bundle exec rspec', 'none set up'],
   ])('%s', (_, files, command, types) => {
     const out = said(files);
     expect(all(out)).toEqual([command]);
@@ -108,6 +109,19 @@ describe('what the script says', () => {
     expect(all(said({ 'package.json': pkg({ scripts: { test: 'jest' } }), ...app }))).toEqual(['npm test']);
     expect(said({ 'pubspec.yaml': '', ...app })).toMatch(/^No tests that Forge knows/);
     expect(all(said({ 'pubspec.yaml': '', ...app, 'android/app/src/test/java/ATest.kt': '' }))).toEqual(['./gradlew test']);
+  });
+  it('Ruby with rspec-rails, or only rspec-core in the lock file, gets the RSpec command', () => {
+    expect(all(said({ Gemfile: "gem 'rspec-rails', '~> 7.0'\n" }))).toEqual(['bundle exec rspec']);
+    expect(all(said({ Gemfile: 'source "x"\n', 'Gemfile.lock': '    rspec-core (3.13.0)\n' }))).toEqual(['bundle exec rspec']);
+  });
+  it('a commented gem line, or a Gemfile without RSpec, gets no RSpec command', () => {
+    expect(said({ Gemfile: '# gem "rspec"\n' })).toMatch(/^No tests that Forge knows how to run were found here\./);
+    expect(said({ Gemfile: 'gem "minitest"\n' })).toMatch(/^No tests that Forge knows how to run were found here\./);
+  });
+  it('a Ruby project in a folder is found with its RSpec command', () => {
+    const out = said({ 'api/Gemfile': 'gem "rspec"\n' });
+    expect(all(out)).toEqual(['bundle exec rspec']);
+    expect(out).toContain('Ruby, in the folder "api"');
   });
   it('a Gradle project in a folder stands on its own', () => {
     const out = said({ 'services/a/build.gradle.kts': '', 'services/b/settings.gradle': "include 'x'\n", 'services/b/x/build.gradle': '' });
