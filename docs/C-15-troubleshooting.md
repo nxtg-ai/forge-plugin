@@ -291,7 +291,7 @@ The OpenAI brain produces tasks with:
 
 ### A task shows completed, but no file is there
 
-**Symptom**: `forge run`, `forge start` or `forge dashboard` without `--pty` reports a task as completed, but the file it should write is missing. The tool's answer in `.forge/results/T-001.txt` says that writing was refused.
+**Symptom**: `forge run`, `forge start` or `forge dashboard` without `--pty` reports a task as completed, but the file it should write is missing. After `forge run --task` or `forge start`, the tool's answer in `.forge/results/T-001.txt` says that writing was refused.
 
 **Cause**: Until you change it, forge starts Claude Code, Codex CLI and Antigravity CLI (`agy`) with the permissions `safe`, and `safe` is read-only. The tool ends without an error, so forge counts the task as completed. If your own settings of a tool already let it write, you may not see this.
 

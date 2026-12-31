@@ -15,6 +15,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **The marketplace serves v3.16.1.** Both entries (`nxtg-forge`, `nxtg-forge-orchestrator`) pin `v3.16.1` at its release commit, so `claude plugin update` delivers it.
 - **The pages say that forge starts the agents read-only.** With forge 1.10.0 a first `forge run` can show a task as completed although no file was written. The pages and two skills name the command that lets an agent write, and what it means.
 - The pages follow forge 1.10.0: a second plan adds only what is new, `forge task files`, and the claim mark.
+- The pages no longer name `gpt-5` and `gpt-5-mini` for forge's OpenAI brain. OpenAI has switched them off. Use `gpt-4.1` or `gpt-4o`, which follow on January 14, 2027.
 - The cost of a plain review prompt beside `/nxtg-forge:gap-analysis` and the `crucible-audit` skill was given as "a third to a quarter". The published numbers say two fifths in one project and a quarter in the other.
 - `/nxtg-forge:dashboard` on WSL gives the page to PowerShell and to `wslview` as an argument, and not in a line for a shell.
 

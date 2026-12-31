@@ -49,11 +49,11 @@ Sends your spec to the OpenAI API and receives a structured task plan back.
 # Set the model (default: gpt-4.1)
 forge config brain.model gpt-4.1
 
-# Other models named in `forge config` help (the key accepts any OpenAI model name)
+# Or
 forge config brain.model gpt-4o
-forge config brain.model gpt-5
-forge config brain.model gpt-5-mini
 ```
+
+With forge 1.10.0, use `gpt-4.1` or `gpt-4o`. If yours is set to `o3`, `o4-mini`, `gpt-5` or `gpt-5-mini`, change it: OpenAI has switched those off. `gpt-4.1` and `gpt-4o` follow on January 14, 2027. A forge version that works with newer models is planned before that day. The rule-based brain needs no OpenAI model.
 
 ### API Key Setup
 

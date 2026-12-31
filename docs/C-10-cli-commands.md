@@ -61,7 +61,7 @@ forge config claude.permissions safe   # Read-only (default)
 
 **Brain options:**
 - `rule-based` — Free heuristic engine. No API key needed. Uses keyword analysis for task planning.
-- `openai` — OpenAI API. Models: `gpt-4o`, `gpt-4.1` (default), `gpt-5`, `gpt-5-mini`. Requires `OPENAI_API_KEY` ([where to set it](C-07-brain-config.md#api-key-setup)).
+- `openai` — OpenAI API. Models: `gpt-4.1` (default) and `gpt-4o`. Requires `OPENAI_API_KEY` ([where to set it](C-07-brain-config.md#api-key-setup)).
 
 ---
 
