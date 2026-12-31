@@ -35,6 +35,7 @@ describe('what the script says', () => {
     ['Java with Gradle', { 'build.gradle': '' }, 'gradle test', 'gradle testClasses'],
     ['Kotlin with Gradle', { 'build.gradle.kts': '' }, 'gradle test', 'gradle testClasses'],
     ['Gradle with its wrapper', { 'build.gradle.kts': '', gradlew: '' }, './gradlew test', './gradlew testClasses'],
+    ['PHP with PHPUnit', { 'composer.json': '{}', 'phpunit.xml.dist': '<phpunit/>', 'vendor/bin/phpunit': '' }, 'vendor/bin/phpunit', 'none set up'],
     ['TypeScript with Vitest', { 'package.json': pkg({}), 'tsconfig.json': '{}', 'node_modules/.bin/vitest': '', 'node_modules/.bin/tsc': '' }, 'node_modules/.bin/vitest run', 'node_modules/.bin/tsc --noEmit'],
     ['Jest', { 'package.json': pkg({}), 'node_modules/.bin/jest': '' }, 'node_modules/.bin/jest', 'none set up'],
     ['another npm script', { 'package.json': pkg({ scripts: { test: 'node --test' } }) }, 'npm test', 'none set up'],
@@ -113,6 +114,33 @@ describe('what the script says', () => {
     expect(all(out)).toEqual(['gradle test', 'gradle test']);
     expect(out).toContain('Java or Kotlin, in the folder "services/a"');
     expect(out).toContain('Java or Kotlin, in the folder "services/b"');
+  });
+  it.each(['phpunit.xml', 'phpunit.xml.dist', 'phpunit.dist.xml'])('PHPUnit with %s knows its folders itself', (settings) => {
+    const out = said({ 'composer.json': '{}', [settings]: '<phpunit/>', 'vendor/bin/phpunit': '' });
+    expect(out).toMatch(/^PHP\n/);
+    expect(all(out)).toEqual(['vendor/bin/phpunit']);
+    expect(out).toMatch(/one file or name: +vendor\/bin\/phpunit --filter "<pattern>"\n/);
+    expect(out).toMatch(/new tests go: +tests\/NameTest\.php, or where the project has its tests$/m);
+    expect(out).not.toMatch(/with coverage:|watch:/);
+  });
+  it('PHPUnit without a settings file is told where the tests are', () => {
+    const out = said({ 'composer.json': '{}', 'vendor/bin/phpunit': '' });
+    expect(all(out)).toEqual(['vendor/bin/phpunit tests']);
+    expect(out).toMatch(/one file or name: +vendor\/bin\/phpunit --filter "<pattern>" tests\n/);
+  });
+  it.each(['require', 'require-dev'])('PHPUnit in %s that is not installed gets no command', (part) => {
+    const out = said({ 'composer.json': pkg({ [part]: { 'phpunit/phpunit': '^11' } }), 'phpunit.xml': '<phpunit/>' });
+    expect(out).toMatch(/^PHP\n/);
+    expect(out).toMatch(/no test command: +phpunit is in composer\.json but not installed\. Install the project's packages first\.\n/);
+    expect(out).not.toMatch(/all tests:|one file or name:|type check:/);
+  });
+  it('a composer.json without PHPUnit says nothing about PHP', () => {
+    for (const composer of ['{}', '{ not json', pkg({ require: { php: '^8.3' } })]) expect(said({ 'composer.json': composer })).toMatch(/^No tests that Forge knows how to run were found here\.\n.*PHPUnit/);
+  });
+  it('a PHP project in a folder is found, and the packages in its vendor folder are not', () => {
+    const out = said({ 'api/composer.json': '{}', 'api/phpunit.xml': '<phpunit/>', 'api/vendor/bin/phpunit': '', 'api/vendor/a/b/composer.json': pkg({ 'require-dev': { 'phpunit/phpunit': '^12' } }) });
+    expect(all(out)).toEqual(['vendor/bin/phpunit']);
+    expect(out).toMatch(/^PHP, in the folder "api"/);
   });
 });
 
