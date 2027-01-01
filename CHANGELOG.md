@@ -22,7 +22,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Added
 
 - `/nxtg-forge:test` and `/nxtg-forge:feature` know Gradle (#286, thanks @200msEthan). The `android` folder of a React Native or Flutter app is named only when it has tests.
-- `/nxtg-forge:test` and `/nxtg-forge:feature` know PHPUnit, when Composer has installed it in the project (#291, thanks @200msEthan).
+- `/nxtg-forge:test` and `/nxtg-forge:feature` know PHPUnit, when Composer has installed it in the project (#291, thanks @200msEthan), also in a `config.bin-dir` of its own.
 
 ### Fixed
 
