@@ -21,6 +21,8 @@ const PYTEST = [['.venv', 'bin', 'pytest'], ['.venv', 'Scripts', 'pytest.exe']];
 const hasPythonTests = (dir) => pythonTests(listFiles(dir)).some((t) => t.ours);
 /** A requirements.txt can also be there for the documentation only: is there a Python test in this folder, or a setting for pytest? */
 export const isPythonTested = (dir) => hasPythonTests(dir) || detect(dir) === 'python3 -m pytest -q';
+// The folder comes from the project and the command goes to a shell.
+const isPlainPath = (p) => typeof p === 'string' && /^[\w.][\w./-]*$/.test(p) && !p.includes('..');
 const text = (p) => { try { return readProjectFile(p); } catch { return ''; } };
 
 /** What one folder has: a list, because a folder can hold a Python service and its web page. */
@@ -55,10 +57,10 @@ export function kinds(dir) {
   if (has('composer.json')) {
     let pkg = {}; try { pkg = JSON.parse(text(join(dir, 'composer.json'))) ?? {}; } catch { /* then only what is installed counts */ }
     // Without a settings file PHPUnit has no folder to look in, and only prints its help.
-    const phpunit = 'vendor/bin/phpunit', where = PHPUNIT.some((f) => has(f)) ? '' : ' tests';
+    const bin = pkg.config?.['bin-dir'] ?? 'vendor/bin', phpunit = isPlainPath(bin) ? `${bin.replace(/\/+$/, '')}/phpunit` : null, where = PHPUNIT.some((f) => has(f)) ? '' : ' tests';
     const k = { language: 'PHP', place: 'tests/NameTest.php, or where the project has its tests' };
-    if (has('vendor', 'bin', 'phpunit')) out.push({ ...k, all: `${phpunit}${where}`, one: `${phpunit} --filter "<pattern>"${where}` });
-    else if ('phpunit/phpunit' in { ...pkg.require, ...pkg['require-dev'] }) out.push({ ...k, missing: "phpunit is in composer.json but not installed. Install the project's packages first." });
+    if (phpunit && has(phpunit)) out.push({ ...k, all: `${phpunit}${where}`, one: `${phpunit} --filter "<pattern>"${where}` });
+    else if ('phpunit/phpunit' in { ...pkg.require, ...pkg['require-dev'] }) out.push({ ...k, missing: phpunit ? "phpunit is in composer.json but not installed. Install the project's packages first." : 'config.bin-dir in composer.json is not a plain relative path, so Forge gives no command with it.' });
   }
   const py = PYTHON.some((f) => has(f)) || PYTEST.some((p) => has(...p)) || (!out.some((k) => k.all || k.missing.includes('not installed.')) && hasPythonTests(dir));
   if (py) {

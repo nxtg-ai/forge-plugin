@@ -134,6 +134,21 @@ describe('what the script says', () => {
     expect(out).toMatch(/no test command: +phpunit is in composer\.json but not installed\. Install the project's packages first\.\n/);
     expect(out).not.toMatch(/all tests:|one file or name:|type check:/);
   });
+  it.each([['bin', 'bin'], ['tools/php-bin/', 'tools/php-bin'], ['.bin_1', '.bin_1']])('PHPUnit is looked for in the bin-dir "%s" of composer.json', (dir, shown) => {
+    const composer = pkg({ 'require-dev': { 'phpunit/phpunit': '^12' }, config: { 'bin-dir': dir } });
+    const out = said({ 'composer.json': composer, [`${shown}/phpunit`]: '' });
+    expect(all(out)).toEqual([`${shown}/phpunit tests`]);
+    expect(out).toContain(`${shown}/phpunit --filter "<pattern>" tests\n`);
+    // Composer does not fill vendor/bin then: what lies there is from before.
+    expect(said({ 'composer.json': composer, 'vendor/bin/phpunit': '' })).toMatch(/no test command: +phpunit is in composer\.json but not installed\./);
+  });
+  it.each(['a;touch MARK', '$(touch MARK)', '../bin', 'a/../../bin', '/bin', '-bin', 'a b', 'bin\n', '', 7])('a bin-dir that is not a plain relative path gives no command: %j', (dir) => {
+    const files = { 'vendor/bin/phpunit': '', 'bin/phpunit': '', 'a;touch MARK/phpunit': '', '$(touch MARK)/phpunit': '', '-bin/phpunit': '', 'a b/phpunit': '' };
+    const out = said({ ...files, 'composer.json': pkg({ 'require-dev': { 'phpunit/phpunit': '^12' }, config: { 'bin-dir': dir } }) });
+    expect(out).toMatch(/no test command: +config\.bin-dir in composer\.json is not a plain relative path, so Forge gives no command with it\.\n/);
+    expect(out).not.toMatch(/all tests:|one file or name:|MARK/);
+    expect(said({ ...files, 'composer.json': pkg({ config: { 'bin-dir': dir } }) })).toMatch(/^No tests that Forge knows/);
+  });
   it('a composer.json without PHPUnit says nothing about PHP', () => {
     for (const composer of ['{}', '{ not json', pkg({ require: { php: '^8.3' } })]) expect(said({ 'composer.json': composer })).toMatch(/^No tests that Forge knows how to run were found here\.\n.*PHPUnit/);
   });
